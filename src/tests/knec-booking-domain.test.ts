@@ -5,6 +5,7 @@ import { buildStudentKnecBookingPdf } from '@/features/knec/booking-pdf';
 import {
   canonicalKnecTrackLabel,
   deriveStudentKnecProgress,
+  getStudentNextBookableModules,
   parseBookedPapersByModule,
   parseHistoricalProgressSheetRow,
   parseModuleTokenList,
@@ -952,5 +953,61 @@ describe('KNEC Booking Engine & Progression Domain', () => {
       'CND/M-202/IC/26:July 2027',
       'DHN/M-404/IC/24:July 2027',
     ]);
+  });
+
+  it('restricts student booking visibility and submission to their immediate next KNEC module', () => {
+    const baseMods = [
+      {
+        module: sampleCertMod1,
+        status: 'pending' as const,
+        completionSource: 'derived' as const,
+        completedSeriesName: null,
+        activeSeriesName: null,
+        resitPaperCodes: [],
+        notes: null,
+      },
+      {
+        module: sampleCertMod2,
+        status: 'pending' as const,
+        completionSource: 'derived' as const,
+        completedSeriesName: null,
+        activeSeriesName: null,
+        resitPaperCodes: [],
+        notes: null,
+      },
+    ];
+
+    expect(getStudentNextBookableModules(baseMods).map((m) => m.module.moduleCode)).toEqual([
+      '1905/1',
+    ]);
+
+    expect(
+      getStudentNextBookableModules([
+        { ...baseMods[0], status: 'completed' },
+        baseMods[1],
+      ]).map((m) => m.module.moduleCode),
+    ).toEqual(['1905/2']);
+
+    expect(
+      getStudentNextBookableModules([
+        { ...baseMods[0], status: 'resit', resitPaperCodes: ['1905/102'] },
+        baseMods[1],
+      ]).map((m) => m.module.moduleCode),
+    ).toEqual(['1905/1']);
+
+    // Already booked in open series stays editable
+    expect(
+      getStudentNextBookableModules(
+        [{ ...baseMods[0], status: 'booked' }, baseMods[1]],
+        new Set([sampleCertMod1.id]),
+      ).map((m) => m.module.moduleCode),
+    ).toEqual(['1905/1']);
+
+    // Booked in another past/in-progress series exposes next pending module for next series
+    expect(
+      getStudentNextBookableModules([{ ...baseMods[0], status: 'booked' }, baseMods[1]]).map(
+        (m) => m.module.moduleCode,
+      ),
+    ).toEqual(['1905/2']);
   });
 });

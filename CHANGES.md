@@ -1,6 +1,8 @@
 ### 2026-11-28: KNEC Fee Calculator Advice, Due for Next Series Forecast/Export & Polished Booking Form
 
 **Summary:**
+- **Next-Module Booking Restriction (`src/features/knec/domain.ts`, `student-knec-booking-client.tsx`, `student-actions.ts`):**
+  - Added `getStudentNextBookableModules` so `/student/knec` and `submitStudentKnecBookingAction` expose and accept only the student's immediate next KNEC module (`resit` or earliest `pending`, plus any module already attached to an editable booking in the open series), hiding later modules until earlier ones are completed.
 - **Due for Next KNEC Series Forecasting & Annual Series Generation (`src/features/knec/due-forecast.ts`, `actions.ts`, `src/app/api/assessment/knec/export-due/route.ts`, `hod-knec-console.tsx`):**
   - Added chronological `March` / `July` / `November` KNEC series forecast logic (`getUpcomingKnecSeriesSlots`, `computeKnecDueCandidates`, `matchesKnecTrackFilter`) scheduling Module 1 after Year 1 (`12` months), Module 2 after Year 2 (`24` months), Diploma Module 3 after Year 3 (`36` months), and `DHNT/DNDT` Diploma Module 2 after Certificate Module 2 completion, plus one-click `generateAnnualKnecSeriesAction` (`March`, `July`, `November`) and `/assessment/knec` **Due for Next Series** tab with per-series count chips, Series/Track/Module filters, and matching `.xlsx`/`.csv` exports (`Student Name`, `Admission No.`, `Module`, `Series`).
 - **KNEC Fee Schedule Calculator (`src/features/knec/fee-calculator.ts`):**
@@ -12,7 +14,7 @@
   - Added live advised KNEC fee calculation to `/student/knec` and `/assessment/knec` bookings tables/modals, and condensed helper copy across KNEC and profile views.
 
 **Added / Modified:**
-- `src/features/knec/due-forecast.ts`, `fee-calculator.ts`
+- `src/features/knec/domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, `student-actions.ts`
 - `src/app/api/assessment/knec/export-due/route.ts`
 - `src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`, `student-knec-booking-client.tsx`, `hod-knec-console.tsx`
 - `src/app/student/page.tsx`, `src/app/student/profile/page.tsx`, `src/app/(dashboard)/assessment/knec/page.tsx`

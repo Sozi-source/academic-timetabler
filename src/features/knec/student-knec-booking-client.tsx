@@ -31,6 +31,7 @@ import {
   submitStudentKnecBookingAction,
   type StudentKnecBookingActionState,
 } from './student-actions';
+import { getStudentNextBookableModules } from './domain';
 import { calculateKnecBookingFee, formatKes } from './fee-calculator';
 import type { KnecBookingFormContext, KnecExamSeriesItem, StudentKnecSummary } from './types';
 import { KnecBookingFormPreview } from './booking-form-preview';
@@ -103,22 +104,46 @@ export function StudentKnecBookingClient({
     initialActionState,
   );
 
-  const bookableModules = useMemo(
-    () =>
-      summary.modules.filter(
-        (m) => m.status !== 'completed' && m.status !== 'exempt' && m.module.papers.length > 0,
-      ),
-    [summary.modules],
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string>(openSeries[0]?.id ?? '');
+
+  const activeSelectedSeries = useMemo(
+    () => openSeries.find((s) => s.id === selectedSeriesId) ?? openSeries[0] ?? null,
+    [openSeries, selectedSeriesId],
   );
 
-  const [selectedSeriesId, setSelectedSeriesId] = useState<string>(openSeries[0]?.id ?? '');
+  const existingOpenBooking = useMemo(
+    () =>
+      activeSelectedSeries
+        ? summary.bookings.find((b) => b.seriesId === activeSelectedSeries.id && b.bookingStatus !== 'cancelled')
+        : undefined,
+    [activeSelectedSeries, summary.bookings],
+  );
+
+  const bookableModules = useMemo(() => {
+    const existingModIds = new Set(
+      (existingOpenBooking?.papers ?? [])
+        .filter((p) => p.paperStatus !== 'cancelled')
+        .map((p) => p.moduleId),
+    );
+    return getStudentNextBookableModules(summary.modules, existingModIds);
+  }, [existingOpenBooking, summary.modules]);
+
   const [selectedPapers, setSelectedPapers] = useState<string[]>(() => {
-    const firstPending = bookableModules.find((m) => m.status === 'resit' || m.status === 'pending');
-    if (!firstPending) return [];
-    if (firstPending.status === 'resit' && firstPending.resitPaperCodes.length > 0) {
-      return [...firstPending.resitPaperCodes];
+    const firstModIds = new Set(
+      (
+        summary.bookings.find(
+          (b) => b.seriesId === (openSeries[0]?.id ?? '') && b.bookingStatus !== 'cancelled',
+        )?.papers ?? []
+      )
+        .filter((p) => p.paperStatus !== 'cancelled')
+        .map((p) => p.moduleId),
+    );
+    const nextMod = getStudentNextBookableModules(summary.modules, firstModIds)[0];
+    if (!nextMod) return [];
+    if (nextMod.status === 'resit' && nextMod.resitPaperCodes.length > 0) {
+      return [...nextMod.resitPaperCodes];
     }
-    return firstPending.module.papers.map((p) => p.paperCode);
+    return nextMod.module.papers.map((p) => p.paperCode);
   });
   const [previewBookingId, setPreviewBookingId] = useState<string>(
     latestFormContext?.booking.id ?? summary.bookings[0]?.id ?? '',
@@ -188,19 +213,6 @@ export function StudentKnecBookingClient({
       modulesSummary: Array.from(grouped.values()).sort((a, b) => a.order - b.order),
     };
   }, [latestFormContext?.booking, previewBookingId, summary]);
-
-  const activeSelectedSeries = useMemo(
-    () => openSeries.find((s) => s.id === selectedSeriesId) ?? openSeries[0] ?? null,
-    [openSeries, selectedSeriesId],
-  );
-
-  const existingOpenBooking = useMemo(
-    () =>
-      activeSelectedSeries
-        ? summary.bookings.find((b) => b.seriesId === activeSelectedSeries.id && b.bookingStatus !== 'cancelled')
-        : undefined,
-    [activeSelectedSeries, summary.bookings],
-  );
 
   const isLockedSeriesBooking = Boolean(
     existingOpenBooking &&
@@ -377,9 +389,15 @@ export function StudentKnecBookingClient({
               <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 flex items-start gap-2.5">
                 <CheckCircle2 className="size-4 shrink-0 text-emerald-700 mt-0.5" aria-hidden="true" />
                 <div>
-                  <p className="font-bold">All required KNEC modules completed</p>
+                  <p className="font-bold">
+                    {summary.overallStatus === 'completed'
+                      ? 'All required KNEC modules completed'
+                      : 'Next KNEC module already booked'}
+                  </p>
                   <p className="mt-0.5 text-emerald-800">
-                    You have completed all required modules for {summary.programmeName}.
+                    {summary.overallStatus === 'completed'
+                      ? `Completed for ${summary.programmeName}.`
+                      : 'Wait for current series results before booking the next module.'}
                   </p>
                 </div>
               </div>
@@ -398,7 +416,32 @@ export function StudentKnecBookingClient({
                     name="seriesId"
                     required
                     value={selectedSeriesId}
-                    onChange={(e) => setSelectedSeriesId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedSeriesId(nextId);
+                      const nextBooking = summary.bookings.find(
+                        (b) => b.seriesId === nextId && b.bookingStatus !== 'cancelled',
+                      );
+                      const nextModIds = new Set(
+                        (nextBooking?.papers ?? [])
+                          .filter((p) => p.paperStatus !== 'cancelled')
+                          .map((p) => p.moduleId),
+                      );
+                      const mod = getStudentNextBookableModules(summary.modules, nextModIds)[0];
+                      if (!mod) {
+                        setSelectedPapers([]);
+                      } else if (nextBooking && nextBooking.papers.length > 0) {
+                        setSelectedPapers(
+                          nextBooking.papers
+                            .filter((p) => p.paperStatus !== 'cancelled')
+                            .map((p) => p.paperCode),
+                        );
+                      } else if (mod.status === 'resit' && mod.resitPaperCodes.length > 0) {
+                        setSelectedPapers([...mod.resitPaperCodes]);
+                      } else {
+                        setSelectedPapers(mod.module.papers.map((p) => p.paperCode));
+                      }
+                    }}
                     className="h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     {openSeries.map((s) => (

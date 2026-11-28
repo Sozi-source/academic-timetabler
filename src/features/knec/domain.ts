@@ -241,3 +241,32 @@ export function deriveStudentKnecProgress(params: {
     overallStatus,
   };
 }
+
+/**
+ * Returns only the student's immediate next KNEC module available to book:
+ * - Preserves modules already present on an editable booking in the selected open series
+ * - Otherwise returns the single earliest resit module, or earliest pending module
+ */
+export function getStudentNextBookableModules(
+  modules: StudentKnecModuleProgressItem[],
+  currentSeriesBookedModuleIds?: Set<string>,
+): StudentKnecModuleProgressItem[] {
+  const withPapers = modules.filter((m) => m.module.papers.length > 0);
+
+  if (currentSeriesBookedModuleIds && currentSeriesBookedModuleIds.size > 0) {
+    const existingInSeries = withPapers.filter((m) =>
+      currentSeriesBookedModuleIds.has(m.module.id),
+    );
+    if (existingInSeries.length > 0) {
+      return existingInSeries;
+    }
+  }
+
+  const nextResit = withPapers.find((m) => m.status === 'resit');
+  if (nextResit) return [nextResit];
+
+  const nextPending = withPapers.find((m) => m.status === 'pending');
+  if (nextPending) return [nextPending];
+
+  return [];
+}

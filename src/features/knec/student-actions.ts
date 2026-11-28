@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { getStudentPortalSession } from '@/features/student-portal/session';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+import { getStudentNextBookableModules } from './domain';
 import { getStudentKnecPortalData } from './queries';
 
 export interface StudentKnecBookingActionState {
@@ -75,7 +76,17 @@ export async function submitStudentKnecBookingAction(
   const admin = createAdminClient() as unknown as SupabaseClient;
   const { summary, departmentId } = portalData;
 
-  // Map allowable papers strictly from modules in student's KNEC track that are not completed/exempt
+  const existingOpenBooking = summary.bookings.find(
+    (b) => b.seriesId === targetSeries.id && b.bookingStatus !== 'cancelled',
+  );
+  const currentSeriesModuleIds = new Set(
+    (existingOpenBooking?.papers ?? [])
+      .filter((p) => p.paperStatus !== 'cancelled')
+      .map((p) => p.moduleId),
+  );
+  const allowedModules = getStudentNextBookableModules(summary.modules, currentSeriesModuleIds);
+
+  // Map allowable papers strictly from the student's next eligible KNEC module
   const paperLookup = new Map<
     string,
     {
@@ -91,7 +102,7 @@ export async function submitStudentKnecBookingAction(
     }
   >();
 
-  for (const modProgress of summary.modules) {
+  for (const modProgress of allowedModules) {
     if (modProgress.status === 'completed' || modProgress.status === 'exempt') continue;
     for (const paper of modProgress.module.papers) {
       paperLookup.set(paper.paperCode, {

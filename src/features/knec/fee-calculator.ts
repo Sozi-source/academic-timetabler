@@ -34,7 +34,6 @@ const DIPLOMA_PAPER_FEE = 1350;
 const DIPLOMA_REFERRAL_FEE = 3300;
 
 const INSTITUTIONAL_ADMIN_FEE = 2000;
-const PRACTICAL_SURCHARGE = 450;
 const PROJECT_SURCHARGE = 450;
 const MAX_REFERRAL_RATE_PAPERS = 3;
 
@@ -54,30 +53,10 @@ function inferPaperLevel(
 
 function inferProgrammeFallbackLevel(programmeCode?: string | null): 'certificate' | 'diploma' {
   const normalized = (programmeCode ?? '').trim().toUpperCase();
-  if (
-    normalized.startsWith('D') &&
-    !normalized.startsWith('DOC') &&
-    !normalized.startsWith('DP') // Keep DFP/DFPT check below
-  ) {
-    // DHN, DND, DHNT, DNDT are Diploma; check DFPT vs DFP
-    if (normalized.startsWith('DFPT')) return 'diploma';
-    if (normalized === 'DFP') return 'certificate';
+  if (normalized.startsWith('D') && !normalized.startsWith('DOC')) {
     return 'diploma';
   }
-  if (normalized === 'DFPT') return 'diploma';
   return 'certificate';
-}
-
-function isFoodSciencePaperOrProgramme(
-  papers: KnecFeePaperInput[],
-  programmeCode?: string | null,
-): boolean {
-  const normalized = (programmeCode ?? '').trim().toUpperCase();
-  if (normalized === 'DFP' || normalized === 'DFPT') return true;
-  return papers.some((p) => {
-    const token = `${p.paperCode ?? ''} ${p.moduleCode ?? ''}`;
-    return /\b(1903|2913)\b/.test(token);
-  });
 }
 
 function isProjectPaper(paper: KnecFeePaperInput): boolean {
@@ -87,11 +66,11 @@ function isProjectPaper(paper: KnecFeePaperInput): boolean {
 }
 
 /**
- * Computes ICMHS KNEC examination fees matching KNEC_Fees_Calculator_ICMHS.xlsx:
- * - Certificate (1905 / 1903): Basic KES 1,200, Paper KES 1,000, Referral KES 2,650/paper (<=3)
- * - Diploma (2916 / 2913): Basic KES 1,500, Paper KES 1,350, Referral KES 3,300/paper (<=3)
+ * Computes ICMHS KNEC examination fees for Nutrition & Dietetics matching KNEC_Fees_Calculator_ICMHS.xlsx:
+ * - Certificate (1905): Basic KES 1,200, Paper KES 1,000, Referral KES 2,650/paper (<=3)
+ * - Diploma (2916): Basic KES 1,500, Paper KES 1,350, Referral KES 3,300/paper (<=3)
  * - Institutional/Admin Charges: KES 2,000 uniform per candidate sitting
- * - Food Science Practical Fee: KES 450; Trade Project Fee: KES 450 when applicable
+ * - Trade Project Fee: KES 450 when applicable
  */
 export function calculateKnecBookingFee(input: {
   programmeCode?: string | null;
@@ -129,7 +108,6 @@ export function calculateKnecBookingFee(input: {
   const referralPapers = papers.filter((p) => Boolean(p.isResit));
   const normalPapers = papers.filter((p) => !p.isResit);
 
-  // Pure referral sitting (up to 3 referred papers per Note 9 of KNEC_Fees_Calculator_ICMHS.xlsx)
   if (normalPapers.length === 0 && referralPapers.length <= MAX_REFERRAL_RATE_PAPERS) {
     const referralSubtotal = referralPapers.reduce((sum, paper) => {
       const lvl = inferPaperLevel(paper, fallbackLevel);
@@ -158,7 +136,6 @@ export function calculateKnecBookingFee(input: {
     };
   }
 
-  // Modular / full / mixed sitting (or >3 retakes billed under candidate modular tariff)
   const basicFee =
     primaryLevel === 'diploma' ? DIPLOMA_BASIC_FEE : CERTIFICATE_BASIC_FEE;
   const paperFeeRate =
@@ -168,9 +145,7 @@ export function calculateKnecBookingFee(input: {
     return sum + (lvl === 'diploma' ? DIPLOMA_PAPER_FEE : CERTIFICATE_PAPER_FEE);
   }, 0);
 
-  const practicalFee = isFoodSciencePaperOrProgramme(papers, input.programmeCode)
-    ? PRACTICAL_SURCHARGE
-    : 0;
+  const practicalFee = 0;
   const projectFee = papers.some(isProjectPaper) ? PROJECT_SURCHARGE : 0;
   const institutionalAdminFee = INSTITUTIONAL_ADMIN_FEE;
 
@@ -182,7 +157,6 @@ export function calculateKnecBookingFee(input: {
     `Basic ${basicFee.toLocaleString('en-KE')}`,
     `${papers.length} Paper${papers.length === 1 ? '' : 's'} ${papersSubtotal.toLocaleString('en-KE')}`,
   ];
-  if (practicalFee > 0) parts.push(`Practical ${practicalFee}`);
   if (projectFee > 0) parts.push(`Project ${projectFee}`);
   parts.push(`Admin ${institutionalAdminFee.toLocaleString('en-KE')}`);
 

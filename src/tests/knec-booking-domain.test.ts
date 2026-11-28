@@ -492,20 +492,6 @@ describe('KNEC Booking Engine & Progression Domain', () => {
     expect(dipM3.totalFee).toBe(13400);
     expect(dipM3.knecRemittanceFee).toBe(11400);
 
-    const fptCertM2 = calculateKnecBookingFee({
-      programmeCode: 'DFP',
-      papers: [
-        { moduleCode: '1903/2', paperCode: '1903/201', isResit: false },
-        { moduleCode: '1903/2', paperCode: '1903/202', isResit: false },
-        { moduleCode: '1903/2', paperCode: '1903/203', isResit: false },
-        { moduleCode: '1903/2', paperCode: '1903/204', isResit: false },
-        { moduleCode: '1903/2', paperCode: '1903/205', paperName: 'Trade Project', isResit: false },
-      ],
-    });
-    expect(fptCertM2.totalFee).toBe(9100);
-    expect(fptCertM2.practicalFee).toBe(450);
-    expect(fptCertM2.projectFee).toBe(450);
-
     const certResit2 = calculateKnecBookingFee({
       programmeCode: 'CHN',
       papers: [

@@ -238,7 +238,6 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
         if (trackFilter === 'CHN_CND' && !['CHN', 'CND'].includes(s.programmeCode)) return false;
         if (trackFilter === 'DHN_DND' && !['DHN', 'DND'].includes(s.programmeCode)) return false;
         if (trackFilter === 'DHNT_DNDT' && !['DHNT', 'DNDT'].includes(s.programmeCode)) return false;
-        if (trackFilter === 'DFP_DFPT' && !['DFP', 'DFPT'].includes(s.programmeCode)) return false;
       }
 
       if (deptStatusFilter !== 'all') {
@@ -559,7 +558,6 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               <option value="CHN_CND">CHN / CND (1905 Cert)</option>
               <option value="DHN_DND">DHN / DND (2916 Diploma)</option>
               <option value="DHNT_DNDT">DHNT / DNDT (Transition Mod II &amp; III)</option>
-              <option value="DFP_DFPT">DFP / DFPT (Food Processing)</option>
             </select>
             <select
               aria-label="Filter by department status"
@@ -751,7 +749,6 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 <option value="CHN_CND">CHN / CND (1905 Cert)</option>
                 <option value="DHN_DND">DHN / DND (2916 Dip)</option>
                 <option value="DHNT_DNDT">DHNT / DNDT (Transition)</option>
-                <option value="DFP_DFPT">DFP / DFPT</option>
               </select>
 
               <select

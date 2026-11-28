@@ -120,7 +120,7 @@ function monthsBetweenIntakeAndSlot(
 }
 
 const INACTIVE_LIFECYCLE_STATUSES = new Set(['deferred', 'dropped_out', 'suspended', 'withdrawn']);
-const TRANSITION_PROGRAMME_CODES = new Set(['DHNT', 'DNDT', 'DFPT']);
+const TRANSITION_PROGRAMME_CODES = new Set(['DHNT', 'DNDT']);
 
 function requiredMonthsForStandardModule(moduleNumber: number): number {
   if (moduleNumber >= 3) return 36; // Module 3 for Diploma after Year 3
@@ -134,7 +134,6 @@ export function matchesKnecTrackFilter(programmeCode: string, trackFilter: strin
   if (trackFilter === 'CHN_CND') return code === 'CHN' || code === 'CND';
   if (trackFilter === 'DHN_DND') return code === 'DHN' || code === 'DND';
   if (trackFilter === 'DHNT_DNDT') return code === 'DHNT' || code === 'DNDT';
-  if (trackFilter === 'DFP_DFPT') return code === 'DFP' || code === 'DFPT';
   return true;
 }
 
@@ -187,8 +186,8 @@ export function computeKnecDueCandidates(params: {
       chosenSlot = slots[minSlotIndex];
       readinessReason = hasActiveBookedModule ? 'After current sitting' : 'Awaiting graduation';
     } else if (isTransitionTrack) {
-      // DHNT/DNDT/DFPT transition rules:
-      // - Due for Diploma Module 2 (2916/2 or 2913/2) immediately after completing Certificate Module 2 (1905/2 or 1903/2).
+      // DHNT/DNDT transition rules:
+      // - Due for Diploma Module 2 (2916/2) immediately after completing Certificate Module 2 (1905/2).
       // - If Certificate prerequisite modules (1905/1 or 1905/2) are still pending/booked, complete those first.
       const certPrereqs = stu.modules.filter((m) => m.module.requirementRole === 'prerequisite_cert');
       const allCertDone = certPrereqs.every(

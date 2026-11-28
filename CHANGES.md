@@ -1,6 +1,8 @@
 ### 2026-11-28: KNEC Fee Calculator Advice, Due for Next Series Forecast/Export & Polished Booking Form
 
 **Summary:**
+- **Purge Food Science / Food Processing KNEC Papers (`supabase/migrations/20261128190000_purge_food_science_knec_papers.sql`, `src/features/knec/`):**
+  - Removed non-Nutrition `1903` / `2913` Food Science & Processing KNEC modules, rules, statuses, placeholder `1903/201..206` & `2913/201..206` papers, and associated placeholder bookings from the database, and removed `DFP` / `DFPT` / `1903` / `2913` branches from `domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, and `hod-knec-console.tsx`.
 - **Next-Module Booking Restriction (`src/features/knec/domain.ts`, `student-knec-booking-client.tsx`, `student-actions.ts`):**
   - Added `getStudentNextBookableModules` so `/student/knec` and `submitStudentKnecBookingAction` expose and accept only the student's immediate next KNEC module (`resit` or earliest `pending`, plus any module already attached to an editable booking in the open series), hiding later modules until earlier ones are completed.
 - **Due for Next KNEC Series Forecasting & Annual Series Generation (`src/features/knec/due-forecast.ts`, `actions.ts`, `src/app/api/assessment/knec/export-due/route.ts`, `hod-knec-console.tsx`):**
@@ -14,6 +16,7 @@
   - Added live advised KNEC fee calculation to `/student/knec` and `/assessment/knec` bookings tables/modals, and condensed helper copy across KNEC and profile views.
 
 **Added / Modified:**
+- `supabase/migrations/20261128190000_purge_food_science_knec_papers.sql`
 - `src/features/knec/domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, `student-actions.ts`
 - `src/app/api/assessment/knec/export-due/route.ts`
 - `src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`, `student-knec-booking-client.tsx`, `hod-knec-console.tsx`

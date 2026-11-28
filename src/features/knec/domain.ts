@@ -13,8 +13,6 @@ export function canonicalKnecTrackLabel(programmeCode: string | null | undefined
   if (code === 'DHNT' || code === 'DNDT') {
     return 'Diploma Transition (1905 Cert Modules + 2916 Mod II & III)';
   }
-  if (code === 'DFP') return 'Diploma in Food Processing (2913)';
-  if (code === 'DFPT') return 'Food Processing Transition (1903 + 2913 Mod II & III)';
   return code || 'KNEC Track';
 }
 

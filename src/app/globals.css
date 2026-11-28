@@ -764,4 +764,14 @@ code, kbd, samp, pre {
   .knec-single-line-label {
     max-inline-size: 100%;
   }
+
+  table tbody td > [data-ui-badge="true"]:not([data-badge-size="compact"]):only-child {
+    min-inline-size: 9.25rem;
+    max-inline-size: 100%;
+  }
+}
+
+/* Uniform status/module pill sizing across all data table columns */
+table tbody td > [data-ui-badge="true"]:not([data-badge-size="compact"]):only-child {
+  min-inline-size: 9.75rem;
 }

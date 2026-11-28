@@ -11,9 +11,12 @@ type BadgeVariant =
   | 'info'
   | 'institutional';
 
+type BadgeSize = 'default' | 'table' | 'compact';
+
 interface BadgeProps {
   children: ReactNode;
   variant?: BadgeVariant;
+  size?: BadgeSize;
   dot?: boolean;
   className?: string;
   title?: string;
@@ -39,9 +42,16 @@ const variantClasses: Record<
     'border-institutional-accent-border bg-institutional-yellow text-institutional-yellow-ink',
 };
 
+const sizeClasses: Record<BadgeSize, string> = {
+  default: 'px-2.5',
+  table: 'min-w-[9.75rem] px-2.5',
+  compact: 'min-w-7 px-2',
+};
+
 export function Badge({
   children,
   variant = 'neutral',
+  size = 'default',
   dot = false,
   className,
   title,
@@ -49,15 +59,18 @@ export function Badge({
   return (
     <span
       title={title}
+      data-ui-badge="true"
+      data-badge-size={size}
       className={cn(
-        'inline-flex min-h-5 max-w-full items-center gap-1.5 rounded-md border px-2 py-0.5 text-center text-[10px] font-semibold tabular-nums xl:text-[11px] leading-4 whitespace-normal break-words',
+        'inline-flex h-6 min-h-6 max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-center text-[11px] font-semibold leading-none tabular-nums',
+        sizeClasses[size],
         variantClasses[variant],
         className,
       )}
     >
       {dot ? (
         <span
-          className="size-1.5 rounded-full bg-current"
+          className="size-1.5 shrink-0 rounded-full bg-current"
           aria-hidden="true"
         />
       ) : null}

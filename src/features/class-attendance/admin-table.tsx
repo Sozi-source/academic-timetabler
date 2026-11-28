@@ -54,7 +54,7 @@ export function AttendanceAdminTable({ items }: { items: DepartmentAttendanceSes
       ) : null}
 
       <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="hidden border-b border-border bg-surface-subtle px-4 py-2.5 text-[9px] font-bold uppercase tracking-[0.12em] text-text-muted lg:grid lg:grid-cols-[minmax(0,1.5fr)_7.5rem_7rem_6rem_6rem_auto] lg:items-center lg:gap-3">
+        <div className="hidden border-b border-border bg-surface-subtle px-4 py-2.5 text-[9px] font-bold uppercase tracking-[0.12em] text-text-muted lg:grid lg:grid-cols-[minmax(0,1.5fr)_7.5rem_10.25rem_5.5rem_5.5rem_auto] lg:items-center lg:gap-3">
           <span>Unit / class</span>
           <span>Date</span>
           <span>Status</span>
@@ -67,7 +67,7 @@ export function AttendanceAdminTable({ items }: { items: DepartmentAttendanceSes
           {items.map((item) => (
             <article
               key={item.classSessionId}
-              className="flex flex-col gap-2.5 px-4 py-3.5 transition-colors hover:bg-surface-subtle/50 lg:grid lg:grid-cols-[minmax(0,1.5fr)_7.5rem_7rem_6rem_6rem_auto] lg:items-center lg:gap-3"
+              className="flex flex-col gap-2.5 px-4 py-3.5 transition-colors hover:bg-surface-subtle/50 lg:grid lg:grid-cols-[minmax(0,1.5fr)_7.5rem_10.25rem_5.5rem_5.5rem_auto] lg:items-center lg:gap-3"
             >
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-2">
@@ -98,7 +98,10 @@ export function AttendanceAdminTable({ items }: { items: DepartmentAttendanceSes
               <p className="hidden text-[11px] text-text-secondary lg:block">{item.sessionDate}</p>
 
               <div className="hidden lg:block">
-                <Badge variant={item.sessionStatus === 'completed' ? 'success' : item.sessionStatus === 'cancelled' ? 'danger' : 'warning'}>
+                <Badge
+                  size="table"
+                  variant={item.sessionStatus === 'completed' ? 'success' : item.sessionStatus === 'cancelled' ? 'danger' : 'warning'}
+                >
                   {item.sessionStatus === 'completed' ? 'Complete' : item.sessionStatus === 'cancelled' ? 'Did Not Take Place' : 'Open'}
                 </Badge>
               </div>

@@ -803,38 +803,39 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
 
                           if (!focusMod) {
                             return (
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
-                                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                              <Badge variant="success">
+                                <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
                                 <span>Completed</span>
-                              </span>
+                              </Badge>
                             );
                           }
 
                           if (focusMod.status === 'resit') {
                             return (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-900">
-                                <span>{focusMod.module.moduleCode}</span>
-                                <span className="font-sans text-[10px] uppercase">Resit</span>
-                              </span>
+                              <Badge variant="warning">
+                                <span className="font-mono font-bold">{focusMod.module.moduleCode}</span>
+                                <span className="text-[10px] uppercase">Resit</span>
+                              </Badge>
                             );
                           }
 
                           if (focusMod.status === 'booked') {
+                            const shortSeries = focusMod.activeSeriesName
+                              ? focusMod.activeSeriesName.replace(/\s+\d{4}$/, (y) => ` '${y.trim().slice(2)}`)
+                              : 'Booked';
                             return (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-900">
-                                <span>{focusMod.module.moduleCode}</span>
-                                <span className="font-sans text-[10px] font-bold text-sky-700">
-                                  · {focusMod.activeSeriesName ? focusMod.activeSeriesName.replace(/\s+\d{4}$/, (y) => ` '${y.trim().slice(2)}`) : 'Booked'}
-                                </span>
-                              </span>
+                              <Badge variant="info">
+                                <span className="font-mono">{focusMod.module.moduleCode}</span>
+                                <span>· {shortSeries}</span>
+                              </Badge>
                             );
                           }
 
                           return (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                              <span>{focusMod.module.moduleCode}</span>
-                              <span className="font-sans text-[10px] text-slate-500">Next</span>
-                            </span>
+                            <Badge variant="neutral">
+                              <span className="font-mono">{focusMod.module.moduleCode}</span>
+                              <span className="text-[10px] text-slate-500">Next</span>
+                            </Badge>
                           );
                         })()}
                       </TableCell>
@@ -1060,8 +1061,11 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                         <TableCell className="text-center text-slate-400">{paged.startIndex + idx + 1}.</TableCell>
                         <TableCell className="font-semibold text-slate-900">{row.studentName}</TableCell>
                         <TableCell className="font-mono font-bold text-slate-900">{row.admissionNumber}</TableCell>
-                        <TableCell className="font-mono font-semibold">
-                          {row.dueType === 'resit' ? `${row.moduleCode} (Resit)` : row.moduleCode}
+                        <TableCell>
+                          <Badge variant={row.dueType === 'resit' ? 'warning' : 'neutral'}>
+                            <span className="font-mono">{row.moduleCode}</span>
+                            {row.dueType === 'resit' ? <span className="text-[10px] uppercase">Resit</span> : null}
+                          </Badge>
                         </TableCell>
                         <TableCell className="font-semibold">{row.seriesName}</TableCell>
                         <TableCell>{row.programmeCode}</TableCell>

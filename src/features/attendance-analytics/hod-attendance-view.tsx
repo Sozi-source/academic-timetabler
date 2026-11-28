@@ -336,19 +336,17 @@ export function HodAttendanceView({
                           </TableCell>
 
                           <TableCell className="text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              {isAtRisk ? (
-                                <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-100 px-2 py-0.5 font-mono text-[11px] font-bold text-rose-800">
-                                  <AlertTriangle className="size-3 text-rose-600" />
-                                  {attendanceRateLabel(s.attendanceRate)} · At Risk
-                                </span>
-                              ) : (
-                                <Badge variant={getAttendanceBadgeVariant(s.attendanceRate)}>
-                                  {attendanceRateLabel(s.attendanceRate)}
-                                  {standing === 'borderline' ? ' · Borderline' : ''}
-                                </Badge>
-                              )}
-                            </div>
+                            {isAtRisk ? (
+                              <Badge variant="danger">
+                                <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                                <span>{attendanceRateLabel(s.attendanceRate)} · At Risk</span>
+                              </Badge>
+                            ) : (
+                              <Badge variant={getAttendanceBadgeVariant(s.attendanceRate)}>
+                                {attendanceRateLabel(s.attendanceRate)}
+                                {standing === 'borderline' ? ' · Borderline' : ''}
+                              </Badge>
+                            )}
                           </TableCell>
                         </TableRow>
                       );

@@ -521,7 +521,7 @@ export function MissingMarksWorkspace({
                         {student.cohortName}
                       </TableCell>
                       <TableCell className="text-center">
-                        <Badge variant="neutral">{student.items.length}</Badge>
+                        <Badge variant="neutral" size="compact">{student.items.length}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="inline-flex items-center gap-1.5">

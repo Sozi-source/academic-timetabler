@@ -1197,25 +1197,25 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
           </Card>
 
           {/* Registrar KNEC Portal Export & Bulk Index Number Assignment */}
-          <Card className="p-4 border-border shadow-2xs space-y-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <KeyRound className="size-4 text-primary" aria-hidden="true" />
+          <Card className="p-3.5 sm:p-4 border-border shadow-2xs space-y-3 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <h2 className="text-sm font-bold text-text-primary flex items-center gap-2 min-w-0">
+                <KeyRound className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>Registration Roll &amp; KNEC Index Numbers</span>
               </h2>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 max-w-full">
                 <a
                   href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}&format=simple`}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
                 >
-                  <FileSpreadsheet className="size-3.5 text-primary" aria-hidden="true" />
+                  <FileSpreadsheet className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                   <span>Index Template (.xlsx)</span>
                 </a>
                 <a
                   href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}`}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
                 >
-                  <Download className="size-3.5 text-primary" aria-hidden="true" />
+                  <Download className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                   <span>Registration Roll (.xlsx)</span>
                 </a>
               </div>
@@ -1223,9 +1223,9 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
 
             <form
               action={indexImportAction}
-              className="grid gap-3 border-t border-border-soft pt-3 md:grid-cols-12 md:items-end"
+              className="grid gap-2.5 border-t border-border-soft pt-3 sm:grid-cols-2 lg:grid-cols-[12rem_minmax(0,1fr)_auto_auto] lg:items-end"
             >
-              <div className="md:col-span-3">
+              <div className="min-w-0">
                 <label htmlFor={bulkIndexSeriesId} className="block text-[11px] font-bold text-slate-700 mb-1">
                   Exam Series
                 </label>
@@ -1244,7 +1244,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   ))}
                 </select>
               </div>
-              <div className="md:col-span-5">
+              <div className="min-w-0">
                 <label htmlFor={bulkIndexFileId} className="block text-[11px] font-bold text-slate-700 mb-1">
                   Index File (.pdf / .xlsx / .csv)
                 </label>
@@ -1254,25 +1254,23 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   type="file"
                   accept=".pdf,.xlsx,.csv"
                   required
-                  className="block w-full text-xs text-slate-700 file:mr-2.5 file:rounded-md file:border file:border-border file:bg-slate-100 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold"
+                  className="block h-9 w-full rounded-lg border border-border bg-white px-2 py-1 text-xs text-slate-700 file:mr-2.5 file:rounded-md file:border-0 file:bg-slate-100 file:px-2.5 file:py-1 file:text-xs file:font-semibold"
                 />
               </div>
-              <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-700">
-                  <input
-                    type="checkbox"
-                    name="markBookingsRegistered"
-                    value="true"
-                    defaultChecked
-                    className="size-3.5 accent-[#0b4f4a]"
-                  />
-                  <span>Mark booked rows Registered</span>
-                </label>
-                <Button type="submit" size="sm" disabled={isImportingIndex}>
-                  <Upload className="size-3.5" aria-hidden="true" />
-                  <span>{isImportingIndex ? 'Applying...' : 'Upload Index Numbers'}</span>
-                </Button>
-              </div>
+              <label className="inline-flex h-9 items-center gap-1.5 px-1 text-xs font-medium text-slate-700 whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  name="markBookingsRegistered"
+                  value="true"
+                  defaultChecked
+                  className="size-3.5 accent-[#0b4f4a]"
+                />
+                <span>Mark booked rows Registered</span>
+              </label>
+              <Button type="submit" size="sm" className="h-9 whitespace-nowrap" disabled={isImportingIndex}>
+                <Upload className="size-3.5" aria-hidden="true" />
+                <span>{isImportingIndex ? 'Applying...' : 'Upload Index Numbers'}</span>
+              </Button>
             </form>
 
             <div aria-live="polite" role="status">

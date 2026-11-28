@@ -706,7 +706,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   <TableHead className="w-10 text-center">No.</TableHead>
                   <TableHead className="min-w-[200px]">Student Name</TableHead>
                   <TableHead className="min-w-max whitespace-nowrap">Admission No.</TableHead>
-                  <TableHead className="min-w-[132px]">Progress</TableHead>
+                  <TableHead>Progress</TableHead>
                   <TableHead>Current Module</TableHead>
                   <TableHead>KNEC Status</TableHead>
                   <TableHead className="text-right">Action</TableHead>
@@ -717,14 +717,6 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   const paged = paginateItems(filteredStudents, progressPage, progressPageSize);
                   return paged.visibleItems.map((stu, idx) => {
                     const pct = Math.max(0, Math.min(100, stu.completionPercent));
-                    const barTone =
-                      stu.overallStatus === 'completed'
-                        ? 'bg-[#107c41]'
-                        : stu.resitCount > 0
-                          ? 'bg-[#b48200]'
-                          : pct > 0 || stu.bookedCount > 0
-                            ? 'bg-[#00756a]'
-                            : 'bg-slate-300';
 
                     return (
                       <TableRow key={stu.studentId}>
@@ -755,20 +747,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                         {stu.admissionNumber}
                       </TableCell>
                       <TableCell data-label="Progress">
-                        <div className="flex items-center gap-2">
-                          <div
-                            role="progressbar"
-                            aria-valuenow={pct}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-label={`${stu.completedCount} of ${stu.requiredCount} modules completed`}
-                            className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200"
-                          >
-                            <div
-                              className={`h-full rounded-full transition-all ${barTone}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
+                        <div className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
                           <span className="font-mono text-xs font-bold text-slate-900">
                             {stu.completedCount}/{stu.requiredCount}
                           </span>

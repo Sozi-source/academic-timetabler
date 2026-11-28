@@ -10,6 +10,7 @@ import {
   renderToBuffer,
 } from '@react-pdf/renderer';
 
+import { calculateKnecBookingFee, formatKes } from './fee-calculator';
 import type { KnecBookingFormContext } from './types';
 
 const styles = StyleSheet.create({
@@ -17,9 +18,9 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
     paddingHorizontal: 22,
-    fontSize: 9,
+    fontSize: 8.8,
     fontFamily: 'Helvetica',
-    color: '#000000',
+    color: '#0f172a',
     flexDirection: 'column',
     justifyContent: 'space-between',
   },
@@ -30,89 +31,98 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'column',
     justifyContent: 'space-between',
-    marginTop: 2,
+    marginTop: 4,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1.5,
-    borderBottomColor: '#000000',
-    paddingBottom: 5,
+    borderBottomColor: '#0f172a',
+    paddingBottom: 6,
     marginBottom: 6,
   },
   logoGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
     flex: 1,
     paddingRight: 10,
   },
   logo: {
-    width: 46,
-    height: 34,
+    width: 44,
+    height: 33,
     objectFit: 'contain',
   },
   titleCol: {
     flexDirection: 'column',
   },
   collegeName: {
-    fontSize: 11.5,
+    fontSize: 11.2,
     fontFamily: 'Helvetica-Bold',
-    color: '#000000',
+    color: '#0f172a',
     textTransform: 'uppercase',
   },
   tagline: {
-    fontSize: 7.5,
+    fontSize: 7.4,
     fontStyle: 'italic',
-    color: '#334155',
+    color: '#475569',
     marginTop: 0.5,
   },
   officeName: {
-    fontSize: 8,
+    fontSize: 7.8,
     fontFamily: 'Helvetica-Bold',
     color: '#1e293b',
-    marginTop: 0.5,
+    marginTop: 1,
   },
   rightCol: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    borderLeftWidth: 0.8,
+    borderLeftColor: '#cbd5e1',
+    paddingLeft: 10,
   },
   seriesLabel: {
-    fontSize: 7.5,
-    color: '#334155',
+    fontSize: 7.2,
+    color: '#475569',
     textTransform: 'uppercase',
   },
   seriesVal: {
-    fontSize: 9.5,
+    fontSize: 9.2,
     fontFamily: 'Helvetica-Bold',
-    color: '#000000',
+    color: '#0f172a',
     marginTop: 1,
+  },
+  refText: {
+    fontSize: 7.2,
+    color: '#334155',
+    marginTop: 1.5,
   },
   formTitleContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
+    marginTop: 2,
     marginBottom: 5,
   },
   formTitle: {
-    fontSize: 10.5,
+    fontSize: 10.2,
     fontFamily: 'Helvetica-Bold',
-    color: '#000000',
+    color: '#0f172a',
     textTransform: 'uppercase',
+    letterSpacing: 0.4,
     textAlign: 'center',
   },
   particularsBox: {
-    borderWidth: 1,
-    borderColor: '#475569',
+    borderWidth: 0.9,
+    borderColor: '#334155',
     borderRadius: 2,
     marginBottom: 6,
     backgroundColor: '#f8fafc',
   },
   pRow: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#64748b',
+    borderBottomWidth: 0.7,
+    borderBottomColor: '#cbd5e1',
   },
   pRowLast: {
     flexDirection: 'row',
@@ -121,62 +131,89 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 3.5,
     paddingHorizontal: 6,
-    fontSize: 8.5,
-    borderRightWidth: 1,
-    borderRightColor: '#64748b',
+    fontSize: 8.3,
+    borderRightWidth: 0.7,
+    borderRightColor: '#cbd5e1',
   },
   pCellRight: {
     flex: 1,
     paddingVertical: 3.5,
     paddingHorizontal: 6,
-    fontSize: 8.5,
+    fontSize: 8.3,
   },
   bold: {
     fontFamily: 'Helvetica-Bold',
-    color: '#000000',
+    color: '#0f172a',
   },
   tableSection: {
-    borderWidth: 1,
+    borderWidth: 0.9,
     borderColor: '#334155',
-    marginBottom: 6,
+    borderRadius: 2,
+    marginBottom: 5,
+    overflow: 'hidden',
   },
   tableHeaderBar: {
     backgroundColor: '#e2e8f0',
     paddingVertical: 3.5,
     paddingHorizontal: 6,
     alignItems: 'center',
-    borderBottomWidth: 1,
+    borderBottomWidth: 0.8,
     borderBottomColor: '#334155',
   },
   tableHeaderText: {
-    color: '#000000',
-    fontSize: 8.5,
+    color: '#0f172a',
+    fontSize: 8.3,
     fontFamily: 'Helvetica-Bold',
     textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
   tableHeadRow: {
     flexDirection: 'row',
     backgroundColor: '#f1f5f9',
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#475569',
   },
   tableRow: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
+    borderBottomWidth: 0.6,
     borderBottomColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
   },
-  thSn: { width: '6%', padding: 3, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 8, borderRightWidth: 1, borderRightColor: '#334155' },
-  thMod: { width: '12%', padding: 3, fontFamily: 'Helvetica-Bold', fontSize: 8, borderRightWidth: 1, borderRightColor: '#334155' },
-  thCode: { width: '14%', padding: 3, fontFamily: 'Helvetica-Bold', fontSize: 8, borderRightWidth: 1, borderRightColor: '#334155' },
-  thName: { width: '56%', padding: 3, fontFamily: 'Helvetica-Bold', fontSize: 8, borderRightWidth: 1, borderRightColor: '#334155' },
-  thType: { width: '12%', padding: 3, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 8 },
-  tdSn: { width: '6%', padding: 2.5, textAlign: 'center', fontSize: 8, borderRightWidth: 1, borderRightColor: '#cbd5e1' },
-  tdMod: { width: '12%', padding: 2.5, fontSize: 8, fontFamily: 'Helvetica-Bold', borderRightWidth: 1, borderRightColor: '#cbd5e1' },
-  tdCode: { width: '14%', padding: 2.5, fontSize: 8, fontFamily: 'Helvetica-Bold', borderRightWidth: 1, borderRightColor: '#cbd5e1' },
-  tdName: { width: '56%', padding: 2.5, fontSize: 7.8, borderRightWidth: 1, borderRightColor: '#cbd5e1' },
-  tdType: { width: '12%', padding: 2.5, textAlign: 'center', fontSize: 7.8, fontFamily: 'Helvetica-Bold' },
+  tableRowAlt: {
+    flexDirection: 'row',
+    borderBottomWidth: 0.6,
+    borderBottomColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+  },
+  tableFeeFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
+  feeBreakdownText: {
+    fontSize: 7.6,
+    color: '#334155',
+  },
+  feeTotalText: {
+    fontSize: 8.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#0f172a',
+  },
+  thSn: { width: '6%', paddingVertical: 3, paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 7.8, borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  thMod: { width: '11%', paddingVertical: 3, paddingHorizontal: 4, fontFamily: 'Helvetica-Bold', fontSize: 7.8, borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  thCode: { width: '14%', paddingVertical: 3, paddingHorizontal: 4, fontFamily: 'Helvetica-Bold', fontSize: 7.8, borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  thName: { width: '57%', paddingVertical: 3, paddingHorizontal: 5, fontFamily: 'Helvetica-Bold', fontSize: 7.8, borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  thType: { width: '12%', paddingVertical: 3, paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 7.8 },
+  tdSn: { width: '6%', paddingVertical: 2.8, paddingHorizontal: 4, textAlign: 'center', fontSize: 7.8, borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  tdMod: { width: '11%', paddingVertical: 2.8, paddingHorizontal: 4, fontSize: 7.8, fontFamily: 'Helvetica-Bold', borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  tdCode: { width: '14%', paddingVertical: 2.8, paddingHorizontal: 4, fontSize: 7.8, fontFamily: 'Helvetica-Bold', borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  tdName: { width: '57%', paddingVertical: 2.8, paddingHorizontal: 5, fontSize: 7.7, borderRightWidth: 0.6, borderRightColor: '#cbd5e1' },
+  tdType: { width: '12%', paddingVertical: 2.8, paddingHorizontal: 4, textAlign: 'center', fontSize: 7.6, fontFamily: 'Helvetica-Bold' },
   cardBox: {
-    borderWidth: 1,
+    borderWidth: 0.9,
     borderColor: '#334155',
     borderRadius: 2,
     overflow: 'hidden',
@@ -185,14 +222,22 @@ const styles = StyleSheet.create({
   cardTitleBar: {
     backgroundColor: '#e2e8f0',
     paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    paddingVertical: 2.8,
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#475569',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   cardTitleText: {
-    fontSize: 8.5,
+    fontSize: 8.2,
     fontFamily: 'Helvetica-Bold',
-    color: '#000000',
+    color: '#0f172a',
+  },
+  cardTitleHint: {
+    fontSize: 7.6,
+    fontFamily: 'Helvetica-Bold',
+    color: '#0f172a',
   },
   cardRow: {
     flexDirection: 'row',
@@ -201,38 +246,42 @@ const styles = StyleSheet.create({
   },
   cellLeft: {
     flex: 1.6,
-    borderBottomWidth: 1,
-    borderBottomStyle: 'dotted',
-    borderBottomColor: '#1e293b',
+    borderBottomWidth: 0.75,
+    borderBottomColor: '#64748b',
     paddingBottom: 2,
-    fontSize: 8,
+    fontSize: 7.9,
+  },
+  cellMid: {
+    flex: 1.05,
+    borderBottomWidth: 0.75,
+    borderBottomColor: '#64748b',
+    paddingBottom: 2,
+    fontSize: 7.9,
   },
   cellRight: {
     flex: 1,
-    borderBottomWidth: 1,
-    borderBottomStyle: 'dotted',
-    borderBottomColor: '#1e293b',
+    borderBottomWidth: 0.75,
+    borderBottomColor: '#64748b',
     paddingBottom: 2,
-    fontSize: 8,
+    fontSize: 7.9,
   },
   cellHalf: {
     flex: 1,
-    borderBottomWidth: 1,
-    borderBottomStyle: 'dotted',
-    borderBottomColor: '#1e293b',
+    borderBottomWidth: 0.75,
+    borderBottomColor: '#64748b',
     paddingBottom: 2,
-    fontSize: 8,
+    fontSize: 7.9,
   },
   footerContainer: {
     marginTop: 4,
-    borderTopWidth: 1,
+    borderTopWidth: 0.8,
     borderTopColor: '#cbd5e1',
     paddingTop: 3,
   },
   footerText: {
     textAlign: 'center',
-    fontSize: 8,
-    color: '#1e293b',
+    fontSize: 7.6,
+    color: '#475569',
     fontStyle: 'italic',
   },
 });
@@ -289,9 +338,14 @@ export function KnecBookingPdfDocument({
     })),
   );
 
+  const fee = calculateKnecBookingFee({
+    programmeCode: context.student.programmeCode,
+    papers: allPapers,
+  });
+
   const count = allPapers.length;
-  const rowPaddingY = count <= 7 ? 4.5 : 3;
-  const minLineHeight = count <= 7 ? 15 : 12;
+  const rowPaddingY = count <= 7 ? 4.2 : 2.8;
+  const minLineHeight = count <= 7 ? 14 : 11.5;
 
   return (
     <Document title={`${context.student.admissionNumber} KNEC Booking Clearance Form`}>
@@ -309,13 +363,16 @@ export function KnecBookingPdfDocument({
                 </Text>
                 <Text style={styles.tagline}>Committed to Professional Excellence</Text>
                 <Text style={styles.officeName}>
-                  OFFICE OF THE REGISTRAR (KNEC EXAMINATION BOOKING)
+                  OFFICE OF THE REGISTRAR · KNEC EXAMINATION BOOKING
                 </Text>
               </View>
             </View>
             <View style={styles.rightCol}>
-              <Text style={styles.seriesLabel}>KNEC Exam Series:</Text>
+              <Text style={styles.seriesLabel}>Exam Series</Text>
               <Text style={styles.seriesVal}>{context.booking.seriesName}</Text>
+              {context.booking.clearanceRef ? (
+                <Text style={styles.refText}>Ref: {context.booking.clearanceRef}</Text>
+              ) : null}
             </View>
           </View>
 
@@ -345,7 +402,10 @@ export function KnecBookingPdfDocument({
                 <Text><Text style={styles.bold}>Course Track:</Text> {context.student.programmeName}</Text>
               </View>
               <View style={styles.pCellRight}>
-                <Text><Text style={styles.bold}>Intake:</Text> {context.student.cohortName ?? 'N/A'}</Text>
+                <Text>
+                  <Text style={styles.bold}>Department / Intake:</Text> {context.student.departmentName}
+                  {context.student.cohortName ? ` · ${context.student.cohortName}` : ''}
+                </Text>
               </View>
             </View>
           </View>
@@ -353,18 +413,22 @@ export function KnecBookingPdfDocument({
           <View style={styles.tableSection}>
             <View style={styles.tableHeaderBar}>
               <Text style={styles.tableHeaderText}>
-                Booked Modules &amp; KNEC Papers ({allPapers.length} Papers · {context.modulesSummary.map((m) => m.moduleCode).join(', ')})
+                Registered KNEC Modules &amp; Examination Papers ({allPapers.length} Papers · {context.modulesSummary.map((m) => m.moduleCode).join(', ')})
               </Text>
             </View>
             <View style={styles.tableHeadRow}>
               <Text style={styles.thSn}>S/N</Text>
               <Text style={styles.thMod}>Module</Text>
               <Text style={styles.thCode}>Paper Code</Text>
-              <Text style={styles.thName}>Paper Name</Text>
+              <Text style={styles.thName}>Paper Title</Text>
               <Text style={styles.thType}>Type</Text>
             </View>
             {allPapers.map((paper, idx) => (
-              <View key={paper.paperCode} style={styles.tableRow} wrap={false}>
+              <View
+                key={paper.paperCode}
+                style={idx % 2 === 1 ? styles.tableRowAlt : styles.tableRow}
+                wrap={false}
+              >
                 <Text style={styles.tdSn}>{idx + 1}</Text>
                 <Text style={styles.tdMod}>{paper.moduleCode}</Text>
                 <Text style={styles.tdCode}>{paper.paperCode}</Text>
@@ -372,18 +436,46 @@ export function KnecBookingPdfDocument({
                 <Text style={styles.tdType}>{paper.isResit ? 'RESIT' : 'NORMAL'}</Text>
               </View>
             ))}
+            <View style={styles.tableFeeFooter}>
+              <Text style={styles.feeBreakdownText}>
+                Fee Schedule: {fee.summaryLabel}
+              </Text>
+              <Text style={styles.feeTotalText}>
+                Advised Exam Fee: {formatKes(fee.totalFee)}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* 5 REQUIRED SIGNOFF CARDS: HOD, ACCOUNTS, REGISTRAR, PRINCIPAL, MANAGING DIRECTOR */}
+        {/* 5 REQUIRED SIGNOFF CARDS: HOD (confirms fee), ACCOUNTS (left blank for office confirmation), REGISTRAR, PRINCIPAL, MD */}
         <View style={styles.approvalsSection}>
-          <ApprovalCardPdf
-            num={1}
-            title="HOD APPROVAL"
-            approverLabel="Approved/not approved by: HOD:"
-            rowPaddingY={rowPaddingY}
-            minLineHeight={minLineHeight}
-          />
+          <View style={styles.cardBox} wrap={false}>
+            <View style={styles.cardTitleBar}>
+              <Text style={styles.cardTitleText}>1. HOD APPROVAL</Text>
+              <Text style={styles.cardTitleHint}>
+                Advised KNEC Exam Fee: {formatKes(fee.totalFee)}
+              </Text>
+            </View>
+            <View style={[styles.cardRow, { paddingTop: rowPaddingY, paddingBottom: rowPaddingY }]}>
+              <View style={[styles.cellLeft, { minHeight: minLineHeight }]}>
+                <Text style={styles.bold}>Confirmed / Approved by HOD:</Text>
+              </View>
+              <View style={[styles.cellMid, { minHeight: minLineHeight }]}>
+                <Text style={styles.bold}>Confirmed Fee: KShs</Text>
+              </View>
+              <View style={[styles.cellRight, { minHeight: minLineHeight }]}>
+                <Text style={styles.bold}>Date:</Text>
+              </View>
+            </View>
+            <View style={[styles.cardRow, { paddingTop: rowPaddingY, paddingBottom: rowPaddingY + 1 }]}>
+              <View style={[styles.cellLeft, { minHeight: minLineHeight }]}>
+                <Text style={styles.bold}>Comment:</Text>
+              </View>
+              <View style={[styles.cellRight, { minHeight: minLineHeight }]}>
+                <Text style={styles.bold}>Signature:</Text>
+              </View>
+            </View>
+          </View>
 
           <View style={styles.cardBox} wrap={false}>
             <View style={styles.cardTitleBar}>
@@ -394,7 +486,7 @@ export function KnecBookingPdfDocument({
                 <Text style={styles.bold}>KNEC Exam Fee Paid: KShs</Text>
               </View>
               <View style={[styles.cellHalf, { minHeight: minLineHeight }]}>
-                <Text style={styles.bold}>Balance: KShs</Text>
+                <Text style={styles.bold}>Fee Balance: KShs</Text>
               </View>
             </View>
             <View style={[styles.cardRow, { paddingTop: rowPaddingY, paddingBottom: rowPaddingY + 1 }]}>
@@ -435,7 +527,7 @@ export function KnecBookingPdfDocument({
 
         <View style={styles.footerContainer}>
           <Text style={styles.footerText}>
-            Ref: {context.booking.clearanceRef ?? 'ICMHS/KNEC'}  |  This clearance form must be signed by HOD, Accounts, Registrar, Principal, and Managing Director before final KNEC portal submission.
+            Ref: {context.booking.clearanceRef ?? 'ICMHS/KNEC'}  |  Present sequentially to HOD, Accounts, Registrar, Principal, and Managing Director.
           </Text>
         </View>
       </Page>

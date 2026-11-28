@@ -32,6 +32,7 @@ import {
 import {
   batchUpdateSeriesKnecIndexNumbersAction,
   createKnecExamSeriesAction,
+  generateAnnualKnecSeriesAction,
   importBulkKnecIndexNumbersAction,
   importHistoricalKnecExcelAction,
   recordKnecBookingPaperResultsAction,
@@ -40,7 +41,9 @@ import {
   updateStudentKnecDetailsAction,
   type HodKnecActionState,
 } from './actions';
+import { computeKnecDueCandidates, getUpcomingKnecSeriesSlots } from './due-forecast';
 import type { HodKnecDashboardData } from './queries';
+import { calculateKnecBookingFee, formatKes } from './fee-calculator';
 import type {
   KnecBookingRecord,
   KnecBookingStatus,
@@ -106,12 +109,21 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
   const bulkIndexFileId = useId();
   const bulkIndexSeriesId = useId();
 
-  const [activeTab, setActiveTab] = useState<'progress' | 'bookings' | 'catalog'>('progress');
+  const upcomingSlots = useMemo(
+    () => getUpcomingKnecSeriesSlots(new Date(), 6, data.series),
+    [data.series],
+  );
+
+  const [activeTab, setActiveTab] = useState<'progress' | 'due' | 'bookings' | 'catalog'>('progress');
   const [searchQuery, setSearchQuery] = useState('');
   const [trackFilter, setTrackFilter] = useState<string>('all');
   const [deptStatusFilter, setDeptStatusFilter] = useState<string>('all');
   const [knecStatusFilter, setKnecStatusFilter] = useState<string>('all');
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>(data.series[0]?.id ?? 'all');
+  const [dueSeriesCode, setDueSeriesCode] = useState<string>(upcomingSlots[0]?.seriesCode ?? 'all');
+  const [dueExcludeBooked, setDueExcludeBooked] = useState(true);
+  const [dueIncludeInactive, setDueIncludeInactive] = useState(false);
+  const [dueGenerateYear, setDueGenerateYear] = useState<number>(upcomingSlots[0]?.seriesYear ?? 2027);
 
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
@@ -266,6 +278,63 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     setBulkIndexEditMode(true);
   }
 
+  const dueCandidates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = computeKnecDueCandidates({
+      students: data.students,
+      upcomingSlots,
+      targetSeriesCode: dueSeriesCode,
+      excludeAlreadyBooked: dueExcludeBooked,
+      excludeInactive: !dueIncludeInactive,
+    });
+    if (!q) return list;
+    return list.filter(
+      (row) =>
+        row.studentName.toLowerCase().includes(q) ||
+        row.admissionNumber.toLowerCase().includes(q) ||
+        row.moduleCode.toLowerCase().includes(q) ||
+        (row.cohortName ?? '').toLowerCase().includes(q),
+    );
+  }, [
+    data.students,
+    dueExcludeBooked,
+    dueIncludeInactive,
+    dueSeriesCode,
+    searchQuery,
+    upcomingSlots,
+  ]);
+
+  function handleExportDueCsv() {
+    const headers = [
+      'Student Name',
+      'Admission No',
+      'Module',
+      'Series',
+      'Course',
+      'Cohort',
+      'Type',
+      'Advised Fee (KES)',
+      'KNEC Index No',
+      'Readiness',
+    ];
+    const lines = dueCandidates.map((r) =>
+      [
+        `"${r.studentName.replace(/"/g, '""')}"`,
+        `"${r.admissionNumber}"`,
+        `"${r.moduleCode}"`,
+        `"${r.seriesName}"`,
+        `"${r.programmeCode}"`,
+        `"${(r.cohortName ?? '').replace(/"/g, '""')}"`,
+        `"${r.dueType.toUpperCase()}"`,
+        String(r.advisedFeeKes),
+        `"${r.knecIndexNumber ?? ''}"`,
+        `"${r.readinessReason.replace(/"/g, '""')}"`,
+      ].join(','),
+    );
+    const suffix = dueSeriesCode === 'all' ? 'Upcoming' : dueSeriesCode;
+    downloadCsv(`KNEC_Due_${suffix}.csv`, [headers.join(','), ...lines].join('\n'));
+  }
+
   function handleSaveBatchIndices() {
     const entries = Object.entries(draftBatchIndices)
       .map(([admissionNumber, knecIndexNumber]) => ({
@@ -371,6 +440,18 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
           >
             <Award className="size-3.5" aria-hidden="true" />
             <span>Student KNEC Progress ({filteredStudents.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'due'}
+            onClick={() => setActiveTab('due')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+              activeTab === 'due' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-200/70'
+            }`}
+          >
+            <CalendarPlus className="size-3.5" aria-hidden="true" />
+            <span>Due for Next Series ({dueCandidates.length})</span>
           </button>
           <button
             type="button"
@@ -561,6 +642,162 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
           {filteredStudents.length > 150 ? (
             <p className="text-[11px] text-text-muted">
               Showing first 150 of {filteredStudents.length} matching records. Use search or filters to narrow down.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* TAB 1B: DUE FOR NEXT KNEC SERIES */}
+      {activeTab === 'due' ? (
+        <div className="space-y-4">
+          <Card className="p-4 border-border shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-text-primary">Students Due for Upcoming KNEC Series</h2>
+                <p className="text-xs text-text-muted">March, July, and November sitting forecast and export.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`/api/assessment/knec/export-due?seriesCode=${encodeURIComponent(dueSeriesCode)}&excludeBooked=${String(dueExcludeBooked)}&excludeInactive=${String(!dueIncludeInactive)}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-2xs hover:bg-primary/90"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>Export Due Excel (.xlsx)</span>
+                </a>
+                <Button type="button" variant="outline" size="sm" onClick={handleExportDueCsv}>
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>Export CSV</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-2.5 border-t border-border-soft pt-3 sm:grid-cols-2 lg:grid-cols-4 items-center">
+              <select
+                aria-label="Filter due candidates by target KNEC series"
+                value={dueSeriesCode}
+                onChange={(e) => setDueSeriesCode(e.target.value)}
+                className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-bold"
+              >
+                <option value="all">All Upcoming (Mar / Jul / Nov)</option>
+                {upcomingSlots.map((slot, idx) => (
+                  <option key={slot.seriesCode} value={slot.seriesCode}>
+                    {idx === 0 ? `${slot.seriesName} (Next Series)` : slot.seriesName}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, admission, module..."
+                className="h-9 rounded-lg border border-border bg-white px-3 text-xs"
+              />
+
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={dueExcludeBooked}
+                    onChange={(e) => setDueExcludeBooked(e.target.checked)}
+                    className="size-3.5 accent-[#0b4f4a]"
+                  />
+                  <span>Exclude booked</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={dueIncludeInactive}
+                    onChange={(e) => setDueIncludeInactive(e.target.checked)}
+                    className="size-3.5 accent-[#0b4f4a]"
+                  />
+                  <span>Include deferred</span>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-1.5 justify-end">
+                <input
+                  type="number"
+                  aria-label="Series year to generate"
+                  min={2025}
+                  max={2050}
+                  value={dueGenerateYear}
+                  onChange={(e) => setDueGenerateYear(Number(e.target.value) || 2027)}
+                  className="h-9 w-20 rounded-lg border border-border bg-white px-2 text-xs font-mono"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => {
+                    startTransition(async () => {
+                      const res = await generateAnnualKnecSeriesAction({ year: dueGenerateYear });
+                      setFeedback(res);
+                    });
+                  }}
+                >
+                  Generate Mar/Jul/Nov {dueGenerateYear}
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <TableContainer>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10 text-center">No.</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Admission No.</TableHead>
+                  <TableHead>Module</TableHead>
+                  <TableHead>Series</TableHead>
+                  <TableHead>Course</TableHead>
+                  <TableHead>Cohort</TableHead>
+                  <TableHead>Advised Fee</TableHead>
+                  <TableHead>Readiness</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {dueCandidates.slice(0, 200).map((row, idx) => {
+                  const stuRecord = data.students.find((s) => s.studentId === row.studentId);
+                  return (
+                    <TableRow key={`${row.studentId}-${row.moduleCode}-${row.seriesCode}`}>
+                      <TableCell className="text-center text-slate-400">{idx + 1}.</TableCell>
+                      <TableCell className="font-semibold text-slate-900">{row.studentName}</TableCell>
+                      <TableCell className="font-mono font-bold text-slate-900">{row.admissionNumber}</TableCell>
+                      <TableCell className="font-mono font-semibold">
+                        {row.dueType === 'resit' ? `${row.moduleCode} (Resit)` : row.moduleCode}
+                      </TableCell>
+                      <TableCell className="font-semibold">{row.seriesName}</TableCell>
+                      <TableCell>{row.programmeCode}</TableCell>
+                      <TableCell>{row.cohortName ?? '—'}</TableCell>
+                      <TableCell className="font-mono font-semibold">{formatKes(row.advisedFeeKes)}</TableCell>
+                      <TableCell>{row.readinessReason}</TableCell>
+                      <TableCell className="text-right">
+                        {stuRecord ? (
+                          <button
+                            type="button"
+                            onClick={() => openStudentModal(stuRecord)}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            <span>Open</span>
+                            <ArrowUpRight className="size-3" aria-hidden="true" />
+                          </button>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          {dueCandidates.length > 200 ? (
+            <p className="text-[11px] text-text-muted">
+              Showing first 200 of {dueCandidates.length} due candidates. Export Excel or CSV for the full list.
             </p>
           ) : null}
         </div>
@@ -860,13 +1097,19 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                     <TableHead>Course</TableHead>
                     <TableHead>Index No.</TableHead>
                     <TableHead>Modules / Papers</TableHead>
+                    <TableHead>Advised Fee</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredBookings.map((b, idx) => (
+                  {filteredBookings.map((b, idx) => {
+                    const bookingFee = calculateKnecBookingFee({
+                      programmeCode: b.student.programmeCode,
+                      papers: b.papers.filter((p) => p.paperStatus !== 'cancelled'),
+                    });
+                    return (
                     <TableRow key={b.id}>
                       <TableCell className="text-center text-slate-400">{idx + 1}.</TableCell>
                       <TableCell className="font-semibold">{b.seriesName}</TableCell>
@@ -899,6 +1142,9 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                       <TableCell>
                         {Array.from(new Set(b.papers.map((p) => p.moduleCode))).join(', ')} ({b.papers.length})
                       </TableCell>
+                      <TableCell className="font-mono font-semibold">
+                        {bookingFee.paperCount > 0 ? formatKes(bookingFee.totalFee) : '—'}
+                      </TableCell>
                       <TableCell className="uppercase">{b.bookingType}</TableCell>
                       <TableCell>
                         <Badge variant="institutional">{b.bookingStatus.replace('_', ' ')}</Badge>
@@ -924,7 +1170,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </TableContainer>
@@ -1192,6 +1439,17 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 <p className="text-xs text-slate-500">
                   {editingBooking.student.admissionNumber} · {editingBooking.clearanceRef ?? ''}
                 </p>
+                {(() => {
+                  const modalFee = calculateKnecBookingFee({
+                    programmeCode: editingBooking.student.programmeCode,
+                    papers: editingBooking.papers.filter((p) => p.paperStatus !== 'cancelled'),
+                  });
+                  return modalFee.paperCount > 0 ? (
+                    <p className="text-xs font-semibold text-slate-800 mt-0.5">
+                      Advised KNEC Fee: <span className="font-mono">{formatKes(modalFee.totalFee)}</span> ({modalFee.summaryLabel})
+                    </p>
+                  ) : null;
+                })()}
               </div>
               <button
                 type="button"

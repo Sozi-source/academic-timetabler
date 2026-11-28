@@ -119,6 +119,8 @@ export interface StudentKnecSummary {
   equivalentTrackLabel: string;
   departmentName: string;
   cohortName: string | null;
+  cohortIntakeDate?: string | null;
+  cohortPeriodNumber?: number | null;
   lifecycleStatus: string;
   academicPhase: string;
   knecIndexNumber: string | null;

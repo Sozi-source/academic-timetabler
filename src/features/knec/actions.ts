@@ -468,3 +468,59 @@ export async function importBulkKnecIndexNumbersAction(
     };
   }
 }
+
+export async function generateAnnualKnecSeriesAction(input: {
+  year: number;
+}): Promise<HodKnecActionState> {
+  const profile = await requireHodAccess();
+  if (!profile.activeDepartmentId) return { status: 'error', message: 'No active department selected.' };
+
+  const yearParsed = z.coerce.number().int().min(2020).max(2050).safeParse(input.year);
+  if (!yearParsed.success) {
+    return { status: 'error', message: 'Enter a valid year between 2020 and 2050.' };
+  }
+
+  const year = yearParsed.data;
+  const admin = createAdminClient() as unknown as SupabaseClient;
+  const months = ['March', 'July', 'November'] as const;
+
+  const { data: existingRows, error: fetchError } = await admin
+    .from('knec_exam_series')
+    .select('series_month')
+    .eq('department_id', profile.activeDepartmentId)
+    .eq('series_year', year);
+
+  if (fetchError) {
+    return { status: 'error', message: `Unable to check series: ${fetchError.message}` };
+  }
+
+  const existingMonths = new Set((existingRows ?? []).map((r) => String(r.series_month)));
+  const missing = months.filter((m) => !existingMonths.has(m));
+
+  if (missing.length === 0) {
+    return { status: 'success', message: `March, July, and November ${year} already exist.` };
+  }
+
+  const { error: insertError } = await admin.from('knec_exam_series').insert(
+    missing.map((month) => ({
+      department_id: profile.activeDepartmentId,
+      series_code: normalizeKnecSeriesCode(month, year),
+      series_name: `${month} ${year}`,
+      series_month: month,
+      series_year: year,
+      status: 'planned',
+    })),
+  );
+
+  if (insertError) {
+    return { status: 'error', message: `Unable to generate series: ${insertError.message}` };
+  }
+
+  revalidatePath('/assessment/knec');
+  revalidatePath('/student/knec');
+
+  return {
+    status: 'success',
+    message: `Created ${missing.map((m) => `${m} ${year}`).join(', ')}.`,
+  };
+}

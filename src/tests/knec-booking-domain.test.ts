@@ -9,6 +9,11 @@ import {
   parseHistoricalProgressSheetRow,
   parseModuleTokenList,
 } from '@/features/knec/domain';
+import {
+  computeKnecDueCandidates,
+  getUpcomingKnecSeriesSlots,
+} from '@/features/knec/due-forecast';
+import { calculateKnecBookingFee } from '@/features/knec/fee-calculator';
 import { parseKnecIndexImportFile } from '@/features/knec/index-import';
 import type { KnecBookingFormContext, KnecModuleItem } from '@/features/knec/types';
 import { getMissingKnecBiodataFields, studentProfileSchema } from '@/features/student-portal/profile';
@@ -423,6 +428,255 @@ describe('KNEC Booking Engine & Progression Domain', () => {
     const xlsxRows = await parseKnecIndexImportFile(xlsxBuffer, 'KNEC_Registration_Roll.xlsx');
     expect(xlsxRows).toEqual([
       { admissionNumber: 'CND/S-5112/IC/25', knecIndexNumber: '40210045101' },
+    ]);
+  });
+
+  it('computes KNEC exam fees matching KNEC_Fees_Calculator_ICMHS.xlsx rates', () => {
+    const certM1 = calculateKnecBookingFee({
+      programmeCode: 'CND',
+      papers: Array.from({ length: 6 }, (_, i) => ({
+        moduleCode: '1905/1',
+        paperCode: `1905/10${i + 1}`,
+        isResit: false,
+      })),
+    });
+    expect(certM1.totalFee).toBe(9200);
+    expect(certM1.knecRemittanceFee).toBe(7200);
+
+    const certM2 = calculateKnecBookingFee({
+      programmeCode: 'CND',
+      papers: [
+        ...Array.from({ length: 6 }, (_, i) => ({
+          moduleCode: '1905/2',
+          paperCode: `1905/20${i + 1}`,
+          isResit: false,
+        })),
+        { moduleCode: '1905/2', paperCode: '1905/207', paperName: 'Trade Project', isResit: false },
+      ],
+    });
+    expect(certM2.totalFee).toBe(10650);
+    expect(certM2.projectFee).toBe(450);
+
+    const dipM1 = calculateKnecBookingFee({
+      programmeCode: 'DHN',
+      papers: Array.from({ length: 6 }, (_, i) => ({
+        moduleCode: '2916/1',
+        paperCode: `2916/10${i + 1}`,
+        isResit: false,
+      })),
+    });
+    expect(dipM1.totalFee).toBe(11600);
+
+    const dipM2 = calculateKnecBookingFee({
+      programmeCode: 'DNDT',
+      papers: Array.from({ length: 5 }, (_, i) => ({
+        moduleCode: '2916/2',
+        paperCode: `2916/20${i + 1}`,
+        isResit: false,
+      })),
+    });
+    expect(dipM2.totalFee).toBe(10250);
+
+    const dipM3 = calculateKnecBookingFee({
+      programmeCode: 'DHNT',
+      papers: [
+        ...Array.from({ length: 6 }, (_, i) => ({
+          moduleCode: '2916/3',
+          paperCode: `2916/30${i + 1}`,
+          isResit: false,
+        })),
+        { moduleCode: '2916/3', paperCode: '2916/307', paperName: 'Trade Project', isResit: false },
+      ],
+    });
+    expect(dipM3.totalFee).toBe(13400);
+    expect(dipM3.knecRemittanceFee).toBe(11400);
+
+    const fptCertM2 = calculateKnecBookingFee({
+      programmeCode: 'DFP',
+      papers: [
+        { moduleCode: '1903/2', paperCode: '1903/201', isResit: false },
+        { moduleCode: '1903/2', paperCode: '1903/202', isResit: false },
+        { moduleCode: '1903/2', paperCode: '1903/203', isResit: false },
+        { moduleCode: '1903/2', paperCode: '1903/204', isResit: false },
+        { moduleCode: '1903/2', paperCode: '1903/205', paperName: 'Trade Project', isResit: false },
+      ],
+    });
+    expect(fptCertM2.totalFee).toBe(9100);
+    expect(fptCertM2.practicalFee).toBe(450);
+    expect(fptCertM2.projectFee).toBe(450);
+
+    const certResit2 = calculateKnecBookingFee({
+      programmeCode: 'CHN',
+      papers: [
+        { moduleCode: '1905/1', paperCode: '1905/102', isResit: true },
+        { moduleCode: '1905/1', paperCode: '1905/103', isResit: true },
+      ],
+    });
+    expect(certResit2.mode).toBe('referral');
+    expect(certResit2.totalFee).toBe(5300);
+
+    const dipResit1 = calculateKnecBookingFee({
+      programmeCode: 'DHNT',
+      papers: [{ moduleCode: '2916/2', paperCode: '2916/201', isResit: true }],
+    });
+    expect(dipResit1.mode).toBe('referral');
+    expect(dipResit1.totalFee).toBe(3300);
+  });
+
+  it('forecasts students due for March, July, and November KNEC series', () => {
+    const slots = getUpcomingKnecSeriesSlots(new Date('2026-11-28T10:00:00Z'), 4);
+    expect(slots.map((s) => s.seriesName)).toEqual([
+      'March 2027',
+      'July 2027',
+      'November 2027',
+      'March 2028',
+    ]);
+
+    const dueList = computeKnecDueCandidates({
+      upcomingSlots: slots,
+      targetSeriesCode: 'all',
+      students: [
+        {
+          studentId: 'stu-resit',
+          admissionNumber: 'CHN/M-001/IC/25',
+          fullName: 'Resit Candidate',
+          programmeId: 'p1',
+          programmeCode: 'CHN',
+          programmeName: 'Cert Nutrition',
+          equivalentTrackLabel: canonicalKnecTrackLabel('CHN'),
+          departmentName: 'HND',
+          cohortName: 'CHN MAY 25',
+          cohortIntakeDate: '2025-05-05',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          knecIndexNumber: null,
+          missingProfileFields: [],
+          modules: [
+            {
+              module: sampleCertMod1,
+              status: 'resit',
+              completionSource: 'historical_import',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: ['1905/102'],
+              notes: null,
+            },
+            {
+              module: sampleCertMod2,
+              status: 'pending',
+              completionSource: 'derived',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: [],
+              notes: null,
+            },
+          ],
+          bookings: [],
+          requiredCount: 2,
+          completedCount: 0,
+          resitCount: 1,
+          bookedCount: 0,
+          pendingCount: 1,
+          completionPercent: 0,
+          overallStatus: 'resit_pending',
+        },
+        {
+          studentId: 'stu-may26',
+          admissionNumber: 'CND/M-202/IC/26',
+          fullName: 'May Intake Student',
+          programmeId: 'p1',
+          programmeCode: 'CND',
+          programmeName: 'Cert Nutrition',
+          equivalentTrackLabel: canonicalKnecTrackLabel('CND'),
+          departmentName: 'HND',
+          cohortName: 'CND MAY 26',
+          cohortIntakeDate: '2026-05-04',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          knecIndexNumber: null,
+          missingProfileFields: ['National ID Number'],
+          modules: [
+            {
+              module: sampleCertMod1,
+              status: 'pending',
+              completionSource: 'derived',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: [],
+              notes: null,
+            },
+          ],
+          bookings: [],
+          requiredCount: 1,
+          completedCount: 0,
+          resitCount: 0,
+          bookedCount: 0,
+          pendingCount: 1,
+          completionPercent: 0,
+          overallStatus: 'not_started',
+        },
+        {
+          studentId: 'stu-sep26',
+          admissionNumber: 'CND/S-303/IC/26',
+          fullName: 'Sept Intake Student',
+          programmeId: 'p1',
+          programmeCode: 'CND',
+          programmeName: 'Cert Nutrition',
+          equivalentTrackLabel: canonicalKnecTrackLabel('CND'),
+          departmentName: 'HND',
+          cohortName: 'CND SEPT 26',
+          cohortIntakeDate: '2026-09-03',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          knecIndexNumber: null,
+          missingProfileFields: [],
+          modules: [
+            {
+              module: sampleCertMod1,
+              status: 'pending',
+              completionSource: 'derived',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: [],
+              notes: null,
+            },
+          ],
+          bookings: [],
+          requiredCount: 1,
+          completedCount: 0,
+          resitCount: 0,
+          bookedCount: 0,
+          pendingCount: 1,
+          completionPercent: 0,
+          overallStatus: 'not_started',
+        },
+      ],
+    });
+
+    expect(dueList).toEqual([
+      expect.objectContaining({
+        studentName: 'Resit Candidate',
+        admissionNumber: 'CHN/M-001/IC/25',
+        moduleCode: '1905/1',
+        seriesName: 'March 2027',
+        dueType: 'resit',
+        advisedFeeKes: 2650,
+      }),
+      expect.objectContaining({
+        studentName: 'May Intake Student',
+        admissionNumber: 'CND/M-202/IC/26',
+        moduleCode: '1905/1',
+        seriesName: 'July 2027',
+        dueType: 'normal',
+        advisedFeeKes: 5200,
+      }),
+      expect.objectContaining({
+        studentName: 'Sept Intake Student',
+        admissionNumber: 'CND/S-303/IC/26',
+        moduleCode: '1905/1',
+        seriesName: 'November 2027',
+        dueType: 'normal',
+      }),
     ]);
   });
 });

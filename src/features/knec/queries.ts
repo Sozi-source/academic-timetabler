@@ -500,8 +500,18 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
     phone_number: string | null;
     birth_certificate_entry_number: string | null;
     programme: Relation<{ id: string; code: string; name: string }>;
-    current_cohort: Relation<{ id: string; name: string }>;
-    admission_cohort: Relation<{ id: string; name: string }>;
+    current_cohort: Relation<{
+      id: string;
+      name: string;
+      intake_date: string | null;
+      current_academic_period_number: number | null;
+    }>;
+    admission_cohort: Relation<{
+      id: string;
+      name: string;
+      intake_date: string | null;
+      current_academic_period_number: number | null;
+    }>;
   }
 
   const [catalog, studentRows, storedRows, bookingRows, bookingPaperRows] = await Promise.all([
@@ -514,8 +524,8 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
             id,admission_number,full_name,lifecycle_status,academic_phase,knec_index_number,
             kcse_index_number,national_id_number,phone_number,birth_certificate_entry_number,
             programme:programmes(id,code,name),
-            current_cohort:cohorts!students_current_cohort_id_fkey(id,name),
-            admission_cohort:cohorts!students_admission_cohort_id_fkey(id,name)
+            current_cohort:cohorts!students_current_cohort_id_fkey(id,name,intake_date,current_academic_period_number),
+            admission_cohort:cohorts!students_admission_cohort_id_fkey(id,name,intake_date,current_academic_period_number)
           `)
           .eq('department_id', departmentId)
           .order('full_name', { ascending: true }),
@@ -604,6 +614,11 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
       equivalentTrackLabel: canonicalKnecTrackLabel(progCode),
       departmentName: profile.departmentName,
       cohortName: currentCohort?.name ?? admissionCohort?.name ?? null,
+      cohortIntakeDate: currentCohort?.intake_date ?? admissionCohort?.intake_date ?? null,
+      cohortPeriodNumber:
+        currentCohort?.current_academic_period_number ??
+        admissionCohort?.current_academic_period_number ??
+        null,
       lifecycleStatus: row.lifecycle_status,
       academicPhase: row.academic_phase,
       knecIndexNumber: row.knec_index_number ?? latestBookingIndex,

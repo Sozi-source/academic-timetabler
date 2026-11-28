@@ -1,3 +1,25 @@
+### 2026-11-28: KNEC Fee Calculator Advice, Due for Next Series Forecast/Export & Polished Booking Form
+
+**Summary:**
+- **Due for Next KNEC Series Forecasting & Annual Series Generation (`src/features/knec/due-forecast.ts`, `actions.ts`, `src/app/api/assessment/knec/export-due/route.ts`, `hod-knec-console.tsx`):**
+  - Added chronological `March` / `July` / `November` KNEC series forecast logic (`getUpcomingKnecSeriesSlots`, `computeKnecDueCandidates`) that determines each student's next due module and scheduled KNEC series from resit status, active bookings, academic phase, and cohort intake cadence, plus one-click `generateAnnualKnecSeriesAction` (`March`, `July`, `November`) and `/assessment/knec` **Due for Next Series** tab with one-click `.xlsx` and `.csv` exports (`Student Name`, `Admission No.`, `Module`, `Series`).
+- **KNEC Fee Schedule Calculator (`src/features/knec/fee-calculator.ts`):**
+  - Implemented rate-accurate fee calculation matching `KNEC Data/KNEC_Fees_Calculator_ICMHS.xlsx` (Certificate `KES 1,200` basic + `KES 1,000/paper`, Diploma `KES 1,500` basic + `KES 1,350/paper`, `KES 2,000` institutional/admin fee, Food Science `KES 450` practical fee, `KES 450` project fee when a Trade Project paper is selected, and referral rates `KES 2,650`/`KES 3,300` per paper up to 3 referred papers).
+- **Clearance Form & PDF Polish (`src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`):**
+  - Displayed the itemized fee schedule and total advised KNEC fee in the papers summary bar and `1. HOD APPROVAL` (for HOD confirmation/advice), while leaving `2. ACCOUNTS CLEARANCE` completely blank for the Accounts Officer to fill during physical verification.
+  - Polished borders, row striping, solid signoff baselines, header metadata (`Ref` + `Exam Series`), and unified `Department / Intake` particulars across preview and PDF.
+- **UI Fee Advice & Copy Cleanup (`student-knec-booking-client.tsx`, `hod-knec-console.tsx`, `student/page.tsx`, `student/profile/page.tsx`, `assessment/knec/page.tsx`):**
+  - Added live advised KNEC fee calculation to `/student/knec` and `/assessment/knec` bookings tables/modals, and condensed helper copy across KNEC and profile views.
+
+**Added / Modified:**
+- `src/features/knec/due-forecast.ts`, `fee-calculator.ts`
+- `src/app/api/assessment/knec/export-due/route.ts`
+- `src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`, `student-knec-booking-client.tsx`, `hod-knec-console.tsx`
+- `src/app/student/page.tsx`, `src/app/student/profile/page.tsx`, `src/app/(dashboard)/assessment/knec/page.tsx`
+- `src/tests/knec-booking-domain.test.ts`
+
+---
+
 ### 2026-11-28: KNEC Module I Biodata Enforcement, Confidential Clearance Privacy & Bulk KNEC Index Number Import
 
 **Summary:**

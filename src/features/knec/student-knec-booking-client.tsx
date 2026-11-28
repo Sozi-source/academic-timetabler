@@ -31,6 +31,7 @@ import {
   submitStudentKnecBookingAction,
   type StudentKnecBookingActionState,
 } from './student-actions';
+import { calculateKnecBookingFee, formatKes } from './fee-calculator';
 import type { KnecBookingFormContext, KnecExamSeriesItem, StudentKnecSummary } from './types';
 import { KnecBookingFormPreview } from './booking-form-preview';
 
@@ -223,6 +224,27 @@ export function StudentKnecBookingClient({
     [moduleOnePaperCodes, selectedPapers],
   );
   const isBlockedByMissingProfile = hasSelectedModuleOne && missingProfileFields.length > 0;
+
+  const estimatedFee = useMemo(() => {
+    const selectedSet = new Set(selectedPapers);
+    const papers = summary.modules.flatMap((modItem) =>
+      modItem.module.papers
+        .filter((paper) => selectedSet.has(paper.paperCode))
+        .map((paper) => ({
+          moduleCode: modItem.module.moduleCode,
+          paperCode: paper.paperCode,
+          paperName: paper.paperName,
+          paperType: paper.paperType,
+          isResit:
+            modItem.status === 'resit' ||
+            modItem.resitPaperCodes.includes(paper.paperCode),
+        })),
+    );
+    return calculateKnecBookingFee({
+      programmeCode: summary.programmeCode,
+      papers,
+    });
+  }, [selectedPapers, summary.modules, summary.programmeCode]);
 
   function togglePaper(code: string) {
     setSelectedPapers((prev) =>
@@ -479,6 +501,22 @@ export function StudentKnecBookingClient({
                   />
                 </div>
 
+                {estimatedFee.paperCount > 0 ? (
+                  <div className="rounded-lg border border-border bg-surface-subtle/60 px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                        Advised KNEC Fee
+                      </p>
+                      <p className="text-[11px] text-text-secondary truncate">
+                        {estimatedFee.summaryLabel}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold font-mono text-text-primary">
+                      {formatKes(estimatedFee.totalFee)}
+                    </span>
+                  </div>
+                ) : null}
+
                 <div aria-live="polite">
                   {state.status !== 'idle' && state.message ? (
                     <div
@@ -557,47 +595,57 @@ export function StudentKnecBookingClient({
                       <TableHead>Series</TableHead>
                       <TableHead>Index No.</TableHead>
                       <TableHead>Papers</TableHead>
+                      <TableHead>Advised Fee</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {summary.bookings.map((booking) => (
-                      <TableRow key={booking.id}>
-                        <TableCell className="font-bold text-text-primary">{booking.seriesName}</TableCell>
-                        <TableCell className="font-mono text-text-secondary">
-                          {booking.knecIndexNumber ?? summary.knecIndexNumber ?? '—'}
-                        </TableCell>
-                        <TableCell>
-                          {Array.from(new Set(booking.papers.map((p) => p.moduleCode))).join(', ')} ({booking.papers.length})
-                        </TableCell>
-                        <TableCell className="uppercase">{booking.bookingType}</TableCell>
-                        <TableCell>
-                          <Badge variant={bookingStatusBadge(booking.bookingStatus)}>
-                            {bookingStatusLabel(booking.bookingStatus)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewBookingId(booking.id)}
-                              className="inline-flex h-8 items-center rounded-md border border-border bg-white px-2.5 text-xs font-semibold text-text-primary hover:bg-surface-subtle"
-                            >
-                              Preview
-                            </button>
-                            <a
-                              href={`/api/student/knec/form?bookingId=${encodeURIComponent(booking.id)}`}
-                              className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary/90"
-                            >
-                              <Download className="size-3.5" aria-hidden="true" />
-                              <span>PDF</span>
-                            </a>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {summary.bookings.map((booking) => {
+                      const bookingFee = calculateKnecBookingFee({
+                        programmeCode: summary.programmeCode,
+                        papers: booking.papers.filter((p) => p.paperStatus !== 'cancelled'),
+                      });
+                      return (
+                        <TableRow key={booking.id}>
+                          <TableCell className="font-bold text-text-primary">{booking.seriesName}</TableCell>
+                          <TableCell className="font-mono text-text-secondary">
+                            {booking.knecIndexNumber ?? summary.knecIndexNumber ?? '—'}
+                          </TableCell>
+                          <TableCell>
+                            {Array.from(new Set(booking.papers.map((p) => p.moduleCode))).join(', ')} ({booking.papers.length})
+                          </TableCell>
+                          <TableCell className="font-mono font-semibold text-text-primary">
+                            {bookingFee.paperCount > 0 ? formatKes(bookingFee.totalFee) : '—'}
+                          </TableCell>
+                          <TableCell className="uppercase">{booking.bookingType}</TableCell>
+                          <TableCell>
+                            <Badge variant={bookingStatusBadge(booking.bookingStatus)}>
+                              {bookingStatusLabel(booking.bookingStatus)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewBookingId(booking.id)}
+                                className="inline-flex h-8 items-center rounded-md border border-border bg-white px-2.5 text-xs font-semibold text-text-primary hover:bg-surface-subtle"
+                              >
+                                Preview
+                              </button>
+                              <a
+                                href={`/api/student/knec/form?bookingId=${encodeURIComponent(booking.id)}`}
+                                className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary/90"
+                              >
+                                <Download className="size-3.5" aria-hidden="true" />
+                                <span>PDF</span>
+                              </a>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </TableContainer>

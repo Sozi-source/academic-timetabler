@@ -586,65 +586,172 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             </select>
           </div>
 
-          <TableContainer>
-            <Table>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Student KNEC progress matrix"
+            className="knec-progress-table-wrapper rounded-xl border border-border bg-surface shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+          >
+            <table className="knec-progress-table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10 text-center">No.</TableHead>
-                  <TableHead>Admission No.</TableHead>
-                  <TableHead>Student Name</TableHead>
-                  <TableHead>Course</TableHead>
-                  <TableHead>Index No.</TableHead>
-                  <TableHead>Dept Status</TableHead>
-                  <TableHead>Progress</TableHead>
-                  <TableHead>Pending / Resit</TableHead>
-                  <TableHead>Series Booked</TableHead>
+                  <TableHead className="min-w-[215px]">Candidate</TableHead>
+                  <TableHead>Index &amp; Biodata</TableHead>
+                  <TableHead className="min-w-[132px]">Progress</TableHead>
+                  <TableHead className="min-w-[210px]">Modules Roadmap</TableHead>
                   <TableHead>KNEC Status</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredStudents.slice(0, 150).map((stu, idx) => {
-                  const openMods = stu.modules
-                    .filter((m) => m.status === 'pending' || m.status === 'resit')
-                    .map((m) => (m.status === 'resit' ? `${m.module.moduleCode} (Resit)` : m.module.moduleCode));
-                  const activeSeries = Array.from(
-                    new Set(stu.modules.map((m) => m.activeSeriesName).filter(Boolean)),
-                  );
+                  const pct = Math.max(0, Math.min(100, stu.completionPercent));
+                  const barTone =
+                    stu.overallStatus === 'completed'
+                      ? 'bg-[#107c41]'
+                      : stu.resitCount > 0
+                        ? 'bg-[#b48200]'
+                        : pct > 0 || stu.bookedCount > 0
+                          ? 'bg-[#00756a]'
+                          : 'bg-slate-300';
 
                   return (
                     <TableRow key={stu.studentId}>
-                      <TableCell className="text-center text-slate-400">{idx + 1}.</TableCell>
-                      <TableCell className="font-mono font-bold text-slate-900">{stu.admissionNumber}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{stu.fullName}</TableCell>
-                      <TableCell>{stu.programmeCode}</TableCell>
-                      <TableCell className="font-mono">
+                      <TableCell
+                        data-label="No."
+                        data-hide-mobile="true"
+                        className="w-10 text-center text-xs text-slate-400"
+                      >
+                        {idx + 1}.
+                      </TableCell>
+                      <th
+                        scope="row"
+                        className="knec-sticky-candidate px-3 py-2.5 align-middle"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <span
+                            tabIndex={0}
+                            className="knec-single-line-label text-[13px] font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-xs"
+                          >
+                            <span>{stu.fullName}</span>
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                            <span className="font-mono font-bold text-slate-700">
+                              {stu.admissionNumber}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-slate-700">{stu.programmeCode}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="capitalize">
+                              {stu.academicPhase.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                        </div>
+                      </th>
+                      <TableCell data-label="Index & Biodata" className="text-xs">
                         {stu.knecIndexNumber ? (
-                          stu.knecIndexNumber
+                          <span className="font-mono font-semibold text-slate-800">
+                            {stu.knecIndexNumber}
+                          </span>
                         ) : (stu.missingProfileFields?.length ?? 0) > 0 ? (
                           <span
-                            className="inline-flex items-center gap-1 text-amber-700"
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
                             title={`Missing Module I biodata: ${stu.missingProfileFields?.join(', ')}`}
                           >
                             <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
                             <span>Biodata Pending</span>
                           </span>
                         ) : (
-                          '—'
+                          <span className="text-slate-400">Pending Index</span>
                         )}
                       </TableCell>
-                      <TableCell className="capitalize">{stu.academicPhase.replace(/_/g, ' ')}</TableCell>
-                      <TableCell className="font-mono font-bold">
-                        {stu.completedCount}/{stu.requiredCount} ({stu.completionPercent}%)
+                      <TableCell data-label="Progress">
+                        <div className="flex items-center gap-2">
+                          <div
+                            role="progressbar"
+                            aria-valuenow={pct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`${stu.completedCount} of ${stu.requiredCount} modules completed`}
+                            className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200"
+                          >
+                            <div
+                              className={`h-full rounded-full transition-all ${barTone}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="font-mono text-xs font-bold text-slate-900">
+                            {stu.completedCount}/{stu.requiredCount}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            ({pct}%)
+                          </span>
+                        </div>
                       </TableCell>
-                      <TableCell>{openMods.length > 0 ? openMods.join('; ') : '—'}</TableCell>
-                      <TableCell>{activeSeries.length > 0 ? activeSeries.join(', ') : '—'}</TableCell>
-                      <TableCell>
-                        <Badge variant={overallBadgeVariant(stu.overallStatus)}>
+                      <TableCell data-label="Modules" className="whitespace-normal">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {stu.modules.map((modItem) => {
+                            if (modItem.status === 'exempt') return null;
+                            if (modItem.status === 'completed') {
+                              return (
+                                <span
+                                  key={modItem.module.id}
+                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800"
+                                >
+                                  <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                                  <span>{modItem.module.moduleCode}</span>
+                                </span>
+                              );
+                            }
+                            if (modItem.status === 'booked') {
+                              return (
+                                <span
+                                  key={modItem.module.id}
+                                  className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-900"
+                                  title={
+                                    modItem.activeSeriesName
+                                      ? `Booked in ${modItem.activeSeriesName}`
+                                      : 'Booked'
+                                  }
+                                >
+                                  <span>{modItem.module.moduleCode}</span>
+                                  {modItem.activeSeriesName ? (
+                                    <span className="font-sans text-[10px] font-bold text-sky-700">
+                                      · {modItem.activeSeriesName.replace(/\s+\d{4}$/, (y) => ` '${y.trim().slice(2)}`)}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              );
+                            }
+                            if (modItem.status === 'resit') {
+                              return (
+                                <span
+                                  key={modItem.module.id}
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-900"
+                                >
+                                  <span>{modItem.module.moduleCode}</span>
+                                  <span className="font-sans text-[10px] uppercase">Resit</span>
+                                </span>
+                              );
+                            }
+                            return (
+                              <span
+                                key={modItem.module.id}
+                                className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600"
+                              >
+                                {modItem.module.moduleCode}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </TableCell>
+                      <TableCell data-label="KNEC Status">
+                        <Badge variant={overallBadgeVariant(stu.overallStatus)} dot>
                           {overallStatusLabel(stu.overallStatus)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell data-label="Action" className="text-right">
                         <button
                           type="button"
                           onClick={() => openStudentModal(stu)}
@@ -658,8 +765,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   );
                 })}
               </TableBody>
-            </Table>
-          </TableContainer>
+            </table>
+          </div>
           {filteredStudents.length > 150 ? (
             <p className="text-[11px] text-text-muted">
               Showing first 150 of {filteredStudents.length} matching records. Use search or filters to narrow down.

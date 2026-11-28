@@ -122,10 +122,23 @@ function monthsBetweenIntakeAndSlot(
 const INACTIVE_LIFECYCLE_STATUSES = new Set(['deferred', 'dropped_out', 'suspended', 'withdrawn']);
 const TRANSITION_PROGRAMME_CODES = new Set(['DHNT', 'DNDT']);
 
-function requiredMonthsForStandardModule(moduleNumber: number): number {
-  if (moduleNumber >= 3) return 36; // Module 3 for Diploma after Year 3
-  if (moduleNumber === 2) return 24; // Module 2 after Year 2
-  return 12; // Module 1 after Year 1
+const MIN_COMPLETED_SEMESTERS_FOR_MOD1 = 4;
+const MIN_MONTHS_FOR_SUBSEQUENT_MODULES = 24;
+
+function completedSemestersAtSlot(
+  stu: StudentKnecSummary,
+  slotIndex: number,
+  intakeMonths: number | null,
+): number | null {
+  const fromPeriod =
+    stu.cohortPeriodNumber && stu.cohortPeriodNumber > 0
+      ? stu.cohortPeriodNumber + slotIndex
+      : null;
+  const fromIntake = intakeMonths !== null ? Math.floor(intakeMonths / 4) : null;
+  if (fromPeriod !== null && fromIntake !== null) {
+    return Math.max(fromPeriod, fromIntake);
+  }
+  return fromPeriod ?? fromIntake;
 }
 
 export function matchesKnecTrackFilter(programmeCode: string, trackFilter: string): boolean {
@@ -230,24 +243,24 @@ export function computeKnecDueCandidates(params: {
             : 'Cert M1 prerequisite due';
       }
     } else {
-      // Standard track timing:
-      // - Module 1 after Year 1 (12 months)
-      // - Module 2 after Year 2 (24 months)
-      // - Diploma Module 3 after Year 3 (36 months)
+      // Standard track rules:
+      // - Module 1 requires at least 4 completed semesters
+      // - Subsequent modules (Module 2, and Diploma Module 3) can be booked on the next series once 2 years (24 months) have elapsed
       const modNum = targetMod.module.moduleNumber;
-      const requiredMonths = requiredMonthsForStandardModule(modNum);
       const matchedIdx = slots.findIndex((slot, idx) => {
         if (idx < minSlotIndex) return false;
         const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
-        return months === null || months >= requiredMonths;
+        if (modNum <= 1) {
+          const completedSemesters = completedSemestersAtSlot(stu, idx, months);
+          return (
+            completedSemesters === null ||
+            completedSemesters >= MIN_COMPLETED_SEMESTERS_FOR_MOD1
+          );
+        }
+        return months === null || months >= MIN_MONTHS_FOR_SUBSEQUENT_MODULES;
       });
       chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
-      readinessReason =
-        modNum >= 3
-          ? 'After Year 3'
-          : modNum === 2
-            ? 'After Year 2'
-            : 'After Year 1';
+      readinessReason = modNum <= 1 ? '4+ semesters completed' : '2+ years elapsed';
     }
 
     if (targetCode && targetCode !== 'ALL' && chosenSlot.seriesCode !== targetCode) {

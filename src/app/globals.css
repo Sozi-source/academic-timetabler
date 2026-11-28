@@ -620,3 +620,148 @@ code, kbd, samp, pre {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* KNEC Progress matrix: sticky headers/candidate column + @container card stack + single-line overflow reveal */
+@property --knec-truncated {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.knec-progress-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(640px, 75vh);
+  container-type: inline-size;
+}
+
+.knec-progress-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.knec-progress-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: var(--surface-subtle);
+}
+
+.knec-progress-table thead th {
+  border-bottom: 1px solid var(--border);
+}
+
+.knec-progress-table tbody :is(th, td) {
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.knec-progress-table tbody th.knec-sticky-candidate {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 10;
+  background: var(--surface);
+  font-weight: inherit;
+  text-align: left;
+}
+
+.knec-progress-table tbody tr:hover th.knec-sticky-candidate {
+  background: var(--surface-subtle);
+}
+
+.knec-single-line-label {
+  display: block;
+  max-inline-size: 13.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: knec-truncated linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@keyframes knec-truncated {
+  from, to {
+    --knec-truncated: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .knec-single-line-label:is(:hover, :focus-visible) {
+    text-overflow: clip;
+  }
+
+  @container style(--knec-truncated: 1) {
+    .knec-single-line-label:is(:hover, :focus-visible) > span {
+      display: inline-block;
+      margin-inline-start: 100%;
+      translate: calc(1px - 100%);
+      transition: margin-inline-start 1.8s ease-in, translate 1.8s ease-in;
+    }
+  }
+}
+
+@container (width < 680px) {
+  .knec-progress-table-wrapper {
+    max-block-size: none;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .knec-progress-table,
+  .knec-progress-table tbody,
+  .knec-progress-table tr,
+  .knec-progress-table th,
+  .knec-progress-table td {
+    display: block;
+  }
+
+  .knec-progress-table thead {
+    display: none;
+  }
+
+  .knec-progress-table tbody tr {
+    margin-block-end: 0.75rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .knec-progress-table tbody th.knec-sticky-candidate {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 5;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-subtle);
+  }
+
+  .knec-progress-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    white-space: normal;
+  }
+
+  .knec-progress-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    flex-shrink: 0;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .knec-progress-table tbody td[data-hide-mobile="true"] {
+    display: none;
+  }
+
+  .knec-single-line-label {
+    max-inline-size: 100%;
+  }
+}

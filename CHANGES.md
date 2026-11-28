@@ -1,12 +1,14 @@
 ### 2026-11-28: KNEC Fee Calculator Advice, Due for Next Series Forecast/Export & Polished Booking Form
 
 **Summary:**
+- **KNEC Progress Matrix UI Modernization (`src/app/globals.css`, `src/features/knec/hod-knec-console.tsx`):**
+  - Replaced the wide 11-column text table on `/assessment/knec` with a 7-column responsive matrix featuring sticky headers and candidate row header, progress meters (`role="progressbar"`), color-coded per-module roadmap chips (`Completed`, `Booked`, `Resit`, `Pending`), `@container` stacked mobile cards (`< 680px`), and `single-line-overflow` hover/focus text reveal.
 - **Purge Food Science / Food Processing KNEC Papers (`supabase/migrations/20261128190000_purge_food_science_knec_papers.sql`, `src/features/knec/`):**
   - Removed non-Nutrition `1903` / `2913` Food Science & Processing KNEC modules, rules, statuses, placeholder `1903/201..206` & `2913/201..206` papers, and associated placeholder bookings from the database, and removed `DFP` / `DFPT` / `1903` / `2913` branches from `domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, and `hod-knec-console.tsx`.
 - **Next-Module Booking Restriction (`src/features/knec/domain.ts`, `student-knec-booking-client.tsx`, `student-actions.ts`):**
   - Added `getStudentNextBookableModules` so `/student/knec` and `submitStudentKnecBookingAction` expose and accept only the student's immediate next KNEC module (`resit` or earliest `pending`, plus any module already attached to an editable booking in the open series), hiding later modules until earlier ones are completed.
 - **Due for Next KNEC Series Forecasting & Annual Series Generation (`src/features/knec/due-forecast.ts`, `actions.ts`, `src/app/api/assessment/knec/export-due/route.ts`, `hod-knec-console.tsx`):**
-  - Added chronological `March` / `July` / `November` KNEC series forecast logic (`getUpcomingKnecSeriesSlots`, `computeKnecDueCandidates`, `matchesKnecTrackFilter`) scheduling Module 1 after Year 1 (`12` months), Module 2 after Year 2 (`24` months), Diploma Module 3 after Year 3 (`36` months), and `DHNT/DNDT` Diploma Module 2 after Certificate Module 2 completion, plus one-click `generateAnnualKnecSeriesAction` (`March`, `July`, `November`) and `/assessment/knec` **Due for Next Series** tab with per-series count chips, Series/Track/Module filters, and matching `.xlsx`/`.csv` exports (`Student Name`, `Admission No.`, `Module`, `Series`).
+  - Added chronological `March` / `July` / `November` KNEC series forecast logic (`getUpcomingKnecSeriesSlots`, `computeKnecDueCandidates`, `matchesKnecTrackFilter`) requiring at least `4` completed semesters before Module 1 (`MIN_COMPLETED_SEMESTERS_FOR_MOD1 = 4`), allowing subsequent modules on the next series once `2` years (`24` months) have elapsed, and scheduling `DHNT/DNDT` Diploma Module 2 after Certificate Module 2 completion, plus one-click `generateAnnualKnecSeriesAction` (`March`, `July`, `November`) and `/assessment/knec` **Due for Next Series** tab with per-series count chips, Series/Track/Module filters, and matching `.xlsx`/`.csv` exports (`Student Name`, `Admission No.`, `Module`, `Series`).
 - **KNEC Fee Schedule Calculator (`src/features/knec/fee-calculator.ts`):**
   - Implemented rate-accurate fee calculation matching `KNEC Data/KNEC_Fees_Calculator_ICMHS.xlsx` (Certificate `KES 1,200` basic + `KES 1,000/paper`, Diploma `KES 1,500` basic + `KES 1,350/paper`, `KES 2,000` institutional/admin fee, Food Science `KES 450` practical fee, `KES 450` project fee when a Trade Project paper is selected, and referral rates `KES 2,650`/`KES 3,300` per paper up to 3 referred papers).
 - **Clearance Form & PDF Polish (`src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`):**
@@ -20,6 +22,7 @@
 - `src/features/knec/domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, `student-actions.ts`
 - `src/app/api/assessment/knec/export-due/route.ts`
 - `src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`, `student-knec-booking-client.tsx`, `hod-knec-console.tsx`
+- `src/app/globals.css`
 - `src/app/student/page.tsx`, `src/app/student/profile/page.tsx`, `src/app/(dashboard)/assessment/knec/page.tsx`
 - `src/tests/knec-booking-domain.test.ts`
 

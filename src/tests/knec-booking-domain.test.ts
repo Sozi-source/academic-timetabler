@@ -634,9 +634,45 @@ describe('KNEC Booking Engine & Progression Domain', () => {
           overallStatus: 'resit_pending',
         },
         {
+          studentId: 'stu-jan26-m1',
+          admissionNumber: 'CND/J-101/IC/26',
+          fullName: 'Jan 26 Module 1 Four Semesters',
+          programmeId: 'p1',
+          programmeCode: 'CND',
+          programmeName: 'Cert Nutrition',
+          equivalentTrackLabel: canonicalKnecTrackLabel('CND'),
+          departmentName: 'HND',
+          cohortName: 'CND JAN/MAR 26',
+          cohortIntakeDate: '2026-01-05',
+          cohortPeriodNumber: 3,
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          knecIndexNumber: null,
+          missingProfileFields: [],
+          modules: [
+            {
+              module: sampleCertMod1,
+              status: 'pending',
+              completionSource: 'derived',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: [],
+              notes: null,
+            },
+          ],
+          bookings: [],
+          requiredCount: 1,
+          completedCount: 0,
+          resitCount: 0,
+          bookedCount: 0,
+          pendingCount: 1,
+          completionPercent: 0,
+          overallStatus: 'not_started',
+        },
+        {
           studentId: 'stu-may26',
           admissionNumber: 'CND/M-202/IC/26',
-          fullName: 'May 26 Module 1 Year 1',
+          fullName: 'May 26 Module 1 Four Semesters',
           programmeId: 'p1',
           programmeCode: 'CND',
           programmeName: 'Cert Nutrition',
@@ -644,6 +680,7 @@ describe('KNEC Booking Engine & Progression Domain', () => {
           departmentName: 'HND',
           cohortName: 'CND MAY 26',
           cohortIntakeDate: '2026-05-04',
+          cohortPeriodNumber: 2,
           lifecycleStatus: 'active',
           academicPhase: 'in_class',
           knecIndexNumber: null,
@@ -838,19 +875,27 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         dueType: 'normal',
       }),
       expect.objectContaining({
-        studentName: 'May 26 Module 1 Year 1',
-        admissionNumber: 'CND/M-202/IC/26',
+        studentName: 'May 24 Module 3 Year 3',
+        admissionNumber: 'DHN/M-404/IC/24',
+        moduleCode: '2916/3',
+        seriesName: 'March 2027',
+        dueType: 'normal',
+      }),
+      expect.objectContaining({
+        studentName: 'Jan 26 Module 1 Four Semesters',
+        admissionNumber: 'CND/J-101/IC/26',
         moduleCode: '1905/1',
         seriesName: 'July 2027',
         dueType: 'normal',
         advisedFeeKes: 5200,
       }),
       expect.objectContaining({
-        studentName: 'May 24 Module 3 Year 3',
-        admissionNumber: 'DHN/M-404/IC/24',
-        moduleCode: '2916/3',
-        seriesName: 'July 2027',
+        studentName: 'May 26 Module 1 Four Semesters',
+        admissionNumber: 'CND/M-202/IC/26',
+        moduleCode: '1905/1',
+        seriesName: 'November 2027',
         dueType: 'normal',
+        advisedFeeKes: 5200,
       }),
       expect.objectContaining({
         studentName: 'Sept 25 Module 2 Year 2',
@@ -875,13 +920,21 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         departmentName: 'HND',
         cohortName: row.cohortName,
         cohortIntakeDate:
-          row.cohortName === 'CND MAY 26'
-            ? '2026-05-04'
-            : row.cohortName === 'DHN MAY 24'
-              ? '2024-05-03'
-              : row.cohortName === 'DND SEPT 25'
-                ? '2025-09-03'
-                : '2025-05-05',
+          row.cohortName === 'CND JAN/MAR 26'
+            ? '2026-01-05'
+            : row.cohortName === 'CND MAY 26'
+              ? '2026-05-04'
+              : row.cohortName === 'DHN MAY 24'
+                ? '2024-05-03'
+                : row.cohortName === 'DND SEPT 25'
+                  ? '2025-09-03'
+                  : '2025-05-05',
+        cohortPeriodNumber:
+          row.cohortName === 'CND JAN/MAR 26'
+            ? 3
+            : row.cohortName === 'CND MAY 26'
+              ? 2
+              : undefined,
         lifecycleStatus: 'active',
         academicPhase: row.cohortName === 'DHN MAY 24' ? 'attachment' : 'in_class',
         knecIndexNumber: null,
@@ -936,8 +989,7 @@ describe('KNEC Booking Engine & Progression Domain', () => {
     });
 
     expect(onlyJuly2027.map((r) => `${r.admissionNumber}:${r.seriesName}`)).toEqual([
-      'CND/M-202/IC/26:July 2027',
-      'DHN/M-404/IC/24:July 2027',
+      'CND/J-101/IC/26:July 2027',
     ]);
   });
 

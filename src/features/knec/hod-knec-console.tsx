@@ -100,6 +100,111 @@ function downloadCsv(filename: string, csvContent: string) {
   URL.revokeObjectURL(url);
 }
 
+type TablePageSize = 50 | 100 | 'all';
+
+function paginateItems<T>(items: T[], page: number, pageSize: TablePageSize) {
+  const total = items.length;
+  if (pageSize === 'all' || total === 0) {
+    return {
+      visibleItems: items,
+      safePage: 1,
+      totalPages: 1,
+      startIndex: 0,
+      endIndex: total,
+    };
+  }
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, total);
+  return {
+    visibleItems: items.slice(startIndex, endIndex),
+    safePage,
+    totalPages,
+    startIndex,
+    endIndex,
+  };
+}
+
+function TablePaginationBar({
+  total,
+  safePage,
+  totalPages,
+  startIndex,
+  endIndex,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  total: number;
+  safePage: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+  pageSize: TablePageSize;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: TablePageSize) => void;
+}) {
+  if (total === 0) return null;
+  const sizes: TablePageSize[] = [50, 100, 'all'];
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-white px-3.5 py-2.5 text-xs shadow-2xs">
+      <p className="text-text-muted">
+        Showing <strong className="text-text-primary">{startIndex + 1}–{endIndex}</strong> of{' '}
+        <strong className="text-text-primary">{total}</strong>
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex items-center rounded-lg border border-border bg-slate-50 p-0.5">
+          {sizes.map((size) => {
+            const active = pageSize === size;
+            return (
+              <button
+                key={String(size)}
+                type="button"
+                onClick={() => {
+                  onPageSizeChange(size);
+                  onPageChange(1);
+                }}
+                className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                  active ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-200/60'
+                }`}
+              >
+                {size === 'all' ? `All (${total})` : size}
+              </button>
+            );
+          })}
+        </div>
+
+        {pageSize !== 'all' && totalPages > 1 ? (
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => onPageChange(safePage - 1)}
+              className="inline-flex h-7 items-center rounded-md border border-border bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              Prev
+            </button>
+            <span className="px-1 font-mono text-[11px] font-semibold text-slate-600">
+              {safePage}/{totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => onPageChange(safePage + 1)}
+              className="inline-flex h-7 items-center rounded-md border border-border bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function HodKnecConsole({ data }: HodKnecConsoleProps) {
   const searchId = useId();
   const seriesMonthId = useId();
@@ -126,6 +231,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
   const [dueExcludeBooked, setDueExcludeBooked] = useState(true);
   const [dueIncludeInactive, setDueIncludeInactive] = useState(false);
   const [dueGenerateYear, setDueGenerateYear] = useState<number>(upcomingSlots[0]?.seriesYear ?? 2027);
+  const [progressPage, setProgressPage] = useState(1);
+  const [progressPageSize, setProgressPageSize] = useState<TablePageSize>(100);
+  const [duePage, setDuePage] = useState(1);
+  const [duePageSize, setDuePageSize] = useState<TablePageSize>(100);
 
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
@@ -599,32 +708,34 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   <TableHead className="min-w-[215px]">Candidate</TableHead>
                   <TableHead>Index &amp; Biodata</TableHead>
                   <TableHead className="min-w-[132px]">Progress</TableHead>
-                  <TableHead className="min-w-[210px]">Modules Roadmap</TableHead>
+                  <TableHead>Current Module</TableHead>
                   <TableHead>KNEC Status</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredStudents.slice(0, 150).map((stu, idx) => {
-                  const pct = Math.max(0, Math.min(100, stu.completionPercent));
-                  const barTone =
-                    stu.overallStatus === 'completed'
-                      ? 'bg-[#107c41]'
-                      : stu.resitCount > 0
-                        ? 'bg-[#b48200]'
-                        : pct > 0 || stu.bookedCount > 0
-                          ? 'bg-[#00756a]'
-                          : 'bg-slate-300';
+                {(() => {
+                  const paged = paginateItems(filteredStudents, progressPage, progressPageSize);
+                  return paged.visibleItems.map((stu, idx) => {
+                    const pct = Math.max(0, Math.min(100, stu.completionPercent));
+                    const barTone =
+                      stu.overallStatus === 'completed'
+                        ? 'bg-[#107c41]'
+                        : stu.resitCount > 0
+                          ? 'bg-[#b48200]'
+                          : pct > 0 || stu.bookedCount > 0
+                            ? 'bg-[#00756a]'
+                            : 'bg-slate-300';
 
-                  return (
-                    <TableRow key={stu.studentId}>
-                      <TableCell
-                        data-label="No."
-                        data-hide-mobile="true"
-                        className="w-10 text-center text-xs text-slate-400"
-                      >
-                        {idx + 1}.
-                      </TableCell>
+                    return (
+                      <TableRow key={stu.studentId}>
+                        <TableCell
+                          data-label="No."
+                          data-hide-mobile="true"
+                          className="w-10 text-center text-xs text-slate-400"
+                        >
+                          {paged.startIndex + idx + 1}.
+                        </TableCell>
                       <th
                         scope="row"
                         className="knec-sticky-candidate px-3 py-2.5 align-middle"
@@ -689,62 +800,49 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell data-label="Modules" className="whitespace-normal">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {stu.modules.map((modItem) => {
-                            if (modItem.status === 'exempt') return null;
-                            if (modItem.status === 'completed') {
-                              return (
-                                <span
-                                  key={modItem.module.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800"
-                                >
-                                  <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
-                                  <span>{modItem.module.moduleCode}</span>
-                                </span>
-                              );
-                            }
-                            if (modItem.status === 'booked') {
-                              return (
-                                <span
-                                  key={modItem.module.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-900"
-                                  title={
-                                    modItem.activeSeriesName
-                                      ? `Booked in ${modItem.activeSeriesName}`
-                                      : 'Booked'
-                                  }
-                                >
-                                  <span>{modItem.module.moduleCode}</span>
-                                  {modItem.activeSeriesName ? (
-                                    <span className="font-sans text-[10px] font-bold text-sky-700">
-                                      · {modItem.activeSeriesName.replace(/\s+\d{4}$/, (y) => ` '${y.trim().slice(2)}`)}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              );
-                            }
-                            if (modItem.status === 'resit') {
-                              return (
-                                <span
-                                  key={modItem.module.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-900"
-                                >
-                                  <span>{modItem.module.moduleCode}</span>
-                                  <span className="font-sans text-[10px] uppercase">Resit</span>
-                                </span>
-                              );
-                            }
+                      <TableCell data-label="Current Module">
+                        {(() => {
+                          const focusMod =
+                            stu.modules.find((m) => m.status === 'resit') ??
+                            stu.modules.find((m) => m.status === 'booked') ??
+                            stu.modules.find((m) => m.status === 'pending');
+
+                          if (!focusMod) {
                             return (
-                              <span
-                                key={modItem.module.id}
-                                className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600"
-                              >
-                                {modItem.module.moduleCode}
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
+                                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                                <span>Completed</span>
                               </span>
                             );
-                          })}
-                        </div>
+                          }
+
+                          if (focusMod.status === 'resit') {
+                            return (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-900">
+                                <span>{focusMod.module.moduleCode}</span>
+                                <span className="font-sans text-[10px] uppercase">Resit</span>
+                              </span>
+                            );
+                          }
+
+                          if (focusMod.status === 'booked') {
+                            return (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-900">
+                                <span>{focusMod.module.moduleCode}</span>
+                                <span className="font-sans text-[10px] font-bold text-sky-700">
+                                  · {focusMod.activeSeriesName ? focusMod.activeSeriesName.replace(/\s+\d{4}$/, (y) => ` '${y.trim().slice(2)}`) : 'Booked'}
+                                </span>
+                              </span>
+                            );
+                          }
+
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                              <span>{focusMod.module.moduleCode}</span>
+                              <span className="font-sans text-[10px] text-slate-500">Next</span>
+                            </span>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell data-label="KNEC Status">
                         <Badge variant={overallBadgeVariant(stu.overallStatus)} dot>
@@ -763,15 +861,26 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                       </TableCell>
                     </TableRow>
                   );
-                })}
+                });
+                })()}
               </TableBody>
             </table>
           </div>
-          {filteredStudents.length > 150 ? (
-            <p className="text-[11px] text-text-muted">
-              Showing first 150 of {filteredStudents.length} matching records. Use search or filters to narrow down.
-            </p>
-          ) : null}
+          {(() => {
+            const paged = paginateItems(filteredStudents, progressPage, progressPageSize);
+            return (
+              <TablePaginationBar
+                total={filteredStudents.length}
+                safePage={paged.safePage}
+                totalPages={paged.totalPages}
+                startIndex={paged.startIndex}
+                endIndex={paged.endIndex}
+                pageSize={progressPageSize}
+                onPageChange={setProgressPage}
+                onPageSizeChange={setProgressPageSize}
+              />
+            );
+          })()}
         </div>
       ) : null}
 
@@ -948,46 +1057,59 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dueCandidates.slice(0, 200).map((row, idx) => {
-                  const stuRecord = data.students.find((s) => s.studentId === row.studentId);
-                  return (
-                    <TableRow key={`${row.studentId}-${row.moduleCode}-${row.seriesCode}`}>
-                      <TableCell className="text-center text-slate-400">{idx + 1}.</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{row.studentName}</TableCell>
-                      <TableCell className="font-mono font-bold text-slate-900">{row.admissionNumber}</TableCell>
-                      <TableCell className="font-mono font-semibold">
-                        {row.dueType === 'resit' ? `${row.moduleCode} (Resit)` : row.moduleCode}
-                      </TableCell>
-                      <TableCell className="font-semibold">{row.seriesName}</TableCell>
-                      <TableCell>{row.programmeCode}</TableCell>
-                      <TableCell>{row.cohortName ?? '—'}</TableCell>
-                      <TableCell className="font-mono font-semibold">{formatKes(row.advisedFeeKes)}</TableCell>
-                      <TableCell>{row.readinessReason}</TableCell>
-                      <TableCell className="text-right">
-                        {stuRecord ? (
-                          <button
-                            type="button"
-                            onClick={() => openStudentModal(stuRecord)}
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            <span>Open</span>
-                            <ArrowUpRight className="size-3" aria-hidden="true" />
-                          </button>
-                        ) : (
-                          '—'
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                {(() => {
+                  const paged = paginateItems(dueCandidates, duePage, duePageSize);
+                  return paged.visibleItems.map((row, idx) => {
+                    const stuRecord = data.students.find((s) => s.studentId === row.studentId);
+                    return (
+                      <TableRow key={`${row.studentId}-${row.moduleCode}-${row.seriesCode}`}>
+                        <TableCell className="text-center text-slate-400">{paged.startIndex + idx + 1}.</TableCell>
+                        <TableCell className="font-semibold text-slate-900">{row.studentName}</TableCell>
+                        <TableCell className="font-mono font-bold text-slate-900">{row.admissionNumber}</TableCell>
+                        <TableCell className="font-mono font-semibold">
+                          {row.dueType === 'resit' ? `${row.moduleCode} (Resit)` : row.moduleCode}
+                        </TableCell>
+                        <TableCell className="font-semibold">{row.seriesName}</TableCell>
+                        <TableCell>{row.programmeCode}</TableCell>
+                        <TableCell>{row.cohortName ?? '—'}</TableCell>
+                        <TableCell className="font-mono font-semibold">{formatKes(row.advisedFeeKes)}</TableCell>
+                        <TableCell>{row.readinessReason}</TableCell>
+                        <TableCell className="text-right">
+                          {stuRecord ? (
+                            <button
+                              type="button"
+                              onClick={() => openStudentModal(stuRecord)}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              <span>Open</span>
+                              <ArrowUpRight className="size-3" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  });
+                })()}
               </TableBody>
             </Table>
           </TableContainer>
-          {dueCandidates.length > 200 ? (
-            <p className="text-[11px] text-text-muted">
-              Showing first 200 of {dueCandidates.length} due candidates. Export Excel or CSV for the full list.
-            </p>
-          ) : null}
+          {(() => {
+            const paged = paginateItems(dueCandidates, duePage, duePageSize);
+            return (
+              <TablePaginationBar
+                total={dueCandidates.length}
+                safePage={paged.safePage}
+                totalPages={paged.totalPages}
+                startIndex={paged.startIndex}
+                endIndex={paged.endIndex}
+                pageSize={duePageSize}
+                onPageChange={setDuePage}
+                onPageSizeChange={setDuePageSize}
+              />
+            );
+          })()}
         </div>
       ) : null}
 
@@ -1474,7 +1596,11 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 <h2 id="student-knec-dialog-title" className="text-sm font-extrabold text-slate-900">
                   {editingStudent.fullName} · {editingStudent.admissionNumber}
                 </h2>
-                <p className="text-xs text-slate-500">{editingStudent.equivalentTrackLabel}</p>
+                <p className="text-xs text-slate-500">
+                  {editingStudent.equivalentTrackLabel}
+                  {editingStudent.cohortName ? ` · ${editingStudent.cohortName}` : ''} ·{' '}
+                  {editingStudent.completedCount}/{editingStudent.requiredCount} completed ({editingStudent.completionPercent}%)
+                </p>
               </div>
               <button
                 type="button"
@@ -1521,6 +1647,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                           </p>
                           <p className="text-[11px] text-slate-500">
                             Source: {m.completionSource.replace('_', ' ')}
+                            {m.activeSeriesName ? ` · Booked: ${m.activeSeriesName}` : ''}
+                            {m.completedSeriesName ? ` · Passed: ${m.completedSeriesName}` : ''}
                           </p>
                         </div>
                         <select

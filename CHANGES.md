@@ -2,7 +2,7 @@
 
 **Summary:**
 - **KNEC Progress Matrix UI Modernization (`src/app/globals.css`, `src/features/knec/hod-knec-console.tsx`):**
-  - Replaced the wide 11-column text table on `/assessment/knec` with a 7-column responsive matrix featuring sticky headers and candidate row header, progress meters (`role="progressbar"`), color-coded per-module roadmap chips (`Completed`, `Booked`, `Resit`, `Pending`), `@container` stacked mobile cards (`< 680px`), and `single-line-overflow` hover/focus text reveal.
+  - Replaced the wide 11-column text table on `/assessment/knec` with a compact 7-column responsive matrix featuring sticky headers and candidate row header, progress meters (`role="progressbar"`), a single uncluttered `Current Module` status chip (`Resit` / `Booked` / `Next` / `Completed`) with full per-module history & series inside the `Open` details modal, `@container` stacked mobile cards (`< 680px`), `single-line-overflow` hover/focus text reveal, and shared `50 / 100 / All` pagination controls (`TablePaginationBar`).
 - **Purge Food Science / Food Processing KNEC Papers (`supabase/migrations/20261128190000_purge_food_science_knec_papers.sql`, `src/features/knec/`):**
   - Removed non-Nutrition `1903` / `2913` Food Science & Processing KNEC modules, rules, statuses, placeholder `1903/201..206` & `2913/201..206` papers, and associated placeholder bookings from the database, and removed `DFP` / `DFPT` / `1903` / `2913` branches from `domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, and `hod-knec-console.tsx`.
 - **Next-Module Booking Restriction (`src/features/knec/domain.ts`, `student-knec-booking-client.tsx`, `student-actions.ts`):**

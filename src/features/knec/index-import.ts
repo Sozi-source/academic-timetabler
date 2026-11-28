@@ -537,6 +537,8 @@ interface CandidateMatchRecord {
   tokens: string[];
   hasBookingInTargetSeries: boolean;
   hasAnyBooking: boolean;
+  bookedModuleIds?: string[];
+  bookedPaperCodes?: string[];
 }
 
 export interface KnecEntryMatchResolution {
@@ -591,10 +593,18 @@ export function resolveKnecIndexEntryMatch(
   );
   const pool = courseFiltered.length > 0 ? courseFiltered : matched;
 
+  const entryPapers = new Set((entry.paperCodes ?? []).map((p) => p.trim().toUpperCase()));
+
   const scored = pool
     .map((c) => {
       let score = 0;
       if (c.hasBookingInTargetSeries) score += 100;
+      if (entryPapers.size > 0 && (c.bookedPaperCodes?.length ?? 0) > 0) {
+        const overlapCount = (c.bookedPaperCodes ?? []).filter((p) =>
+          entryPapers.has(p.trim().toUpperCase()),
+        ).length;
+        score += overlapCount * 25;
+      }
       if (programmeMatchesCourseCode(c.programmeCode, entry.courseCode)) score += 40;
       if (c.lifecycleStatus === 'active' || c.lifecycleStatus === 'admitted') score += 20;
       if (c.academicPhase === 'in_class' || c.academicPhase === 'attachment') score += 10;
@@ -645,17 +655,23 @@ export async function applyBulkKnecIndexNumbers(params: {
     actorId = null,
   } = params;
 
-  const [{ data: students, error: stuErr }, { data: bookingRows }] = await Promise.all([
-    admin
-      .from('students')
-      .select('id, admission_number, full_name, lifecycle_status, academic_phase, programme:programmes(code)')
-      .eq('department_id', departmentId),
-    admin
-      .from('student_knec_bookings')
-      .select('student_id, series_id, booking_status, clearance_ref')
-      .eq('department_id', departmentId)
-      .neq('booking_status', 'cancelled'),
-  ]);
+  const [{ data: students, error: stuErr }, { data: bookingRows }, { data: bookingPaperRows }] =
+    await Promise.all([
+      admin
+        .from('students')
+        .select('id, admission_number, full_name, lifecycle_status, academic_phase, programme:programmes(code)')
+        .eq('department_id', departmentId),
+      admin
+        .from('student_knec_bookings')
+        .select('id, student_id, series_id, booking_status, clearance_ref')
+        .eq('department_id', departmentId)
+        .neq('booking_status', 'cancelled'),
+      admin
+        .from('student_knec_booking_papers')
+        .select('booking_id, student_id, series_id, module_id, paper_code, paper_status')
+        .eq('department_id', departmentId)
+        .neq('paper_status', 'cancelled'),
+    ]);
 
   if (stuErr) {
     throw new Error(`Unable to load students: ${stuErr.message}`);
@@ -669,6 +685,22 @@ export async function applyBulkKnecIndexNumbers(params: {
     if (seriesId && seriesId !== 'all' && String(b.series_id) === seriesId) {
       targetSeriesBookingSet.add(sid);
     }
+  }
+
+  const bookedModulesByStudent = new Map<string, Set<string>>();
+  const bookedPapersByStudent = new Map<string, Set<string>>();
+  for (const bp of bookingPaperRows ?? []) {
+    const sid = String(bp.student_id);
+    if (seriesId && seriesId !== 'all' && String(bp.series_id) !== seriesId) {
+      continue;
+    }
+    const modSet = bookedModulesByStudent.get(sid) ?? new Set<string>();
+    if (bp.module_id) modSet.add(String(bp.module_id));
+    bookedModulesByStudent.set(sid, modSet);
+
+    const papSet = bookedPapersByStudent.get(sid) ?? new Set<string>();
+    if (bp.paper_code) papSet.add(String(bp.paper_code));
+    bookedPapersByStudent.set(sid, papSet);
   }
 
   const allCandidates: CandidateMatchRecord[] = [];
@@ -688,6 +720,8 @@ export async function applyBulkKnecIndexNumbers(params: {
       tokens: normalizeKnecCandidateNameTokens(fullName),
       hasBookingInTargetSeries: targetSeriesBookingSet.has(id),
       hasAnyBooking: anyBookingSet.has(id),
+      bookedModuleIds: Array.from(bookedModulesByStudent.get(id) ?? []),
+      bookedPaperCodes: Array.from(bookedPapersByStudent.get(id) ?? []),
     });
   }
 
@@ -756,11 +790,18 @@ export async function applyBulkKnecIndexNumbers(params: {
       throw new Error(`Failed updating student index number: ${uStuErr.message}`);
     }
 
-    await admin
+    const targetModIds = Array.from(bookedModulesByStudent.get(item.studentId) ?? []);
+    let statusUpdateQuery = admin
       .from('student_knec_module_statuses')
       .update({ knec_index_number: item.knecIndexNumber, updated_at: now })
       .eq('student_id', item.studentId)
       .eq('department_id', departmentId);
+
+    if (targetModIds.length > 0) {
+      statusUpdateQuery = statusUpdateQuery.in('module_id', targetModIds);
+    }
+
+    await statusUpdateQuery;
 
     let bookingQuery = admin
       .from('student_knec_bookings')

@@ -440,21 +440,21 @@ describe('KNEC Booking Engine & Progression Domain', () => {
       { admissionNumber: 'CND/S-5112/IC/25', knecIndexNumber: '40210045101' },
     ]);
 
-    // Simple 2-column Student Name + KNEC Index Number template
+    // Booked-template format with Admission No., Student Name, Booked Modules, Series, KNEC Index Number
     const simpleWb = new ExcelJS.Workbook();
     const simpleWs = simpleWb.addWorksheet('KNEC Index Template');
-    simpleWs.addRow(['Student Name', 'KNEC Index Number']);
-    simpleWs.addRow(['ABONG, JEMIMAH NARUMU', '2071330075']);
-    simpleWs.addRow(['NYANGE AMBROSE TUMNA', '2071330020']);
-    simpleWs.addRow(['PENDING CANDIDATE', '']);
+    simpleWs.addRow(['Admission No.', 'Student Name', 'Booked Modules', 'Series', 'KNEC Index Number']);
+    simpleWs.addRow(['CHN/S-4680/IC/24', 'ABONG, JEMIMAH NARUMU', '1905/1', 'March 2027', '2071330075']);
+    simpleWs.addRow(['DHN/S-6201/IC/25', 'NYANGE AMBROSE TUMNA', '2916/1', 'March 2027', '2071330020']);
+    simpleWs.addRow(['CND/M-9000/IC/25', 'PENDING CANDIDATE', '1905/1', 'March 2027', '']);
 
     const simpleDoc = await parseKnecIndexImportDocument(
       await simpleWb.xlsx.writeBuffer(),
       'KNEC-Index-Template-MAR-2027.xlsx',
     );
     expect(simpleDoc.entries).toEqual([
-      { fullName: 'ABONG, JEMIMAH NARUMU', knecIndexNumber: '2071330075' },
-      { fullName: 'NYANGE AMBROSE TUMNA', knecIndexNumber: '2071330020' },
+      { admissionNumber: 'CHN/S-4680/IC/24', knecIndexNumber: '2071330075' },
+      { admissionNumber: 'DHN/S-6201/IC/25', knecIndexNumber: '2071330020' },
     ]);
 
     // Official KNEC e-Registration spreadsheet format: INDEX NUMBER | GENDER | FULL NAME | COURSE | PP1..PP6
@@ -619,6 +619,44 @@ describe('KNEC Booking Engine & Progression Domain', () => {
       new Map(),
     );
     expect(sameSeriesTie).toEqual({ studentId: null, reason: 'ambiguous' });
+
+    // Booked paper overlap disambiguates same-series duplicate names cleanly
+    const paperMatch = resolveKnecIndexEntryMatch(
+      {
+        knecIndexNumber: '2071330888',
+        fullName: 'ABUBAKAR FATMA MOHAMED',
+        courseCode: '2916',
+        paperCodes: ['2916/201', '2916/202'],
+      },
+      [
+        {
+          id: 'stu-fatma-cert',
+          admissionNumber: 'CHN/S-2699/IC/23',
+          fullName: 'ABUBAKAR, FATMA MOHAMED',
+          programmeCode: 'CHN',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          tokens: normalizeKnecCandidateNameTokens('ABUBAKAR, FATMA MOHAMED'),
+          hasBookingInTargetSeries: true,
+          hasAnyBooking: true,
+          bookedPaperCodes: ['1905/201', '1905/202'],
+        },
+        {
+          id: 'stu-fatma-dip',
+          admissionNumber: 'DHNT/S-6890/IC/25',
+          fullName: 'ABUBAKAR, FATMA MOHAMED',
+          programmeCode: 'DHNT',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          tokens: normalizeKnecCandidateNameTokens('ABUBAKAR, FATMA MOHAMED'),
+          hasBookingInTargetSeries: true,
+          hasAnyBooking: true,
+          bookedPaperCodes: ['2916/201', '2916/202'],
+        },
+      ],
+      new Map(),
+    );
+    expect(paperMatch).toEqual({ studentId: 'stu-fatma-dip' });
   });
 
   it('computes KNEC exam fees matching KNEC_Fees_Calculator_ICMHS.xlsx rates', () => {

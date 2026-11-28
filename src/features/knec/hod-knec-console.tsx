@@ -848,7 +848,6 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-text-primary">Students Due for Upcoming KNEC Series</h2>
-                <p className="text-xs text-text-muted">March, July, and November sitting forecast and export.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a
@@ -1200,15 +1199,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
           {/* Registrar KNEC Portal Export & Bulk Index Number Assignment */}
           <Card className="p-4 border-border shadow-2xs space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                  <KeyRound className="size-4 text-primary" aria-hidden="true" />
-                  <span>Registration Roll &amp; KNEC Index Numbers</span>
-                </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  Matches strictly against candidates with an initiated booking &amp; clearance form in the selected Exam Series. Download the 2-column Index Template (Student Name &amp; blank KNEC Index Number), or upload a KNEC PDF / Registration Roll.
-                </p>
-              </div>
+              <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
+                <KeyRound className="size-4 text-primary" aria-hidden="true" />
+                <span>Registration Roll &amp; KNEC Index Numbers</span>
+              </h2>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <a
                   href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}&format=simple`}
@@ -1459,15 +1453,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
       {activeTab === 'catalog' ? (
         <div className="space-y-5">
           <Card className="p-4 sm:p-5 border-border shadow-2xs space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <Upload className="size-4 text-primary" aria-hidden="true" />
-                <span>Import Historical KNEC Workbook (.xlsx)</span>
-              </h2>
-              <p className="text-xs text-text-muted mt-0.5">
-                Sync student modules and series history from Excel.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
+              <Upload className="size-4 text-primary" aria-hidden="true" />
+              <span>Import Historical KNEC Workbook (.xlsx)</span>
+            </h2>
 
             <form action={importAction} className="space-y-3 max-w-xl">
               <div>

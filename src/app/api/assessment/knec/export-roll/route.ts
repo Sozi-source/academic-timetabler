@@ -82,7 +82,10 @@ export async function GET(request: Request) {
   if (format === 'simple') {
     const ws = wb.addWorksheet('KNEC Index Template');
     ws.columns = [
-      { header: 'Student Name', key: 'name', width: 36 },
+      { header: 'Admission No.', key: 'adm', width: 22 },
+      { header: 'Student Name', key: 'name', width: 34 },
+      { header: 'Booked Modules', key: 'modules', width: 18 },
+      { header: 'Series', key: 'series', width: 16 },
       { header: 'KNEC Index Number', key: 'knecIndex', width: 24 },
     ];
     ws.getRow(1).font = { bold: true };
@@ -91,21 +94,30 @@ export async function GET(request: Request) {
       pattern: 'solid',
       fgColor: { argb: 'FFE2E8F0' },
     };
-    ws.getColumn(2).numFmt = '@';
+    ws.getColumn(5).numFmt = '@';
 
-    const seenNames = new Set<string>();
     for (const b of bookings ?? []) {
       const stu = one(
         b.student as Relation<{
+          admission_number: string;
           full_name: string;
           knec_index_number: string | null;
         }>,
       );
+      const series = one(b.series as Relation<{ series_code: string; series_name: string }>);
+      const adm = (stu?.admission_number ?? '').trim();
       const name = (stu?.full_name ?? '').trim();
-      if (!name || seenNames.has(name.toLowerCase())) continue;
-      seenNames.add(name.toLowerCase());
+      if (!adm && !name) continue;
+      const bookedPapers = (papersByBooking.get(String(b.id)) ?? []).sort((x, y) =>
+        x.paperCode.localeCompare(y.paperCode, 'en', { numeric: true }),
+      );
+      const bookedMods = Array.from(new Set(bookedPapers.map((p) => p.moduleCode))).join('; ');
+
       ws.addRow({
+        adm,
         name,
+        modules: bookedMods,
+        series: series?.series_name ?? '',
         knecIndex: (b.knec_index_number as string | null) ?? stu?.knec_index_number ?? '',
       });
     }

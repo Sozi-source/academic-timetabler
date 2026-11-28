@@ -46,7 +46,7 @@ function inferPaperLevel(
   paper: KnecFeePaperInput,
   fallbackLevel: 'certificate' | 'diploma',
 ): 'certificate' | 'diploma' {
-  const code = `${paper.paperCode} ${paper.moduleCode ?? ''}`.trim();
+  const code = `${paper.paperCode ?? ''} ${paper.moduleCode ?? ''}`.trim();
   if (/^29\d{2}/.test(code) || /\b29\d{2}\//.test(code)) return 'diploma';
   if (/^19\d{2}/.test(code) || /\b19\d{2}\//.test(code)) return 'certificate';
   return fallbackLevel;
@@ -75,7 +75,7 @@ function isFoodSciencePaperOrProgramme(
   const normalized = (programmeCode ?? '').trim().toUpperCase();
   if (normalized === 'DFP' || normalized === 'DFPT') return true;
   return papers.some((p) => {
-    const token = `${p.paperCode} ${p.moduleCode ?? ''}`;
+    const token = `${p.paperCode ?? ''} ${p.moduleCode ?? ''}`;
     return /\b(1903|2913)\b/.test(token);
   });
 }
@@ -83,7 +83,7 @@ function isFoodSciencePaperOrProgramme(
 function isProjectPaper(paper: KnecFeePaperInput): boolean {
   if (paper.paperType === 'trade_project') return true;
   if (/project/i.test(paper.paperName ?? '')) return true;
-  return /\/(207|307)$/i.test(paper.paperCode.trim());
+  return /\/(207|307)$/i.test((paper.paperCode ?? '').trim());
 }
 
 /**

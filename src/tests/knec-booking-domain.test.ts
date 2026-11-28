@@ -873,5 +873,84 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         dueType: 'normal',
       }),
     ]);
+
+    const onlyJuly2027 = computeKnecDueCandidates({
+      upcomingSlots: slots,
+      targetSeriesCode: 'JUL-2027',
+      students: dueList.map((row) => ({
+        studentId: row.studentId,
+        admissionNumber: row.admissionNumber,
+        fullName: row.studentName,
+        programmeId: null,
+        programmeCode: row.programmeCode,
+        programmeName: row.programmeCode,
+        equivalentTrackLabel: canonicalKnecTrackLabel(row.programmeCode),
+        departmentName: 'HND',
+        cohortName: row.cohortName,
+        cohortIntakeDate:
+          row.cohortName === 'CND MAY 26'
+            ? '2026-05-04'
+            : row.cohortName === 'DHN MAY 24'
+              ? '2024-05-03'
+              : row.cohortName === 'DND SEPT 25'
+                ? '2025-09-03'
+                : '2025-05-05',
+        lifecycleStatus: 'active',
+        academicPhase: row.cohortName === 'DHN MAY 24' ? 'attachment' : 'in_class',
+        knecIndexNumber: null,
+        missingProfileFields: [],
+        modules:
+          row.programmeCode === 'DHNT'
+            ? [
+                {
+                  module: sampleCertMod2,
+                  status: 'completed',
+                  completionSource: 'historical_import',
+                  completedSeriesName: 'July 2026',
+                  activeSeriesName: null,
+                  resitPaperCodes: [],
+                  notes: null,
+                },
+                {
+                  module: dipMod2Pending,
+                  status: 'pending',
+                  completionSource: 'derived',
+                  completedSeriesName: null,
+                  activeSeriesName: null,
+                  resitPaperCodes: [],
+                  notes: null,
+                },
+              ]
+            : [
+                {
+                  module:
+                    row.moduleCode === '2916/3'
+                      ? dipMod3Pending
+                      : row.moduleCode === '2916/2'
+                        ? dipMod2Pending
+                        : sampleCertMod1,
+                  status: row.dueType === 'resit' ? 'resit' : 'pending',
+                  completionSource: 'derived',
+                  completedSeriesName: null,
+                  activeSeriesName: null,
+                  resitPaperCodes: row.resitPaperCodes,
+                  notes: null,
+                },
+              ],
+        bookings: [],
+        requiredCount: 1,
+        completedCount: 0,
+        resitCount: row.dueType === 'resit' ? 1 : 0,
+        bookedCount: 0,
+        pendingCount: row.dueType === 'resit' ? 0 : 1,
+        completionPercent: 0,
+        overallStatus: row.dueType === 'resit' ? 'resit_pending' : 'not_started',
+      })),
+    });
+
+    expect(onlyJuly2027.map((r) => `${r.admissionNumber}:${r.seriesName}`)).toEqual([
+      'CND/M-202/IC/26:July 2027',
+      'DHN/M-404/IC/24:July 2027',
+    ]);
   });
 });

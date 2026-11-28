@@ -128,10 +128,22 @@ function requiredMonthsForStandardModule(moduleNumber: number): number {
   return 12; // Module 1 after Year 1
 }
 
+export function matchesKnecTrackFilter(programmeCode: string, trackFilter: string): boolean {
+  if (!trackFilter || trackFilter === 'all') return true;
+  const code = programmeCode.trim().toUpperCase();
+  if (trackFilter === 'CHN_CND') return code === 'CHN' || code === 'CND';
+  if (trackFilter === 'DHN_DND') return code === 'DHN' || code === 'DND';
+  if (trackFilter === 'DHNT_DNDT') return code === 'DHNT' || code === 'DNDT';
+  if (trackFilter === 'DFP_DFPT') return code === 'DFP' || code === 'DFPT';
+  return true;
+}
+
 export function computeKnecDueCandidates(params: {
   students: StudentKnecSummary[];
   upcomingSlots: KnecSeriesSlot[];
   targetSeriesCode?: string | 'all';
+  trackFilter?: string;
+  moduleFilter?: string;
   excludeInactive?: boolean;
   excludeAlreadyBooked?: boolean;
 }): KnecDueCandidateRow[] {
@@ -141,12 +153,15 @@ export function computeKnecDueCandidates(params: {
   const excludeInactive = params.excludeInactive ?? true;
   const excludeAlreadyBooked = params.excludeAlreadyBooked ?? true;
   const targetCode = (params.targetSeriesCode ?? 'all').trim().toUpperCase();
+  const trackFilter = params.trackFilter ?? 'all';
+  const moduleFilter = (params.moduleFilter ?? 'all').trim();
 
   const out: KnecDueCandidateRow[] = [];
 
   for (const stu of params.students) {
     if (stu.overallStatus === 'completed') continue;
     if (excludeInactive && INACTIVE_LIFECYCLE_STATUSES.has(stu.lifecycleStatus)) continue;
+    if (!matchesKnecTrackFilter(stu.programmeCode, trackFilter)) continue;
 
     // Resit takes priority; otherwise take the earliest pending module in sequence order
     const resitModule = stu.modules.find((m) => m.status === 'resit');
@@ -237,6 +252,9 @@ export function computeKnecDueCandidates(params: {
     }
 
     if (targetCode && targetCode !== 'ALL' && chosenSlot.seriesCode !== targetCode) {
+      continue;
+    }
+    if (moduleFilter && moduleFilter !== 'all' && targetMod.module.moduleCode !== moduleFilter) {
       continue;
     }
 

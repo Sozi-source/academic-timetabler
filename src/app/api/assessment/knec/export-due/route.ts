@@ -18,6 +18,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const seriesCode = (searchParams.get('seriesCode') ?? 'all').trim();
+  const trackFilter = (searchParams.get('track') ?? 'all').trim();
+  const moduleFilter = (searchParams.get('module') ?? 'all').trim();
   const excludeBooked = searchParams.get('excludeBooked') !== 'false';
   const excludeInactive = searchParams.get('excludeInactive') !== 'false';
 
@@ -26,6 +28,8 @@ export async function GET(request: Request) {
     students: data.students,
     upcomingSlots,
     targetSeriesCode: seriesCode,
+    trackFilter,
+    moduleFilter,
     excludeAlreadyBooked: excludeBooked,
     excludeInactive,
   });

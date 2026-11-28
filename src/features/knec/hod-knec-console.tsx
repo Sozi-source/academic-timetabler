@@ -121,6 +121,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
   const [knecStatusFilter, setKnecStatusFilter] = useState<string>('all');
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>(data.series[0]?.id ?? 'all');
   const [dueSeriesCode, setDueSeriesCode] = useState<string>(upcomingSlots[0]?.seriesCode ?? 'all');
+  const [dueTrackFilter, setDueTrackFilter] = useState<string>('all');
+  const [dueModuleFilter, setDueModuleFilter] = useState<string>('all');
   const [dueExcludeBooked, setDueExcludeBooked] = useState(true);
   const [dueIncludeInactive, setDueIncludeInactive] = useState(false);
   const [dueGenerateYear, setDueGenerateYear] = useState<number>(upcomingSlots[0]?.seriesYear ?? 2027);
@@ -278,15 +280,43 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     setBulkIndexEditMode(true);
   }
 
+  const allUpcomingDueCandidates = useMemo(
+    () =>
+      computeKnecDueCandidates({
+        students: data.students,
+        upcomingSlots,
+        targetSeriesCode: 'all',
+        trackFilter: dueTrackFilter,
+        moduleFilter: dueModuleFilter,
+        excludeAlreadyBooked: dueExcludeBooked,
+        excludeInactive: !dueIncludeInactive,
+      }),
+    [
+      data.students,
+      dueExcludeBooked,
+      dueIncludeInactive,
+      dueModuleFilter,
+      dueTrackFilter,
+      upcomingSlots,
+    ],
+  );
+
+  const dueCountsBySeries = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of allUpcomingDueCandidates) {
+      counts.set(row.seriesCode, (counts.get(row.seriesCode) ?? 0) + 1);
+    }
+    return counts;
+  }, [allUpcomingDueCandidates]);
+
   const dueCandidates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = computeKnecDueCandidates({
-      students: data.students,
-      upcomingSlots,
-      targetSeriesCode: dueSeriesCode,
-      excludeAlreadyBooked: dueExcludeBooked,
-      excludeInactive: !dueIncludeInactive,
-    });
+    const list =
+      dueSeriesCode === 'all'
+        ? allUpcomingDueCandidates
+        : allUpcomingDueCandidates.filter(
+            (row) => row.seriesCode === dueSeriesCode.toUpperCase(),
+          );
     if (!q) return list;
     return list.filter(
       (row) =>
@@ -295,14 +325,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
         row.moduleCode.toLowerCase().includes(q) ||
         (row.cohortName ?? '').toLowerCase().includes(q),
     );
-  }, [
-    data.students,
-    dueExcludeBooked,
-    dueIncludeInactive,
-    dueSeriesCode,
-    searchQuery,
-    upcomingSlots,
-  ]);
+  }, [allUpcomingDueCandidates, dueSeriesCode, searchQuery]);
 
   function handleExportDueCsv() {
     const headers = [
@@ -658,7 +681,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href={`/api/assessment/knec/export-due?seriesCode=${encodeURIComponent(dueSeriesCode)}&excludeBooked=${String(dueExcludeBooked)}&excludeInactive=${String(!dueIncludeInactive)}`}
+                  href={`/api/assessment/knec/export-due?seriesCode=${encodeURIComponent(dueSeriesCode)}&track=${encodeURIComponent(dueTrackFilter)}&module=${encodeURIComponent(dueModuleFilter)}&excludeBooked=${String(dueExcludeBooked)}&excludeInactive=${String(!dueIncludeInactive)}`}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-2xs hover:bg-primary/90"
                 >
                   <Download className="size-3.5" aria-hidden="true" />
@@ -671,7 +694,39 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               </div>
             </div>
 
-            <div className="grid gap-2.5 border-t border-border-soft pt-3 sm:grid-cols-2 lg:grid-cols-4 items-center">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDueSeriesCode('all')}
+                className={`inline-flex h-7 items-center rounded-md border px-2.5 text-[11px] font-bold transition ${
+                  dueSeriesCode === 'all'
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-border bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                All ({allUpcomingDueCandidates.length})
+              </button>
+              {upcomingSlots.slice(0, 6).map((slot) => {
+                const count = dueCountsBySeries.get(slot.seriesCode) ?? 0;
+                const active = dueSeriesCode === slot.seriesCode;
+                return (
+                  <button
+                    key={slot.seriesCode}
+                    type="button"
+                    onClick={() => setDueSeriesCode(slot.seriesCode)}
+                    className={`inline-flex h-7 items-center rounded-md border px-2.5 text-[11px] font-bold transition ${
+                      active
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-border bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {slot.seriesName} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-2.5 border-t border-border-soft pt-3 sm:grid-cols-2 lg:grid-cols-6 items-center">
               <select
                 aria-label="Filter due candidates by target KNEC series"
                 value={dueSeriesCode}
@@ -686,11 +741,40 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 ))}
               </select>
 
+              <select
+                aria-label="Filter due candidates by programme track"
+                value={dueTrackFilter}
+                onChange={(e) => setDueTrackFilter(e.target.value)}
+                className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-medium"
+              >
+                <option value="all">All Tracks</option>
+                <option value="CHN_CND">CHN / CND (1905 Cert)</option>
+                <option value="DHN_DND">DHN / DND (2916 Dip)</option>
+                <option value="DHNT_DNDT">DHNT / DNDT (Transition)</option>
+                <option value="DFP_DFPT">DFP / DFPT</option>
+              </select>
+
+              <select
+                aria-label="Filter due candidates by module"
+                value={dueModuleFilter}
+                onChange={(e) => setDueModuleFilter(e.target.value)}
+                className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-medium"
+              >
+                <option value="all">All Modules</option>
+                {data.modules
+                  .filter((m) => m.papers.length > 0)
+                  .map((m) => (
+                    <option key={m.id} value={m.moduleCode}>
+                      {m.moduleCode}
+                    </option>
+                  ))}
+              </select>
+
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, admission, module..."
+                placeholder="Search name, admission, cohort..."
                 className="h-9 rounded-lg border border-border bg-white px-3 text-xs"
               />
 

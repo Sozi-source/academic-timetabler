@@ -12,6 +12,7 @@ import {
 } from '@/features/knec/domain';
 import {
   computeKnecDueCandidates,
+  getNextEligibleSeriesFromSitting,
   getUpcomingKnecSeriesSlots,
 } from '@/features/knec/due-forecast';
 import { calculateKnecBookingFee } from '@/features/knec/fee-calculator';
@@ -858,6 +859,11 @@ describe('KNEC Booking Engine & Progression Domain', () => {
       ],
     });
 
+    expect(getNextEligibleSeriesFromSitting('March', 2027).seriesName).toBe('November 2027');
+    expect(getNextEligibleSeriesFromSitting('July', 2026).seriesName).toBe('March 2027');
+    expect(getNextEligibleSeriesFromSitting('July', 2027).seriesName).toBe('March 2028');
+    expect(getNextEligibleSeriesFromSitting('November', 2026).seriesName).toBe('July 2027');
+
     expect(dueList).toEqual([
       expect.objectContaining({
         studentName: 'Resit Candidate',
@@ -866,6 +872,13 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         seriesName: 'March 2027',
         dueType: 'resit',
         advisedFeeKes: 2650,
+      }),
+      expect.objectContaining({
+        studentName: 'Sept 25 Module 2 Year 2',
+        admissionNumber: 'DND/S-303/IC/25',
+        moduleCode: '2916/2',
+        seriesName: 'March 2027',
+        dueType: 'normal',
       }),
       expect.objectContaining({
         studentName: 'Transition Cert M2 Completed',
@@ -897,13 +910,108 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         dueType: 'normal',
         advisedFeeKes: 5200,
       }),
-      expect.objectContaining({
-        studentName: 'Sept 25 Module 2 Year 2',
-        admissionNumber: 'DND/S-303/IC/25',
-        moduleCode: '2916/2',
-        seriesName: 'November 2027',
-        dueType: 'normal',
-      }),
+    ]);
+
+    const marchAndJulySittingProgression = computeKnecDueCandidates({
+      upcomingSlots: getUpcomingKnecSeriesSlots(new Date('2027-01-10T00:00:00Z'), 6),
+      targetSeriesCode: 'all',
+      students: [
+        {
+          studentId: 'stu-mar27-booked',
+          admissionNumber: 'CND/M-601/IC/25',
+          fullName: 'March 2027 Candidate',
+          programmeId: 'p1',
+          programmeCode: 'CND',
+          programmeName: 'Cert Nutrition',
+          equivalentTrackLabel: canonicalKnecTrackLabel('CND'),
+          departmentName: 'HND',
+          cohortName: 'CND MAY 25',
+          cohortIntakeDate: '2025-05-05',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          knecIndexNumber: null,
+          missingProfileFields: [],
+          modules: [
+            {
+              module: sampleCertMod1,
+              status: 'booked',
+              completionSource: 'booking_results',
+              completedSeriesName: null,
+              activeSeriesName: 'March 2027',
+              resitPaperCodes: [],
+              notes: null,
+            },
+            {
+              module: sampleCertMod2,
+              status: 'pending',
+              completionSource: 'derived',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: [],
+              notes: null,
+            },
+          ],
+          bookings: [],
+          requiredCount: 2,
+          completedCount: 0,
+          resitCount: 0,
+          bookedCount: 1,
+          pendingCount: 1,
+          completionPercent: 0,
+          overallStatus: 'booked',
+        },
+        {
+          studentId: 'stu-jul27-booked',
+          admissionNumber: 'DHN/S-602/IC/25',
+          fullName: 'July 2027 Candidate',
+          programmeId: 'p2',
+          programmeCode: 'DHN',
+          programmeName: 'Dip Nutrition',
+          equivalentTrackLabel: canonicalKnecTrackLabel('DHN'),
+          departmentName: 'HND',
+          cohortName: 'DHN SEP 25',
+          cohortIntakeDate: '2025-09-01',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          knecIndexNumber: null,
+          missingProfileFields: [],
+          modules: [
+            {
+              module: dipMod1Completed,
+              status: 'booked',
+              completionSource: 'booking_results',
+              completedSeriesName: null,
+              activeSeriesName: 'July 2027',
+              resitPaperCodes: [],
+              notes: null,
+            },
+            {
+              module: dipMod2Pending,
+              status: 'pending',
+              completionSource: 'derived',
+              completedSeriesName: null,
+              activeSeriesName: null,
+              resitPaperCodes: [],
+              notes: null,
+            },
+          ],
+          bookings: [],
+          requiredCount: 2,
+          completedCount: 0,
+          resitCount: 0,
+          bookedCount: 1,
+          pendingCount: 1,
+          completionPercent: 0,
+          overallStatus: 'booked',
+        },
+      ],
+    });
+
+    expect(
+      marchAndJulySittingProgression.map((r) => `${r.admissionNumber}:${r.seriesName}`),
+    ).toEqual([
+      'CND/M-601/IC/25:November 2027',
+      'DHN/S-602/IC/25:March 2028',
     ]);
 
     const onlyJuly2027 = computeKnecDueCandidates({

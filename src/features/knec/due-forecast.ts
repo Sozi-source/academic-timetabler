@@ -41,6 +41,12 @@ const MONTH_INDEX_MAP: Record<KnecSeriesMonthName, number> = {
   November: 11,
 };
 
+const SERIES_STEP_MAP: Record<KnecSeriesMonthName, number> = {
+  March: 0,
+  July: 1,
+  November: 2,
+};
+
 function makeSlot(seriesMonth: KnecSeriesMonthName, seriesYear: number): KnecSeriesSlot {
   return {
     seriesMonth,
@@ -49,6 +55,96 @@ function makeSlot(seriesMonth: KnecSeriesMonthName, seriesYear: number): KnecSer
     seriesCode: normalizeKnecSeriesCode(seriesMonth, seriesYear),
     monthIndex: MONTH_INDEX_MAP[seriesMonth],
   };
+}
+
+function getSlotOrdinal(slot: { seriesYear: number; seriesMonth: KnecSeriesMonthName }): number {
+  return slot.seriesYear * KNEC_ANNUAL_SERIES_MONTHS.length + SERIES_STEP_MAP[slot.seriesMonth];
+}
+
+function makeSlotFromOrdinal(ordinal: number): KnecSeriesSlot {
+  const year = Math.floor(ordinal / KNEC_ANNUAL_SERIES_MONTHS.length);
+  const step = ((ordinal % KNEC_ANNUAL_SERIES_MONTHS.length) + KNEC_ANNUAL_SERIES_MONTHS.length) %
+    KNEC_ANNUAL_SERIES_MONTHS.length;
+  return makeSlot(KNEC_ANNUAL_SERIES_MONTHS[step], year);
+}
+
+/**
+ * Parses series names or codes such as "March 2026", "Jul 2026", "NOV-2026".
+ */
+export function parseKnecSeriesLabel(raw: string | null | undefined): KnecSeriesSlot | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toUpperCase();
+  if (!cleaned) return null;
+  const yearMatch = cleaned.match(/\b(20\d{2})\b/);
+  if (!yearMatch) return null;
+  const year = Number(yearMatch[1]);
+
+  let month: KnecSeriesMonthName | null = null;
+  if (/\bMAR(CH)?\b/.test(cleaned) || cleaned.startsWith('MAR-') || cleaned.includes('MAR-')) {
+    month = 'March';
+  } else if (/\bJUL(Y)?\b/.test(cleaned) || cleaned.startsWith('JUL-') || cleaned.includes('JUL-')) {
+    month = 'July';
+  } else if (/\bNOV(EMBER)?\b/.test(cleaned) || cleaned.startsWith('NOV-') || cleaned.includes('NOV-')) {
+    month = 'November';
+  }
+
+  if (!month) return null;
+  return makeSlot(month, year);
+}
+
+/**
+ * KNEC sitting progression rule (+2 KNEC series steps):
+ * - March YYYY -> November YYYY (same year)
+ * - July YYYY -> March (YYYY + 1) (following year)
+ * - November YYYY -> July (YYYY + 1) (following year)
+ */
+export function getNextEligibleSeriesFromSitting(
+  seriesMonth: KnecSeriesMonthName,
+  seriesYear: number,
+): KnecSeriesSlot {
+  const ordinal = getSlotOrdinal({ seriesMonth, seriesYear });
+  return makeSlotFromOrdinal(ordinal + 2);
+}
+
+function getLatestPriorSittingForStudent(
+  stu: StudentKnecSummary,
+  targetModuleId: string,
+  targetModuleCode: string,
+): KnecSeriesSlot | null {
+  let latest: KnecSeriesSlot | null = null;
+
+  const consider = (candidate: KnecSeriesSlot | null) => {
+    if (!candidate) return;
+    if (!latest || getSlotOrdinal(candidate) > getSlotOrdinal(latest)) {
+      latest = candidate;
+    }
+  };
+
+  for (const mod of stu.modules) {
+    if (mod.module.id === targetModuleId || mod.module.moduleCode === targetModuleCode) continue;
+    if (mod.status === 'completed') {
+      consider(parseKnecSeriesLabel(mod.completedSeriesName));
+    } else if (mod.status === 'booked') {
+      consider(parseKnecSeriesLabel(mod.activeSeriesName));
+    }
+  }
+
+  for (const booking of stu.bookings) {
+    if (booking.bookingStatus === 'cancelled') continue;
+    const belongsOnlyToTarget =
+      booking.papers.length > 0 &&
+      booking.papers.every(
+        (p) => p.moduleId === targetModuleId || p.moduleCode === targetModuleCode,
+      );
+    if (belongsOnlyToTarget) continue;
+    consider(
+      parseKnecSeriesLabel(booking.seriesName) ??
+        parseKnecSeriesLabel(booking.seriesCode) ??
+        parseKnecSeriesLabel(`${booking.seriesMonth} ${booking.seriesYear}`),
+    );
+  }
+
+  return latest;
 }
 
 /**
@@ -189,19 +285,36 @@ export function computeKnecDueCandidates(params: {
     let chosenSlot = slots[minSlotIndex];
     let readinessReason = '';
 
+    const priorSitting = getLatestPriorSittingForStudent(
+      stu,
+      targetMod.module.id,
+      targetMod.module.moduleCode,
+    );
+    const eligibleSlotFromPrior = priorSitting
+      ? getNextEligibleSeriesFromSitting(priorSitting.seriesMonth, priorSitting.seriesYear)
+      : null;
+
     if (resitModule) {
       chosenSlot = slots[0];
       readinessReason =
         resitModule.resitPaperCodes.length > 0
           ? `Resit (${resitModule.resitPaperCodes.join(', ')})`
           : 'Resit pending';
+    } else if (eligibleSlotFromPrior) {
+      // Subsequent modules follow prior sitting cadence:
+      // March YYYY -> November YYYY; July YYYY -> March (YYYY + 1); November YYYY -> July (YYYY + 1)
+      const eligibleOrd = getSlotOrdinal(eligibleSlotFromPrior);
+      const matchedIdx = slots.findIndex(
+        (slot, idx) => idx >= minSlotIndex && getSlotOrdinal(slot) >= eligibleOrd,
+      );
+      chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
+      readinessReason = `After ${priorSitting?.seriesName} → ${eligibleSlotFromPrior.seriesName}`;
     } else if (stu.academicPhase === 'graduated' || stu.academicPhase === 'awaiting_graduation') {
       chosenSlot = slots[minSlotIndex];
       readinessReason = hasActiveBookedModule ? 'After current sitting' : 'Awaiting graduation';
     } else if (isTransitionTrack) {
-      // DHNT/DNDT transition rules:
-      // - Due for Diploma Module 2 (2916/2) immediately after completing Certificate Module 2 (1905/2).
-      // - If Certificate prerequisite modules (1905/1 or 1905/2) are still pending/booked, complete those first.
+      // DHNT/DNDT transition fallback when no prior KNEC series name is recorded:
+      // - Due for Diploma Module 2 (2916/2) after completing Certificate Module 2 (1905/2).
       const certPrereqs = stu.modules.filter((m) => m.module.requirementRole === 'prerequisite_cert');
       const allCertDone = certPrereqs.every(
         (m) => m.status === 'completed' || m.status === 'exempt',
@@ -223,7 +336,6 @@ export function computeKnecDueCandidates(params: {
           readinessReason = 'Pending Cert M2';
         }
       } else if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber >= 3) {
-        // Transition Diploma Module 3 follows Diploma Module 2 completion (~1 year upgrading horizon)
         const dipMod2BookedNow = dipMod2?.status === 'booked';
         const matchedIdx = slots.findIndex((slot, idx) => {
           if (idx < (dipMod2BookedNow ? Math.max(1, minSlotIndex) : minSlotIndex)) return false;
@@ -235,7 +347,6 @@ export function computeKnecDueCandidates(params: {
           ? 'After Dip M2 sitting'
           : 'Dip M2 completed · Due Dip M3';
       } else {
-        // Prerequisite Cert Module 1 or Cert Module 2 still due first on transition track
         chosenSlot = slots[minSlotIndex];
         readinessReason =
           targetMod.module.moduleNumber === 2
@@ -243,9 +354,9 @@ export function computeKnecDueCandidates(params: {
             : 'Cert M1 prerequisite due';
       }
     } else {
-      // Standard track rules:
+      // Standard track rules (no prior recorded series yet):
       // - Module 1 requires at least 4 completed semesters
-      // - Subsequent modules (Module 2, and Diploma Module 3) can be booked on the next series once 2 years (24 months) have elapsed
+      // - Subsequent modules fallback to 24+ months from intake if prior series is unknown
       const modNum = targetMod.module.moduleNumber;
       const matchedIdx = slots.findIndex((slot, idx) => {
         if (idx < minSlotIndex) return false;

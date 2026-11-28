@@ -271,169 +271,196 @@ export function computeKnecDueCandidates(params: {
     if (excludeInactive && INACTIVE_LIFECYCLE_STATUSES.has(stu.lifecycleStatus)) continue;
     if (!matchesKnecTrackFilter(stu.programmeCode, trackFilter)) continue;
 
-    // Resit takes priority; otherwise take the earliest pending module in sequence order
+    // Build chronological chain of due modules within the upcoming forecast horizon:
+    // resit module (if any) followed by each pending module in curriculum order.
+    const dueQueue: Array<{ mod: StudentKnecSummary['modules'][number]; isResit: boolean }> = [];
     const resitModule = stu.modules.find((m) => m.status === 'resit');
-    const pendingModule = stu.modules.find((m) => m.status === 'pending');
-    const targetMod = resitModule ?? pendingModule;
-    if (!targetMod) continue;
+    if (resitModule) {
+      dueQueue.push({ mod: resitModule, isResit: true });
+    }
+    for (const m of stu.modules) {
+      if (m.status === 'pending') {
+        dueQueue.push({ mod: m, isResit: false });
+      }
+    }
+    if (dueQueue.length === 0) continue;
 
     const progCode = stu.programmeCode.trim().toUpperCase();
     const isTransitionTrack = TRANSITION_PROGRAMME_CODES.has(progCode);
     const hasActiveBookedModule = stu.modules.some((m) => m.status === 'booked');
-    const minSlotIndex = hasActiveBookedModule && slots.length > 1 ? 1 : 0;
 
-    let chosenSlot = slots[minSlotIndex];
-    let readinessReason = '';
-
-    const priorSitting = getLatestPriorSittingForStudent(
+    const firstTarget = dueQueue[0].mod;
+    let rollingPriorSitting = getLatestPriorSittingForStudent(
       stu,
-      targetMod.module.id,
-      targetMod.module.moduleCode,
+      firstTarget.module.id,
+      firstTarget.module.moduleCode,
     );
-    const eligibleSlotFromPrior = priorSitting
-      ? getNextEligibleSeriesFromSitting(priorSitting.seriesMonth, priorSitting.seriesYear)
-      : null;
+    let minSlotIndex = hasActiveBookedModule && slots.length > 1 ? 1 : 0;
 
-    if (resitModule) {
-      chosenSlot = slots[0];
-      readinessReason =
-        resitModule.resitPaperCodes.length > 0
-          ? `Resit (${resitModule.resitPaperCodes.join(', ')})`
-          : 'Resit pending';
-    } else if (eligibleSlotFromPrior) {
-      // Subsequent modules follow prior sitting cadence:
-      // March YYYY -> November YYYY; July YYYY -> March (YYYY + 1); November YYYY -> July (YYYY + 1)
-      const eligibleOrd = getSlotOrdinal(eligibleSlotFromPrior);
-      const matchedIdx = slots.findIndex(
-        (slot, idx) => idx >= minSlotIndex && getSlotOrdinal(slot) >= eligibleOrd,
-      );
-      chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
-      readinessReason = `After ${priorSitting?.seriesName} → ${eligibleSlotFromPrior.seriesName}`;
-    } else if (stu.academicPhase === 'graduated' || stu.academicPhase === 'awaiting_graduation') {
-      chosenSlot = slots[minSlotIndex];
-      readinessReason = hasActiveBookedModule ? 'After current sitting' : 'Awaiting graduation';
-    } else if (isTransitionTrack) {
-      // DHNT/DNDT transition fallback when no prior KNEC series name is recorded:
-      // - Due for Diploma Module 2 (2916/2) after completing Certificate Module 2 (1905/2).
-      const certPrereqs = stu.modules.filter((m) => m.module.requirementRole === 'prerequisite_cert');
-      const allCertDone = certPrereqs.every(
-        (m) => m.status === 'completed' || m.status === 'exempt',
-      );
-      const hasCertBookedNow = certPrereqs.some((m) => m.status === 'booked');
-      const dipMod2 = stu.modules.find(
-        (m) => m.module.requirementRole === 'transition_core' && m.module.moduleNumber === 2,
-      );
+    for (let hopIndex = 0; hopIndex < dueQueue.length; hopIndex += 1) {
+      const { mod: targetMod, isResit } = dueQueue[hopIndex];
+      if (minSlotIndex >= slots.length) break;
 
-      if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber === 2) {
-        if (allCertDone) {
-          chosenSlot = slots[minSlotIndex];
-          readinessReason = 'Cert M2 completed · Due Dip M2';
-        } else if (hasCertBookedNow && slots.length > 1) {
-          chosenSlot = slots[1];
-          readinessReason = 'After Cert M2 results';
-        } else {
-          chosenSlot = slots[Math.min(1, slots.length - 1)];
-          readinessReason = 'Pending Cert M2';
-        }
-      } else if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber >= 3) {
-        const dipMod2BookedNow = dipMod2?.status === 'booked';
-        const matchedIdx = slots.findIndex((slot, idx) => {
-          if (idx < (dipMod2BookedNow ? Math.max(1, minSlotIndex) : minSlotIndex)) return false;
-          const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
-          return months === null || months >= 12;
-        });
-        chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
-        readinessReason = dipMod2BookedNow
-          ? 'After Dip M2 sitting'
-          : 'Dip M2 completed · Due Dip M3';
-      } else {
-        chosenSlot = slots[minSlotIndex];
+      let chosenIdx = minSlotIndex;
+      let readinessReason = '';
+
+      const eligibleSlotFromPrior = rollingPriorSitting
+        ? getNextEligibleSeriesFromSitting(
+            rollingPriorSitting.seriesMonth,
+            rollingPriorSitting.seriesYear,
+          )
+        : null;
+
+      if (isResit) {
+        chosenIdx = 0;
         readinessReason =
-          targetMod.module.moduleNumber === 2
-            ? 'Cert M2 prerequisite due'
-            : 'Cert M1 prerequisite due';
-      }
-    } else {
-      // Standard track rules (no prior recorded series yet):
-      // - Module 1 requires at least 4 completed semesters
-      // - Subsequent modules fallback to 24+ months from intake if prior series is unknown
-      const modNum = targetMod.module.moduleNumber;
-      const matchedIdx = slots.findIndex((slot, idx) => {
-        if (idx < minSlotIndex) return false;
-        const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
-        if (modNum <= 1) {
-          const completedSemesters = completedSemestersAtSlot(stu, idx, months);
-          return (
-            completedSemesters === null ||
-            completedSemesters >= MIN_COMPLETED_SEMESTERS_FOR_MOD1
-          );
+          targetMod.resitPaperCodes.length > 0
+            ? `Resit (${targetMod.resitPaperCodes.join(', ')})`
+            : 'Resit pending';
+      } else if (eligibleSlotFromPrior) {
+        // Subsequent modules follow prior sitting cadence:
+        // March YYYY -> November YYYY; July YYYY -> March (YYYY + 1); November YYYY -> July (YYYY + 1)
+        const eligibleOrd = getSlotOrdinal(eligibleSlotFromPrior);
+        const matchedIdx = slots.findIndex(
+          (slot, idx) => idx >= minSlotIndex && getSlotOrdinal(slot) >= eligibleOrd,
+        );
+        if (matchedIdx === -1) {
+          if (hopIndex > 0) break;
+          chosenIdx = slots.length - 1;
+        } else {
+          chosenIdx = matchedIdx;
         }
-        return months === null || months >= MIN_MONTHS_FOR_SUBSEQUENT_MODULES;
-      });
-      chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
-      readinessReason = modNum <= 1 ? '4+ semesters completed' : '2+ years elapsed';
-    }
+        readinessReason = `After ${rollingPriorSitting?.seriesName} → ${eligibleSlotFromPrior.seriesName}`;
+      } else if (
+        stu.academicPhase === 'graduated' ||
+        stu.academicPhase === 'awaiting_graduation'
+      ) {
+        chosenIdx = minSlotIndex;
+        readinessReason = hasActiveBookedModule ? 'After current sitting' : 'Awaiting graduation';
+      } else if (isTransitionTrack) {
+        const certPrereqs = stu.modules.filter((m) => m.module.requirementRole === 'prerequisite_cert');
+        const allCertDone = certPrereqs.every(
+          (m) => m.status === 'completed' || m.status === 'exempt',
+        );
+        const hasCertBookedNow = certPrereqs.some((m) => m.status === 'booked');
+        const dipMod2 = stu.modules.find(
+          (m) => m.module.requirementRole === 'transition_core' && m.module.moduleNumber === 2,
+        );
 
-    if (targetCode && targetCode !== 'ALL' && chosenSlot.seriesCode !== targetCode) {
-      continue;
-    }
-    if (moduleFilter && moduleFilter !== 'all' && targetMod.module.moduleCode !== moduleFilter) {
-      continue;
-    }
+        if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber === 2) {
+          if (allCertDone) {
+            chosenIdx = minSlotIndex;
+            readinessReason = 'Cert M2 completed · Due Dip M2';
+          } else if (hasCertBookedNow && slots.length > 1) {
+            chosenIdx = 1;
+            readinessReason = 'After Cert M2 results';
+          } else {
+            chosenIdx = Math.min(1, slots.length - 1);
+            readinessReason = 'Pending Cert M2';
+          }
+        } else if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber >= 3) {
+          const dipMod2BookedNow = dipMod2?.status === 'booked';
+          const matchedIdx = slots.findIndex((slot, idx) => {
+            if (idx < (dipMod2BookedNow ? Math.max(1, minSlotIndex) : minSlotIndex)) return false;
+            const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
+            return months === null || months >= 12;
+          });
+          chosenIdx = matchedIdx !== -1 ? matchedIdx : slots.length - 1;
+          readinessReason = dipMod2BookedNow
+            ? 'After Dip M2 sitting'
+            : 'Dip M2 completed · Due Dip M3';
+        } else {
+          chosenIdx = minSlotIndex;
+          readinessReason =
+            targetMod.module.moduleNumber === 2
+              ? 'Cert M2 prerequisite due'
+              : 'Cert M1 prerequisite due';
+        }
+      } else {
+        const modNum = targetMod.module.moduleNumber;
+        const matchedIdx = slots.findIndex((slot, idx) => {
+          if (idx < minSlotIndex) return false;
+          const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
+          if (modNum <= 1) {
+            const completedSemesters = completedSemestersAtSlot(stu, idx, months);
+            return (
+              completedSemesters === null ||
+              completedSemesters >= MIN_COMPLETED_SEMESTERS_FOR_MOD1
+            );
+          }
+          return months === null || months >= MIN_MONTHS_FOR_SUBSEQUENT_MODULES;
+        });
+        chosenIdx = matchedIdx !== -1 ? matchedIdx : slots.length - 1;
+        readinessReason = modNum <= 1 ? '4+ semesters completed' : '2+ years elapsed';
+      }
 
-    const alreadyBookedInSeries = stu.bookings.some(
-      (b) =>
-        b.bookingStatus !== 'cancelled' &&
-        (b.seriesCode.toUpperCase() === chosenSlot.seriesCode ||
-          b.seriesName.toLowerCase() === chosenSlot.seriesName.toLowerCase()),
-    );
-    if (excludeAlreadyBooked && alreadyBookedInSeries) continue;
+      const chosenSlot = slots[chosenIdx];
 
-    const papersForFee =
-      targetMod.status === 'resit' && targetMod.resitPaperCodes.length > 0
-        ? targetMod.module.papers
-            .filter((p) => targetMod.resitPaperCodes.includes(p.paperCode))
-            .map((p) => ({
+      // Advance horizon state so follow-on modules follow March->Nov / July->Mar / Nov->Jul
+      rollingPriorSitting = chosenSlot;
+      minSlotIndex = chosenIdx + 1;
+
+      if (targetCode && targetCode !== 'ALL' && chosenSlot.seriesCode !== targetCode) {
+        continue;
+      }
+      if (moduleFilter && moduleFilter !== 'all' && targetMod.module.moduleCode !== moduleFilter) {
+        continue;
+      }
+
+      const alreadyBookedInSeries = stu.bookings.some(
+        (b) =>
+          b.bookingStatus !== 'cancelled' &&
+          (b.seriesCode.toUpperCase() === chosenSlot.seriesCode ||
+            b.seriesName.toLowerCase() === chosenSlot.seriesName.toLowerCase()),
+      );
+      if (excludeAlreadyBooked && alreadyBookedInSeries) continue;
+
+      const papersForFee =
+        isResit && targetMod.resitPaperCodes.length > 0
+          ? targetMod.module.papers
+              .filter((p) => targetMod.resitPaperCodes.includes(p.paperCode))
+              .map((p) => ({
+                moduleCode: targetMod.module.moduleCode,
+                paperCode: p.paperCode,
+                paperName: p.paperName,
+                paperType: p.paperType,
+                isResit: true,
+              }))
+          : targetMod.module.papers.map((p) => ({
               moduleCode: targetMod.module.moduleCode,
               paperCode: p.paperCode,
               paperName: p.paperName,
               paperType: p.paperType,
-              isResit: true,
-            }))
-        : targetMod.module.papers.map((p) => ({
-            moduleCode: targetMod.module.moduleCode,
-            paperCode: p.paperCode,
-            paperName: p.paperName,
-            paperType: p.paperType,
-            isResit: targetMod.status === 'resit',
-          }));
+              isResit,
+            }));
 
-    const fee = calculateKnecBookingFee({
-      programmeCode: stu.programmeCode,
-      papers: papersForFee,
-    });
+      const fee = calculateKnecBookingFee({
+        programmeCode: stu.programmeCode,
+        papers: papersForFee,
+      });
 
-    out.push({
-      studentId: stu.studentId,
-      studentName: stu.fullName,
-      admissionNumber: stu.admissionNumber,
-      programmeCode: stu.programmeCode,
-      cohortName: stu.cohortName,
-      moduleId: targetMod.module.id,
-      moduleCode: targetMod.module.moduleCode,
-      moduleTitle: targetMod.module.title,
-      dueType: targetMod.status === 'resit' ? 'resit' : 'normal',
-      resitPaperCodes: [...targetMod.resitPaperCodes],
-      seriesName: chosenSlot.seriesName,
-      seriesCode: chosenSlot.seriesCode,
-      seriesYear: chosenSlot.seriesYear,
-      seriesMonth: chosenSlot.seriesMonth,
-      alreadyBookedInSeries,
-      knecIndexNumber: stu.knecIndexNumber,
-      missingBiodataCount: stu.missingProfileFields?.length ?? 0,
-      advisedFeeKes: fee.totalFee,
-      readinessReason,
-    });
+      out.push({
+        studentId: stu.studentId,
+        studentName: stu.fullName,
+        admissionNumber: stu.admissionNumber,
+        programmeCode: stu.programmeCode,
+        cohortName: stu.cohortName,
+        moduleId: targetMod.module.id,
+        moduleCode: targetMod.module.moduleCode,
+        moduleTitle: targetMod.module.title,
+        dueType: isResit ? 'resit' : 'normal',
+        resitPaperCodes: [...targetMod.resitPaperCodes],
+        seriesName: chosenSlot.seriesName,
+        seriesCode: chosenSlot.seriesCode,
+        seriesYear: chosenSlot.seriesYear,
+        seriesMonth: chosenSlot.seriesMonth,
+        alreadyBookedInSeries,
+        knecIndexNumber: stu.knecIndexNumber,
+        missingBiodataCount: stu.missingProfileFields?.length ?? 0,
+        advisedFeeKes: fee.totalFee,
+        readinessReason,
+      });
+    }
   }
 
   return out.sort(

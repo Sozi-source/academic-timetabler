@@ -910,6 +910,13 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         dueType: 'normal',
         advisedFeeKes: 5200,
       }),
+      expect.objectContaining({
+        studentName: 'Resit Candidate',
+        admissionNumber: 'CHN/M-001/IC/25',
+        moduleCode: '1905/2',
+        seriesName: 'November 2027',
+        dueType: 'normal',
+      }),
     ]);
 
     const marchAndJulySittingProgression = computeKnecDueCandidates({

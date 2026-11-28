@@ -57,7 +57,7 @@ function makeSlot(seriesMonth: KnecSeriesMonthName, seriesYear: number): KnecSer
  */
 export function getUpcomingKnecSeriesSlots(
   referenceDate: Date = new Date(),
-  count = 6,
+  count = 9,
   existingSeries: KnecExamSeriesItem[] = [],
 ): KnecSeriesSlot[] {
   const refYear = referenceDate.getUTCFullYear();
@@ -76,7 +76,6 @@ export function getUpcomingKnecSeriesSlots(
     cursorYear += 1;
   }
 
-  // If an existing booking_open series precedes cursor (e.g. an open March window inspected in March), anchor from it
   const openSeries = existingSeries
     .filter((s) => s.status === 'booking_open')
     .sort((a, b) => a.seriesYear - b.seriesYear);
@@ -108,7 +107,10 @@ export function getUpcomingKnecSeriesSlots(
   return slots;
 }
 
-function monthsBetweenIntakeAndSlot(intakeDateStr: string | null | undefined, slot: KnecSeriesSlot): number | null {
+function monthsBetweenIntakeAndSlot(
+  intakeDateStr: string | null | undefined,
+  slot: KnecSeriesSlot,
+): number | null {
   if (!intakeDateStr) return null;
   const parsed = new Date(intakeDateStr);
   if (Number.isNaN(parsed.getTime())) return null;
@@ -118,6 +120,13 @@ function monthsBetweenIntakeAndSlot(intakeDateStr: string | null | undefined, sl
 }
 
 const INACTIVE_LIFECYCLE_STATUSES = new Set(['deferred', 'dropped_out', 'suspended', 'withdrawn']);
+const TRANSITION_PROGRAMME_CODES = new Set(['DHNT', 'DNDT', 'DFPT']);
+
+function requiredMonthsForStandardModule(moduleNumber: number): number {
+  if (moduleNumber >= 3) return 36; // Module 3 for Diploma after Year 3
+  if (moduleNumber === 2) return 24; // Module 2 after Year 2
+  return 12; // Module 1 after Year 1
+}
 
 export function computeKnecDueCandidates(params: {
   students: StudentKnecSummary[];
@@ -139,16 +148,18 @@ export function computeKnecDueCandidates(params: {
     if (stu.overallStatus === 'completed') continue;
     if (excludeInactive && INACTIVE_LIFECYCLE_STATUSES.has(stu.lifecycleStatus)) continue;
 
-    // 1. Determine next due module: resits take priority, otherwise earliest pending module
+    // Resit takes priority; otherwise take the earliest pending module in sequence order
     const resitModule = stu.modules.find((m) => m.status === 'resit');
     const pendingModule = stu.modules.find((m) => m.status === 'pending');
     const targetMod = resitModule ?? pendingModule;
     if (!targetMod) continue;
 
+    const progCode = stu.programmeCode.trim().toUpperCase();
+    const isTransitionTrack = TRANSITION_PROGRAMME_CODES.has(progCode);
     const hasActiveBookedModule = stu.modules.some((m) => m.status === 'booked');
+    const minSlotIndex = hasActiveBookedModule && slots.length > 1 ? 1 : 0;
 
-    // 2. Determine recommended upcoming KNEC series slot (March / July / November)
-    let chosenSlot = slots[0];
+    let chosenSlot = slots[minSlotIndex];
     let readinessReason = '';
 
     if (resitModule) {
@@ -157,29 +168,72 @@ export function computeKnecDueCandidates(params: {
         resitModule.resitPaperCodes.length > 0
           ? `Resit (${resitModule.resitPaperCodes.join(', ')})`
           : 'Resit pending';
-    } else if (hasActiveBookedModule && slots.length > 1) {
-      chosenSlot = slots[1];
-      readinessReason = 'Next module after current sitting';
-    } else if (
-      stu.academicPhase === 'graduated' ||
-      stu.academicPhase === 'awaiting_graduation' ||
-      stu.academicPhase === 'attachment'
-    ) {
-      chosenSlot = slots[0];
-      readinessReason =
-        stu.academicPhase === 'attachment' ? 'On attachment' : 'Awaiting graduation';
-    } else if (stu.completedCount > 0) {
-      chosenSlot = slots[0];
-      readinessReason = 'Ready for next module';
+    } else if (stu.academicPhase === 'graduated' || stu.academicPhase === 'awaiting_graduation') {
+      chosenSlot = slots[minSlotIndex];
+      readinessReason = hasActiveBookedModule ? 'After current sitting' : 'Awaiting graduation';
+    } else if (isTransitionTrack) {
+      // DHNT/DNDT/DFPT transition rules:
+      // - Due for Diploma Module 2 (2916/2 or 2913/2) immediately after completing Certificate Module 2 (1905/2 or 1903/2).
+      // - If Certificate prerequisite modules (1905/1 or 1905/2) are still pending/booked, complete those first.
+      const certPrereqs = stu.modules.filter((m) => m.module.requirementRole === 'prerequisite_cert');
+      const allCertDone = certPrereqs.every(
+        (m) => m.status === 'completed' || m.status === 'exempt',
+      );
+      const hasCertBookedNow = certPrereqs.some((m) => m.status === 'booked');
+      const dipMod2 = stu.modules.find(
+        (m) => m.module.requirementRole === 'transition_core' && m.module.moduleNumber === 2,
+      );
+
+      if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber === 2) {
+        if (allCertDone) {
+          chosenSlot = slots[minSlotIndex];
+          readinessReason = 'Cert M2 completed · Due Dip M2';
+        } else if (hasCertBookedNow && slots.length > 1) {
+          chosenSlot = slots[1];
+          readinessReason = 'After Cert M2 results';
+        } else {
+          chosenSlot = slots[Math.min(1, slots.length - 1)];
+          readinessReason = 'Pending Cert M2';
+        }
+      } else if (targetMod.module.requirementRole === 'transition_core' && targetMod.module.moduleNumber >= 3) {
+        // Transition Diploma Module 3 follows Diploma Module 2 completion (~1 year upgrading horizon)
+        const dipMod2BookedNow = dipMod2?.status === 'booked';
+        const matchedIdx = slots.findIndex((slot, idx) => {
+          if (idx < (dipMod2BookedNow ? Math.max(1, minSlotIndex) : minSlotIndex)) return false;
+          const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
+          return months === null || months >= 12;
+        });
+        chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
+        readinessReason = dipMod2BookedNow
+          ? 'After Dip M2 sitting'
+          : 'Dip M2 completed · Due Dip M3';
+      } else {
+        // Prerequisite Cert Module 1 or Cert Module 2 still due first on transition track
+        chosenSlot = slots[minSlotIndex];
+        readinessReason =
+          targetMod.module.moduleNumber === 2
+            ? 'Cert M2 prerequisite due'
+            : 'Cert M1 prerequisite due';
+      }
     } else {
-      // Module I readiness aligned to annual 3-term intake progression:
-      // Jan intake -> March next year (~14 mo); May intake -> July (~14 mo); Sep intake -> Nov (~14 mo)
-      const matchedIdx = slots.findIndex((slot) => {
+      // Standard track timing:
+      // - Module 1 after Year 1 (12 months)
+      // - Module 2 after Year 2 (24 months)
+      // - Diploma Module 3 after Year 3 (36 months)
+      const modNum = targetMod.module.moduleNumber;
+      const requiredMonths = requiredMonthsForStandardModule(modNum);
+      const matchedIdx = slots.findIndex((slot, idx) => {
+        if (idx < minSlotIndex) return false;
         const months = monthsBetweenIntakeAndSlot(stu.cohortIntakeDate, slot);
-        return months === null || months >= 12;
+        return months === null || months >= requiredMonths;
       });
       chosenSlot = matchedIdx !== -1 ? slots[matchedIdx] : slots[slots.length - 1];
-      readinessReason = stu.cohortName ? `Cohort ${stu.cohortName}` : 'Pending Module I';
+      readinessReason =
+        modNum >= 3
+          ? 'After Year 3'
+          : modNum === 2
+            ? 'After Year 2'
+            : 'After Year 1';
     }
 
     if (targetCode && targetCode !== 'ALL' && chosenSlot.seriesCode !== targetCode) {

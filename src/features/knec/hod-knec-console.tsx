@@ -110,7 +110,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
   const bulkIndexSeriesId = useId();
 
   const upcomingSlots = useMemo(
-    () => getUpcomingKnecSeriesSlots(new Date(), 6, data.series),
+    () => getUpcomingKnecSeriesSlots(new Date(), 9, data.series),
     [data.series],
   );
 

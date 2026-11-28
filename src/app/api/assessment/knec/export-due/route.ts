@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const excludeBooked = searchParams.get('excludeBooked') !== 'false';
   const excludeInactive = searchParams.get('excludeInactive') !== 'false';
 
-  const upcomingSlots = getUpcomingKnecSeriesSlots(new Date(), 6, data.series);
+  const upcomingSlots = getUpcomingKnecSeriesSlots(new Date(), 9, data.series);
   const dueRows = computeKnecDueCandidates({
     students: data.students,
     upcomingSlots,

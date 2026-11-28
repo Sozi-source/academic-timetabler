@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 
@@ -16,7 +18,12 @@ import {
   getUpcomingKnecSeriesSlots,
 } from '@/features/knec/due-forecast';
 import { calculateKnecBookingFee } from '@/features/knec/fee-calculator';
-import { parseKnecIndexImportFile } from '@/features/knec/index-import';
+import {
+  normalizeKnecCandidateNameTokens,
+  parseKnecIndexImportDocument,
+  parseKnecIndexImportFile,
+  resolveStudentIdForKnecIndexEntry,
+} from '@/features/knec/index-import';
 import type { KnecBookingFormContext, KnecModuleItem } from '@/features/knec/types';
 import { getMissingKnecBiodataFields, studentProfileSchema } from '@/features/student-portal/profile';
 
@@ -431,6 +438,138 @@ describe('KNEC Booking Engine & Progression Domain', () => {
     expect(xlsxRows).toEqual([
       { admissionNumber: 'CND/S-5112/IC/25', knecIndexNumber: '40210045101' },
     ]);
+
+    // Official KNEC e-Registration spreadsheet format: INDEX NUMBER | GENDER | FULL NAME | COURSE | PP1..PP6
+    const portalWb = new ExcelJS.Workbook();
+    const portalWs = portalWb.addWorksheet('Marks reports');
+    portalWs.addRow(['COURSEWORK MARKS REPORT']);
+    portalWs.addRow(['Examination: TECH 2026 NOVEMBER']);
+    portalWs.addRow(['INDEX NUMBER', 'GENDER', 'FULL NAME', 'COURSE', 'PP1', 'PP2', 'PP3']);
+    portalWs.addRow(['2071330001', 'F', 'JOHN KANANA SHARON', '1904', '201-', '202-', '203-']);
+    portalWs.addRow(['2071330020', 'M', 'NYANGE AMBROSE TUMNA', '2916', '101-86', '102-66', '103-60']);
+    portalWs.addRow(['2071330027', 'F', 'NJERU JASMIN WAMUNENE', '1905', '101-58', '102-54', '103-52']);
+
+    const portalDoc = await parseKnecIndexImportDocument(
+      await portalWb.xlsx.writeBuffer(),
+      'KNEC_Portal_Export.xlsx',
+    );
+    expect(portalDoc.format).toBe('knec_portal_report');
+    expect(portalDoc.examSeriesMonth).toBe('November');
+    expect(portalDoc.examSeriesYear).toBe(2026);
+    expect(portalDoc.skippedOtherCourseRows).toBe(1);
+    expect(portalDoc.entries).toEqual([
+      {
+        knecIndexNumber: '2071330020',
+        fullName: 'NYANGE AMBROSE TUMNA',
+        gender: 'M',
+        courseCode: '2916',
+        paperCodes: ['2916/101', '2916/102', '2916/103'],
+      },
+      {
+        knecIndexNumber: '2071330027',
+        fullName: 'NJERU JASMIN WAMUNENE',
+        gender: 'F',
+        courseCode: '1905',
+        paperCodes: ['1905/101', '1905/102', '1905/103'],
+      },
+    ]);
+
+    // Real PDF under KNEC Data folder (Centre dashboard _ KNEC e-Registration.pdf)
+    const samplePdfPath = path.join(
+      process.cwd(),
+      'KNEC Data',
+      'Centre dashboard _ KNEC e-Registration.pdf',
+    );
+    if (fs.existsSync(samplePdfPath)) {
+      const pdfBytes = fs.readFileSync(samplePdfPath);
+      const parsedPdf = await parseKnecIndexImportDocument(
+        pdfBytes,
+        'Centre dashboard _ KNEC e-Registration.pdf',
+      );
+      expect(parsedPdf.format).toBe('knec_portal_report');
+      expect(parsedPdf.examSeriesMonth).toBe('November');
+      expect(parsedPdf.examSeriesYear).toBe(2026);
+      expect(parsedPdf.entries.length).toBe(61);
+      expect(parsedPdf.skippedOtherCourseRows).toBe(66);
+      expect(parsedPdf.entries[0]).toEqual({
+        knecIndexNumber: '2071330020',
+        fullName: 'NYANGE AMBROSE TUMNA',
+        gender: 'M',
+        courseCode: '2916',
+        paperCodes: ['2916/101', '2916/102', '2916/103', '2916/104', '2916/105', '2916/106'],
+      });
+    }
+
+    // Disambiguation: CHN vs DNDT transition record + initial/concatenated name variants
+    const matchCandidates = [
+      {
+        id: 'stu-chn-old',
+        admissionNumber: 'CHN/S-4211/IC/24',
+        fullName: 'KIOKO, JANE NDUTA',
+        programmeCode: 'CHN',
+        lifecycleStatus: 'completed',
+        academicPhase: 'awaiting_graduation',
+        tokens: normalizeKnecCandidateNameTokens('KIOKO, JANE NDUTA'),
+        hasBookingInTargetSeries: false,
+        hasAnyBooking: false,
+      },
+      {
+        id: 'stu-dndt-active',
+        admissionNumber: 'DNDT/S-8633/IC/26',
+        fullName: 'KIOKO, JANE NDUTA',
+        programmeCode: 'DNDT',
+        lifecycleStatus: 'active',
+        academicPhase: 'in_class',
+        tokens: normalizeKnecCandidateNameTokens('KIOKO, JANE NDUTA'),
+        hasBookingInTargetSeries: true,
+        hasAnyBooking: true,
+      },
+      {
+        id: 'stu-concat',
+        admissionNumber: 'CHN/S-2656/IC/23',
+        fullName: 'KIMATHI, LUCIE MAKENA',
+        programmeCode: 'CHN',
+        lifecycleStatus: 'completed',
+        academicPhase: 'awaiting_graduation',
+        tokens: normalizeKnecCandidateNameTokens('KIMATHI, LUCIE MAKENA'),
+        hasBookingInTargetSeries: true,
+        hasAnyBooking: true,
+      },
+      {
+        id: 'stu-initial',
+        admissionNumber: 'DHNT/M-5603/IC/25',
+        fullName: 'MWANZIA, DINNAR NDANU',
+        programmeCode: 'DHNT',
+        lifecycleStatus: 'completed',
+        academicPhase: 'awaiting_graduation',
+        tokens: normalizeKnecCandidateNameTokens('MWANZIA, DINNAR NDANU'),
+        hasBookingInTargetSeries: true,
+        hasAnyBooking: true,
+      },
+    ];
+    const admMap = new Map(matchCandidates.map((c) => [c.admissionNumber.toLowerCase(), c.id]));
+
+    expect(
+      resolveStudentIdForKnecIndexEntry(
+        { knecIndexNumber: '2071330072', fullName: 'KIOKO JANE NDUTA', courseCode: '1905' },
+        matchCandidates,
+        admMap,
+      ),
+    ).toBe('stu-dndt-active');
+    expect(
+      resolveStudentIdForKnecIndexEntry(
+        { knecIndexNumber: '2071330059', fullName: 'LUCIEMAKENA KIMATHI', courseCode: '1905' },
+        matchCandidates,
+        admMap,
+      ),
+    ).toBe('stu-concat');
+    expect(
+      resolveStudentIdForKnecIndexEntry(
+        { knecIndexNumber: '2071330115', fullName: 'MWANZIA D NDANU', courseCode: '2916' },
+        matchCandidates,
+        admMap,
+      ),
+    ).toBe('stu-initial');
   });
 
   it('computes KNEC exam fees matching KNEC_Fees_Calculator_ICMHS.xlsx rates', () => {

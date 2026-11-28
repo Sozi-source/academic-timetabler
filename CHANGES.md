@@ -1,6 +1,10 @@
 ### 2026-11-28: KNEC Fee Calculator Advice, Due for Next Series Forecast/Export & Polished Booking Form
 
 **Summary:**
+- **KNEC Portal PDF & Structured Index Import (`src/features/knec/index-import.ts`, `actions.ts`, `hod-knec-console.tsx`):**
+  - Restructured bulk KNEC index import (`parseKnecIndexImportDocument`, `resolveStudentIdForKnecIndexEntry`, `applyBulkKnecIndexNumbers`, `importBulkKnecIndexNumbersAction`) to ingest official KNEC e-Registration **`.pdf`** reports (`Centre dashboard _ KNEC e-Registration.pdf`) as well as `.xlsx`/`.csv` matching `INDEX NUMBER | GENDER | FULL NAME | COURSE | PP1..PP9` (while remaining compatible with `Admission No. | KNEC Index Number` sheets).
+  - Automatically filters to departmental course families (`1905` / `2916`), auto-detects `Examination: TECH YYYY MONTH` when series is set to `All Series`, matches reversed/concatenated/initialled candidate names, and disambiguates progression duplicates (`CHN` vs active `DNDT`/`DHNT`).
+  - Updated `/assessment/knec` **Registration Roll & KNEC Index Numbers** upload input to accept `.pdf,.xlsx,.csv`.
 - **KNEC Progress Matrix & System-Wide Uniform Table Pills (`src/app/globals.css`, `src/components/ui/badge.tsx`, `src/features/knec/hod-knec-console.tsx`, `src/features/attendance-analytics/hod-attendance-view.tsx`, `src/features/class-attendance/admin-table.tsx`, `src/features/assessment/missing-marks-workspace.tsx`):**
   - Updated `Badge` (`h-6 min-h-6 whitespace-nowrap justify-center`) and added a global table-cell rule (`table tbody td > [data-ui-badge="true"]:not([data-badge-size="compact"]):only-child` with `min-inline-size: 9.75rem`) so single-pill table columns (including `Current Module`, `KNEC Status`, `Due Module`, `Series Status`, `Bookings Status`, Cohorts, Programmes, Academic Years/Periods, and Attendance) render uniform pill dimensions across rows and columns.
   - Updated the `/assessment/knec` student KNEC progress table to display dedicated `No.`, `Student Name`, `Admission No.` (`whitespace-nowrap min-w-max`), `Progress` (`completed/required` ratio), `Current Module`, `KNEC Status`, and `Action` columns (removing `Course`, `KNEC Index`, progress bar tracks, academic phase, and `Biodata Pending` badges from HOD rows so admission numbers never truncate or wrap and biodata prompts remain on the Student Portal `/student` and `/student/knec`), kept sticky headers and candidate row header, single-pill `Current Module` states (`Resit` / `Booked` / `Next` / `Completed`) with full per-module history inside `Open`, `@container` stacked mobile cards (`< 680px`), `single-line-overflow` hover/focus text reveal, and shared `50 / 100 / All` pagination controls (`TablePaginationBar`).
@@ -20,7 +24,7 @@
 
 **Added / Modified:**
 - `supabase/migrations/20261128190000_purge_food_science_knec_papers.sql`
-- `src/features/knec/domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, `student-actions.ts`
+- `src/features/knec/domain.ts`, `due-forecast.ts`, `fee-calculator.ts`, `index-import.ts`, `actions.ts`, `student-actions.ts`
 - `src/app/api/assessment/knec/export-due/route.ts`
 - `src/features/knec/booking-form-preview.tsx`, `booking-pdf.tsx`, `student-knec-booking-client.tsx`, `hod-knec-console.tsx`
 - `src/components/ui/badge.tsx`, `src/features/attendance-analytics/hod-attendance-view.tsx`, `src/features/class-attendance/admin-table.tsx`, `src/features/assessment/missing-marks-workspace.tsx`, `src/features/students/student-registry-table.tsx`, `src/features/student-unit-registration/student-unit-registration-table.tsx`

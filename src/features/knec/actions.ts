@@ -9,7 +9,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 import { normalizeKnecSeriesCode } from './domain';
 import { applyHistoricalKnecProgressImport, parseHistoricalKnecProgressWorkbook } from './historical-import';
-import { applyBulkKnecIndexNumbers, parseKnecIndexImportFile } from './index-import';
+import {
+  applyBulkKnecIndexNumbers,
+  parseKnecIndexImportDocument,
+} from './index-import';
 import type { KnecBookingStatus, KnecExamSeriesStatus, KnecModuleStatus, KnecPaperResultStatus } from './types';
 
 export interface HodKnecActionState {
@@ -423,28 +426,61 @@ export async function importBulkKnecIndexNumbersAction(
 
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) {
-    return { status: 'error', message: 'Select an .xlsx or .csv file containing Admission No. and KNEC Index Number.' };
+    return {
+      status: 'error',
+      message:
+        'Select the KNEC e-Registration PDF or an .xlsx / .csv file containing INDEX NUMBER and FULL NAME (or Admission No.).',
+    };
   }
 
   const seriesIdRaw = String(formData.get('seriesId') ?? '').trim();
-  const seriesId = seriesIdRaw && seriesIdRaw !== 'all' ? seriesIdRaw : null;
+  let seriesId = seriesIdRaw && seriesIdRaw !== 'all' ? seriesIdRaw : null;
   const markBookingsRegistered = formData.get('markBookingsRegistered') === 'true';
 
   try {
+    const admin = createAdminClient() as unknown as SupabaseClient;
+    const { data: modFamilies } = await admin
+      .from('knec_modules')
+      .select('course_family')
+      .eq('department_id', profile.activeDepartmentId);
+    const allowedCourseFamilies = Array.from(
+      new Set((modFamilies ?? []).map((m) => String(m.course_family ?? '').trim()).filter(Boolean)),
+    );
+
     const buffer = await file.arrayBuffer();
-    const entries = await parseKnecIndexImportFile(buffer, file.name);
-    if (entries.length === 0) {
+    const parsedDoc = await parseKnecIndexImportDocument(buffer, file.name, {
+      allowedCourseFamilies:
+        allowedCourseFamilies.length > 0 ? allowedCourseFamilies : undefined,
+    });
+    if (parsedDoc.entries.length === 0) {
       return {
         status: 'error',
-        message: 'No valid rows found. Ensure columns include Admission No. and KNEC Index Number.',
+        message:
+          parsedDoc.skippedOtherCourseRows > 0
+            ? `Found ${parsedDoc.skippedOtherCourseRows} rows, none matching department KNEC courses (${allowedCourseFamilies.join(', ')}).`
+            : 'No valid rows found. Upload the KNEC portal PDF ("INDEX NUMBER, GENDER, FULL NAME, COURSE") or an Excel/CSV with Admission No. and KNEC Index Number.',
       };
     }
 
-    const admin = createAdminClient() as unknown as SupabaseClient;
+    let autoSeriesLabel: string | null = null;
+    if (!seriesId && parsedDoc.examSeriesYear && parsedDoc.examSeriesMonth) {
+      const { data: matchedSeries } = await admin
+        .from('knec_exam_series')
+        .select('id, series_name')
+        .eq('department_id', profile.activeDepartmentId)
+        .eq('series_year', parsedDoc.examSeriesYear)
+        .ilike('series_month', parsedDoc.examSeriesMonth)
+        .maybeSingle();
+      if (matchedSeries?.id) {
+        seriesId = String(matchedSeries.id);
+        autoSeriesLabel = String(matchedSeries.series_name);
+      }
+    }
+
     const summary = await applyBulkKnecIndexNumbers({
       admin,
       departmentId: profile.activeDepartmentId,
-      entries,
+      entries: parsedDoc.entries,
       seriesId,
       markBookingsRegistered,
       actorId: profile.id,
@@ -453,18 +489,29 @@ export async function importBulkKnecIndexNumbersAction(
     revalidatePath('/assessment/knec');
     revalidatePath('/student/knec');
 
+    const extraNotes: string[] = [];
+    if (autoSeriesLabel) {
+      extraNotes.push(`Detected series: ${autoSeriesLabel}`);
+    }
+    if (parsedDoc.skippedOtherCourseRows > 0) {
+      extraNotes.push(`${parsedDoc.skippedOtherCourseRows} other-department row(s) skipped`);
+    }
+    if (summary.unmatchedAdmissionNumbers.length > 0) {
+      extraNotes.push(
+        `Unmatched (${summary.unmatchedAdmissionNumbers.length}): ${summary.unmatchedAdmissionNumbers.slice(0, 6).join(', ')}`,
+      );
+    }
+
     return {
       status: 'success',
-      message: `Applied KNEC index numbers for ${summary.matchedStudents}/${summary.totalRows} rows (${summary.updatedBookings} booking record(s) synced).${
-        summary.unmatchedAdmissionNumbers.length > 0
-          ? ` Unmatched admission numbers: ${summary.unmatchedAdmissionNumbers.slice(0, 8).join(', ')}`
-          : ''
+      message: `Applied KNEC index numbers for ${summary.matchedStudents}/${summary.totalRows} candidates (${summary.updatedBookings} booking record(s) synced).${
+        extraNotes.length > 0 ? ` ${extraNotes.join(' · ')}.` : ''
       }`,
     };
   } catch (error) {
     return {
       status: 'error',
-      message: error instanceof Error ? error.message : 'Unable to parse uploaded KNEC index sheet.',
+      message: error instanceof Error ? error.message : 'Unable to parse uploaded KNEC index report.',
     };
   }
 }

@@ -1206,7 +1206,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   <span>Registration Roll &amp; KNEC Index Numbers</span>
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Export candidate roll or upload issued KNEC index numbers.
+                  Export registration roll or upload KNEC portal PDF / Excel (`INDEX NUMBER, GENDER, FULL NAME, COURSE, PP1..PP9`).
                 </p>
               </div>
               <a
@@ -1242,13 +1242,13 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               </div>
               <div className="md:col-span-5">
                 <label htmlFor={bulkIndexFileId} className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Index Sheet (.xlsx / .csv)
+                  KNEC Report (.pdf / .xlsx / .csv)
                 </label>
                 <input
                   id={bulkIndexFileId}
                   name="file"
                   type="file"
-                  accept=".xlsx,.csv"
+                  accept=".pdf,.xlsx,.csv"
                   required
                   className="block w-full text-xs text-slate-700 file:mr-2.5 file:rounded-md file:border file:border-border file:bg-slate-100 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold"
                 />

@@ -1003,11 +1003,9 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 <TableRow>
                   <TableHead className="w-10 text-center">No.</TableHead>
                   <TableHead>Student Name</TableHead>
-                  <TableHead>Admission No.</TableHead>
+                  <TableHead className="min-w-max whitespace-nowrap">Admission No.</TableHead>
                   <TableHead>Module</TableHead>
                   <TableHead>Series</TableHead>
-                  <TableHead>Course</TableHead>
-                  <TableHead>Cohort</TableHead>
                   <TableHead>Advised Fee</TableHead>
                   <TableHead>Readiness</TableHead>
                   <TableHead className="text-right">Action</TableHead>
@@ -1030,8 +1028,6 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                           </Badge>
                         </TableCell>
                         <TableCell className="font-semibold">{row.seriesName}</TableCell>
-                        <TableCell>{row.programmeCode}</TableCell>
-                        <TableCell>{row.cohortName ?? '—'}</TableCell>
                         <TableCell className="font-mono font-semibold">{formatKes(row.advisedFeeKes)}</TableCell>
                         <TableCell>{row.readinessReason}</TableCell>
                         <TableCell className="text-right">

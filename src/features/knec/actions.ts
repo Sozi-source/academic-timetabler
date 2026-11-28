@@ -477,11 +477,20 @@ export async function importBulkKnecIndexNumbersAction(
       }
     }
 
+    if (!seriesId && parsedDoc.format === 'knec_portal_report') {
+      return {
+        status: 'error',
+        message:
+          'Select the target Exam Series before uploading Student Name or KNEC Portal files so only candidates who initiated a booking in that series are matched.',
+      };
+    }
+
     const summary = await applyBulkKnecIndexNumbers({
       admin,
       departmentId: profile.activeDepartmentId,
       entries: parsedDoc.entries,
       seriesId,
+      onlyBookedCandidates: true,
       markBookingsRegistered,
       actorId: profile.id,
     });
@@ -496,9 +505,14 @@ export async function importBulkKnecIndexNumbersAction(
     if (parsedDoc.skippedOtherCourseRows > 0) {
       extraNotes.push(`${parsedDoc.skippedOtherCourseRows} other-department row(s) skipped`);
     }
+    if (summary.ambiguousCandidates.length > 0) {
+      extraNotes.push(
+        `Ambiguous duplicate names skipped (${summary.ambiguousCandidates.length}): ${summary.ambiguousCandidates.slice(0, 5).join(', ')}`,
+      );
+    }
     if (summary.unmatchedAdmissionNumbers.length > 0) {
       extraNotes.push(
-        `Unmatched (${summary.unmatchedAdmissionNumbers.length}): ${summary.unmatchedAdmissionNumbers.slice(0, 6).join(', ')}`,
+        `Not booked / unmatched in series (${summary.unmatchedAdmissionNumbers.length}): ${summary.unmatchedAdmissionNumbers.slice(0, 6).join(', ')}`,
       );
     }
 

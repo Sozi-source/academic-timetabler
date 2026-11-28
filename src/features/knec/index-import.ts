@@ -392,22 +392,44 @@ export async function parseKnecIndexImportDocument(
     };
   }
 
-  // Fallback to Registration Roll / Admission No. + KNEC Index Number sheet
+  // Headerless 2-column positional fallback: detect Admission No. (contains '/') vs Student Name
   if (admCol === -1 || admIndexCol === -1) {
     if ((rows[0]?.length ?? 0) >= 2) {
-      admHeaderIdx = 0;
-      admCol = 0;
-      admIndexCol = 1;
-    } else {
+      const firstVal = (rows[0][0] ?? '').trim();
+      const firstLooksLikeHeader = /name|adm|index/i.test(firstVal);
+      const startRow = firstLooksLikeHeader ? 1 : 0;
+      const sampleVal = (rows[startRow]?.[0] ?? '').trim();
+      const isAdmissionFormat = sampleVal.includes('/');
+      const deduped = new Map<string, ParsedKnecIndexRow>();
+      for (let r = startRow; r < rows.length; r += 1) {
+        const colA = (rows[r][0] ?? '').trim();
+        const colB = (rows[r][1] ?? '').trim();
+        if (!colA || !colB) continue;
+        deduped.set(
+          colA.toLowerCase(),
+          isAdmissionFormat
+            ? { admissionNumber: colA, knecIndexNumber: colB }
+            : { fullName: colA, knecIndexNumber: colB },
+        );
+      }
+      const entries = Array.from(deduped.values());
       return {
-        format: 'admission_index_sheet',
+        format: isAdmissionFormat ? 'admission_index_sheet' : 'knec_portal_report',
         examSeriesMonth: meta.examSeriesMonth,
         examSeriesYear: meta.examSeriesYear,
-        totalExtractedRows: 0,
+        totalExtractedRows: entries.length,
         skippedOtherCourseRows: 0,
-        entries: [],
+        entries,
       };
     }
+    return {
+      format: 'admission_index_sheet',
+      examSeriesMonth: meta.examSeriesMonth,
+      examSeriesYear: meta.examSeriesYear,
+      totalExtractedRows: 0,
+      skippedOtherCourseRows: 0,
+      entries: [],
+    };
   }
 
   const deduped = new Map<string, ParsedKnecIndexRow>();
@@ -517,19 +539,24 @@ interface CandidateMatchRecord {
   hasAnyBooking: boolean;
 }
 
-export function resolveStudentIdForKnecIndexEntry(
+export interface KnecEntryMatchResolution {
+  studentId: string | null;
+  reason?: 'unmatched' | 'ambiguous';
+}
+
+export function resolveKnecIndexEntryMatch(
   entry: ParsedKnecIndexRow,
   candidates: CandidateMatchRecord[],
   studentIdByAdm: Map<string, string>,
-): string | null {
+): KnecEntryMatchResolution {
   if (entry.admissionNumber) {
     const direct = studentIdByAdm.get(entry.admissionNumber.trim().toLowerCase());
-    if (direct) return direct;
+    if (direct) return { studentId: direct };
   }
 
-  if (!entry.fullName) return null;
+  if (!entry.fullName) return { studentId: null, reason: 'unmatched' };
   const entryTokens = normalizeKnecCandidateNameTokens(entry.fullName);
-  if (entryTokens.length === 0) return null;
+  if (entryTokens.length === 0) return { studentId: null, reason: 'unmatched' };
 
   const entryKey = [...entryTokens].sort().join(' ');
   const entrySigs = new Set(adjacentPairSignatures(entryTokens));
@@ -549,13 +576,13 @@ export function resolveStudentIdForKnecIndexEntry(
     matched = candidates.filter((c) => matchesWithSingleInitial(entryTokens, c.tokens));
   }
 
-  if (matched.length === 0) return null;
+  if (matched.length === 0) return { studentId: null, reason: 'unmatched' };
   if (matched.length === 1) {
     const only = matched[0];
     if (entry.courseCode === '2916' && !programmeMatchesCourseCode(only.programmeCode, '2916')) {
-      return null;
+      return { studentId: null, reason: 'unmatched' };
     }
-    return only.id;
+    return { studentId: only.id };
   }
 
   // Disambiguate when the same candidate progressed CHN -> DNDT/DHNT
@@ -576,7 +603,19 @@ export function resolveStudentIdForKnecIndexEntry(
     })
     .sort((a, b) => b.score - a.score);
 
-  return scored[0]?.candidate.id ?? null;
+  if (scored.length >= 2 && scored[0].score === scored[1].score) {
+    return { studentId: null, reason: 'ambiguous' };
+  }
+
+  return scored[0] ? { studentId: scored[0].candidate.id } : { studentId: null, reason: 'unmatched' };
+}
+
+export function resolveStudentIdForKnecIndexEntry(
+  entry: ParsedKnecIndexRow,
+  candidates: CandidateMatchRecord[],
+  studentIdByAdm: Map<string, string>,
+): string | null {
+  return resolveKnecIndexEntryMatch(entry, candidates, studentIdByAdm).studentId;
 }
 
 export interface BulkKnecIndexUpdateResult {
@@ -584,6 +623,7 @@ export interface BulkKnecIndexUpdateResult {
   matchedStudents: number;
   updatedBookings: number;
   unmatchedAdmissionNumbers: string[];
+  ambiguousCandidates: string[];
 }
 
 export async function applyBulkKnecIndexNumbers(params: {
@@ -591,6 +631,7 @@ export async function applyBulkKnecIndexNumbers(params: {
   departmentId: string;
   entries: ParsedKnecIndexRow[];
   seriesId?: string | null;
+  onlyBookedCandidates?: boolean;
   markBookingsRegistered?: boolean;
   actorId?: string | null;
 }): Promise<BulkKnecIndexUpdateResult> {
@@ -599,6 +640,7 @@ export async function applyBulkKnecIndexNumbers(params: {
     departmentId,
     entries,
     seriesId = null,
+    onlyBookedCandidates = true,
     markBookingsRegistered = true,
     actorId = null,
   } = params;
@@ -610,7 +652,7 @@ export async function applyBulkKnecIndexNumbers(params: {
       .eq('department_id', departmentId),
     admin
       .from('student_knec_bookings')
-      .select('student_id, series_id, booking_status')
+      .select('student_id, series_id, booking_status, clearance_ref')
       .eq('department_id', departmentId)
       .neq('booking_status', 'cancelled'),
   ]);
@@ -629,18 +671,14 @@ export async function applyBulkKnecIndexNumbers(params: {
     }
   }
 
-  const studentIdByAdm = new Map<string, string>();
-  const candidates: CandidateMatchRecord[] = [];
+  const allCandidates: CandidateMatchRecord[] = [];
   for (const s of students ?? []) {
     const id = String(s.id);
     const adm = String(s.admission_number ?? '').trim();
     const fullName = String(s.full_name ?? '').trim();
     const progRel = s.programme as { code?: string } | Array<{ code?: string }> | null;
     const progCode = Array.isArray(progRel) ? (progRel[0]?.code ?? '') : (progRel?.code ?? '');
-    if (adm) {
-      studentIdByAdm.set(adm.toLowerCase(), id);
-    }
-    candidates.push({
+    allCandidates.push({
       id,
       admissionNumber: adm,
       fullName,
@@ -653,22 +691,42 @@ export async function applyBulkKnecIndexNumbers(params: {
     });
   }
 
+  const eligibleCandidates = onlyBookedCandidates
+    ? allCandidates.filter((c) =>
+        seriesId && seriesId !== 'all' ? c.hasBookingInTargetSeries : c.hasAnyBooking,
+      )
+    : allCandidates;
+
+  const eligibleAdmMap = new Map<string, string>();
+  for (const c of eligibleCandidates) {
+    if (c.admissionNumber) {
+      eligibleAdmMap.set(c.admissionNumber.toLowerCase(), c.id);
+    }
+  }
+
   const unmatchedAdmissionNumbers: string[] = [];
+  const ambiguousCandidates: string[] = [];
   const matchedByStudent = new Map<string, { studentId: string; knecIndexNumber: string }>();
 
   for (const entry of entries) {
-    const studentId = resolveStudentIdForKnecIndexEntry(entry, candidates, studentIdByAdm);
-    if (!studentId) {
-      const label =
-        entry.admissionNumber ??
-        (entry.fullName
-          ? `${entry.fullName}${entry.courseCode ? ` (${entry.courseCode})` : ''}`
-          : entry.knecIndexNumber);
-      unmatchedAdmissionNumbers.push(label);
+    const res = resolveKnecIndexEntryMatch(entry, eligibleCandidates, eligibleAdmMap);
+    const label =
+      entry.admissionNumber ??
+      (entry.fullName
+        ? `${entry.fullName}${entry.courseCode ? ` (${entry.courseCode})` : ''}`
+        : entry.knecIndexNumber);
+
+    if (!res.studentId) {
+      if (res.reason === 'ambiguous') {
+        ambiguousCandidates.push(label);
+      } else {
+        unmatchedAdmissionNumbers.push(label);
+      }
       continue;
     }
-    matchedByStudent.set(studentId, {
-      studentId,
+
+    matchedByStudent.set(res.studentId, {
+      studentId: res.studentId,
       knecIndexNumber: entry.knecIndexNumber.trim(),
     });
   }
@@ -680,6 +738,7 @@ export async function applyBulkKnecIndexNumbers(params: {
       matchedStudents: 0,
       updatedBookings: 0,
       unmatchedAdmissionNumbers,
+      ambiguousCandidates,
     };
   }
 
@@ -736,5 +795,6 @@ export async function applyBulkKnecIndexNumbers(params: {
     matchedStudents: matchedEntries.length,
     updatedBookings,
     unmatchedAdmissionNumbers,
+    ambiguousCandidates,
   };
 }

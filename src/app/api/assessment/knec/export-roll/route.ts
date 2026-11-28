@@ -21,6 +21,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const seriesId = searchParams.get('seriesId')?.trim() || '';
+  const format = searchParams.get('format')?.trim().toLowerCase() || 'roll';
   const admin = createAdminClient() as unknown as SupabaseClient;
   const departmentId = profile.activeDepartmentId;
 
@@ -77,6 +78,49 @@ export async function GET(request: Request) {
   }
 
   const wb = new ExcelJS.Workbook();
+
+  if (format === 'simple') {
+    const ws = wb.addWorksheet('KNEC Index Template');
+    ws.columns = [
+      { header: 'Student Name', key: 'name', width: 36 },
+      { header: 'KNEC Index Number', key: 'knecIndex', width: 24 },
+    ];
+    ws.getRow(1).font = { bold: true };
+    ws.getRow(1).fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFE2E8F0' },
+    };
+    ws.getColumn(2).numFmt = '@';
+
+    const seenNames = new Set<string>();
+    for (const b of bookings ?? []) {
+      const stu = one(
+        b.student as Relation<{
+          full_name: string;
+          knec_index_number: string | null;
+        }>,
+      );
+      const name = (stu?.full_name ?? '').trim();
+      if (!name || seenNames.has(name.toLowerCase())) continue;
+      seenNames.add(name.toLowerCase());
+      ws.addRow({
+        name,
+        knecIndex: (b.knec_index_number as string | null) ?? stu?.knec_index_number ?? '',
+      });
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const filename = `KNEC-Index-Template-${targetSeriesName}.xlsx`;
+    return new NextResponse(new Uint8Array(buffer), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Cache-Control': 'private, no-store',
+      },
+    });
+  }
+
   const ws = wb.addWorksheet('KNEC Portal Registration Roll');
 
   ws.columns = [

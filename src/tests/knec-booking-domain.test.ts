@@ -22,6 +22,7 @@ import {
   normalizeKnecCandidateNameTokens,
   parseKnecIndexImportDocument,
   parseKnecIndexImportFile,
+  resolveKnecIndexEntryMatch,
   resolveStudentIdForKnecIndexEntry,
 } from '@/features/knec/index-import';
 import type { KnecBookingFormContext, KnecModuleItem } from '@/features/knec/types';
@@ -439,6 +440,23 @@ describe('KNEC Booking Engine & Progression Domain', () => {
       { admissionNumber: 'CND/S-5112/IC/25', knecIndexNumber: '40210045101' },
     ]);
 
+    // Simple 2-column Student Name + KNEC Index Number template
+    const simpleWb = new ExcelJS.Workbook();
+    const simpleWs = simpleWb.addWorksheet('KNEC Index Template');
+    simpleWs.addRow(['Student Name', 'KNEC Index Number']);
+    simpleWs.addRow(['ABONG, JEMIMAH NARUMU', '2071330075']);
+    simpleWs.addRow(['NYANGE AMBROSE TUMNA', '2071330020']);
+    simpleWs.addRow(['PENDING CANDIDATE', '']);
+
+    const simpleDoc = await parseKnecIndexImportDocument(
+      await simpleWb.xlsx.writeBuffer(),
+      'KNEC-Index-Template-MAR-2027.xlsx',
+    );
+    expect(simpleDoc.entries).toEqual([
+      { fullName: 'ABONG, JEMIMAH NARUMU', knecIndexNumber: '2071330075' },
+      { fullName: 'NYANGE AMBROSE TUMNA', knecIndexNumber: '2071330020' },
+    ]);
+
     // Official KNEC e-Registration spreadsheet format: INDEX NUMBER | GENDER | FULL NAME | COURSE | PP1..PP6
     const portalWb = new ExcelJS.Workbook();
     const portalWs = portalWb.addWorksheet('Marks reports');
@@ -570,6 +588,37 @@ describe('KNEC Booking Engine & Progression Domain', () => {
         admMap,
       ),
     ).toBe('stu-initial');
+
+    // Ambiguity guard: two different students booked in the SAME series with identical names must be flagged as ambiguous rather than misassigned
+    const sameSeriesTie = resolveKnecIndexEntryMatch(
+      { knecIndexNumber: '2071330999', fullName: 'ABUBAKAR FATMA MOHAMED' },
+      [
+        {
+          id: 'stu-fatma-1',
+          admissionNumber: 'CHN/S-2699/IC/23',
+          fullName: 'ABUBAKAR, FATMA MOHAMED',
+          programmeCode: 'CHN',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          tokens: normalizeKnecCandidateNameTokens('ABUBAKAR, FATMA MOHAMED'),
+          hasBookingInTargetSeries: true,
+          hasAnyBooking: true,
+        },
+        {
+          id: 'stu-fatma-2',
+          admissionNumber: 'DHNT/S-6890/IC/25',
+          fullName: 'ABUBAKAR, FATMA MOHAMED',
+          programmeCode: 'DHNT',
+          lifecycleStatus: 'active',
+          academicPhase: 'in_class',
+          tokens: normalizeKnecCandidateNameTokens('ABUBAKAR, FATMA MOHAMED'),
+          hasBookingInTargetSeries: true,
+          hasAnyBooking: true,
+        },
+      ],
+      new Map(),
+    );
+    expect(sameSeriesTie).toEqual({ studentId: null, reason: 'ambiguous' });
   });
 
   it('computes KNEC exam fees matching KNEC_Fees_Calculator_ICMHS.xlsx rates', () => {

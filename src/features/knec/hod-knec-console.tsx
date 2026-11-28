@@ -1206,16 +1206,25 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   <span>Registration Roll &amp; KNEC Index Numbers</span>
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Export registration roll or upload KNEC portal PDF / Excel (`INDEX NUMBER, GENDER, FULL NAME, COURSE, PP1..PP9`).
+                  Matches strictly against candidates with an initiated booking &amp; clearance form in the selected Exam Series. Download the 2-column Index Template (Student Name &amp; blank KNEC Index Number), or upload a KNEC PDF / Registration Roll.
                 </p>
               </div>
-              <a
-                href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}`}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
-              >
-                <Download className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Download Registration Roll (.xlsx)</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}&format=simple`}
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
+                >
+                  <FileSpreadsheet className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>Index Template (.xlsx)</span>
+                </a>
+                <a
+                  href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}`}
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
+                >
+                  <Download className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>Registration Roll (.xlsx)</span>
+                </a>
+              </div>
             </div>
 
             <form
@@ -1229,7 +1238,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 <select
                   id={bulkIndexSeriesId}
                   name="seriesId"
-                  defaultValue={selectedSeriesId}
+                  value={selectedSeriesId}
+                  onChange={(e) => setSelectedSeriesId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
                 >
                   <option value="all">All Series (Profile Only)</option>
@@ -1242,7 +1252,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               </div>
               <div className="md:col-span-5">
                 <label htmlFor={bulkIndexFileId} className="block text-[11px] font-bold text-slate-700 mb-1">
-                  KNEC Report (.pdf / .xlsx / .csv)
+                  Index File (.pdf / .xlsx / .csv)
                 </label>
                 <input
                   id={bulkIndexFileId}

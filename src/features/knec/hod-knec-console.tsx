@@ -2,7 +2,6 @@
 
 import { useActionState, useId, useMemo, useState, useTransition } from 'react';
 import {
-  AlertTriangle,
   ArrowUpRight,
   Award,
   CalendarPlus,
@@ -705,8 +704,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10 text-center">No.</TableHead>
-                  <TableHead className="min-w-[215px]">Candidate</TableHead>
-                  <TableHead>Index &amp; Biodata</TableHead>
+                  <TableHead className="min-w-[200px]">Student Name</TableHead>
+                  <TableHead className="min-w-[135px]">Admission No.</TableHead>
+                  <TableHead>Course</TableHead>
+                  <TableHead>KNEC Index</TableHead>
                   <TableHead className="min-w-[132px]">Progress</TableHead>
                   <TableHead>Current Module</TableHead>
                   <TableHead>KNEC Status</TableHead>
@@ -740,41 +741,34 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                         scope="row"
                         className="knec-sticky-candidate px-3 py-2.5 align-middle"
                       >
-                        <div className="min-w-0 space-y-0.5">
+                        <div className="min-w-0">
                           <span
                             tabIndex={0}
                             className="knec-single-line-label text-[13px] font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-xs"
                           >
                             <span>{stu.fullName}</span>
                           </span>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                            <span className="font-mono font-bold text-slate-700">
-                              {stu.admissionNumber}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-slate-700">{stu.programmeCode}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="capitalize">
-                              {stu.academicPhase.replace(/_/g, ' ')}
-                            </span>
-                          </div>
                         </div>
                       </th>
-                      <TableCell data-label="Index & Biodata" className="text-xs">
+                      <TableCell
+                        data-label="Admission No."
+                        className="font-mono text-xs font-bold text-slate-800"
+                      >
+                        {stu.admissionNumber}
+                      </TableCell>
+                      <TableCell
+                        data-label="Course"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        {stu.programmeCode}
+                      </TableCell>
+                      <TableCell data-label="KNEC Index" className="text-xs">
                         {stu.knecIndexNumber ? (
                           <span className="font-mono font-semibold text-slate-800">
                             {stu.knecIndexNumber}
                           </span>
-                        ) : (stu.missingProfileFields?.length ?? 0) > 0 ? (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
-                            title={`Missing Module I biodata: ${stu.missingProfileFields?.join(', ')}`}
-                          >
-                            <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
-                            <span>Biodata Pending</span>
-                          </span>
                         ) : (
-                          <span className="text-slate-400">Pending Index</span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </TableCell>
                       <TableCell data-label="Progress">

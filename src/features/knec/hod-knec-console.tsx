@@ -705,9 +705,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 <TableRow>
                   <TableHead className="w-10 text-center">No.</TableHead>
                   <TableHead className="min-w-[200px]">Student Name</TableHead>
-                  <TableHead className="min-w-[135px]">Admission No.</TableHead>
-                  <TableHead>Course</TableHead>
-                  <TableHead>KNEC Index</TableHead>
+                  <TableHead className="min-w-max whitespace-nowrap">Admission No.</TableHead>
                   <TableHead className="min-w-[132px]">Progress</TableHead>
                   <TableHead>Current Module</TableHead>
                   <TableHead>KNEC Status</TableHead>
@@ -752,24 +750,9 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                       </th>
                       <TableCell
                         data-label="Admission No."
-                        className="font-mono text-xs font-bold text-slate-800"
+                        className="min-w-max whitespace-nowrap font-mono text-xs font-bold text-slate-800"
                       >
                         {stu.admissionNumber}
-                      </TableCell>
-                      <TableCell
-                        data-label="Course"
-                        className="text-xs font-semibold text-slate-700"
-                      >
-                        {stu.programmeCode}
-                      </TableCell>
-                      <TableCell data-label="KNEC Index" className="text-xs">
-                        {stu.knecIndexNumber ? (
-                          <span className="font-mono font-semibold text-slate-800">
-                            {stu.knecIndexNumber}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
                       </TableCell>
                       <TableCell data-label="Progress">
                         <div className="flex items-center gap-2">
@@ -1060,7 +1043,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                       <TableRow key={`${row.studentId}-${row.moduleCode}-${row.seriesCode}`}>
                         <TableCell className="text-center text-slate-400">{paged.startIndex + idx + 1}.</TableCell>
                         <TableCell className="font-semibold text-slate-900">{row.studentName}</TableCell>
-                        <TableCell className="font-mono font-bold text-slate-900">{row.admissionNumber}</TableCell>
+                        <TableCell className="min-w-max whitespace-nowrap font-mono font-bold text-slate-900">{row.admissionNumber}</TableCell>
                         <TableCell>
                           <Badge variant={row.dueType === 'resit' ? 'warning' : 'neutral'}>
                             <span className="font-mono">{row.moduleCode}</span>
@@ -1421,7 +1404,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                     <TableRow key={b.id}>
                       <TableCell className="text-center text-slate-400">{idx + 1}.</TableCell>
                       <TableCell className="font-semibold">{b.seriesName}</TableCell>
-                      <TableCell className="font-mono font-bold">{b.student.admissionNumber}</TableCell>
+                      <TableCell className="min-w-max whitespace-nowrap font-mono font-bold">{b.student.admissionNumber}</TableCell>
                       <TableCell className="font-semibold">{b.student.fullName}</TableCell>
                       <TableCell>{b.student.programmeCode}</TableCell>
                       <TableCell className="font-mono">

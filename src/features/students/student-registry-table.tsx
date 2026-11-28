@@ -217,7 +217,7 @@ export function StudentRegistryTable({
         cell: ({ row }) => (
           <Link
             href={`/students/registry/${row.original.id}`}
-            className="whitespace-nowrap font-mono text-[11px] text-text-secondary transition hover:text-primary"
+            className="min-w-max whitespace-nowrap font-mono text-[11px] text-text-secondary transition hover:text-primary"
           >
             {row.original.admission_number}
           </Link>

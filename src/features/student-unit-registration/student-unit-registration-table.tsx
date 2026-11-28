@@ -246,7 +246,7 @@ export function StudentUnitRegistrationTable({
                   >
                     {student.fullName}
                   </Link>
-                  <p className="truncate font-mono text-[11px] text-text-muted">{student.admissionNumber}</p>
+                  <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{student.admissionNumber}</p>
                 </div>
 
                 {/* Units Registered */}

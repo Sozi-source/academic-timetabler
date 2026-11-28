@@ -765,10 +765,19 @@ code, kbd, samp, pre {
     max-inline-size: 100%;
   }
 
+  .knec-progress-table tbody td[data-label="Admission No."] {
+    white-space: nowrap;
+  }
+
   table tbody td > [data-ui-badge="true"]:not([data-badge-size="compact"]):only-child {
     min-inline-size: 9.25rem;
     max-inline-size: 100%;
   }
+}
+
+.knec-progress-table td[data-label="Admission No."],
+.knec-progress-table th {
+  white-space: nowrap;
 }
 
 /* Uniform status/module pill sizing across all data table columns */

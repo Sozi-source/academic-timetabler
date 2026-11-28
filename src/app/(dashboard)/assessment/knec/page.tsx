@@ -17,7 +17,7 @@ export default async function AssessmentKnecPage() {
     <div className="space-y-5 pb-12">
       <PageHeader
         title="KNEC Examination Booking & Progress"
-        description="Track required modules, resits, DNDT/DHNT transitions, exam series registrations, KNEC index numbers, and clearance forms."
+        description="Module progression, series bookings, and KNEC index numbers."
         icon={Award}
         actions={
           <Link

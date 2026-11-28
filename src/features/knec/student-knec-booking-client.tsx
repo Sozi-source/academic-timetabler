@@ -307,27 +307,24 @@ export function StudentKnecBookingClient({
       </Card>
 
       {missingProfileFields.length > 0 ? (
-        <Card className="border-amber-300 bg-amber-50/90 p-4 shadow-2xs print:hidden">
+        <Card className="border-amber-300 bg-amber-50/90 p-3.5 shadow-2xs print:hidden">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden="true" />
-              <div className="space-y-1">
-                <h2 className="text-sm font-bold text-amber-950">
-                  Student Profile Biodata Required for Module I KNEC Registration
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <h2 className="text-xs font-bold text-amber-950">
+                  Module I Biodata Required
                 </h2>
                 <p className="text-xs text-amber-900">
-                  Before applying for <strong>Module I</strong>, please complete your profile:{' '}
-                  <strong>{missingProfileFields.join(', ')}</strong>. These confidential details are
-                  kept strictly in your Student Profile for KNEC portal registration and are{' '}
-                  <strong>never printed</strong> on your KNEC clearance form.
+                  Complete in Profile: <strong>{missingProfileFields.join(', ')}</strong>.
                 </p>
               </div>
             </div>
             <Link
               href="/student/profile"
-              className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-amber-900 px-3.5 text-xs font-bold text-white transition hover:bg-amber-950"
+              className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-amber-900 px-3 text-xs font-bold text-white transition hover:bg-amber-950"
             >
-              Update Student Profile
+              Update Profile
             </Link>
           </div>
         </Card>
@@ -340,18 +337,18 @@ export function StudentKnecBookingClient({
           <Card className="p-4 sm:p-5 border-border shadow-2xs">
             <h2 id={formHeadingId} className="text-sm font-bold text-text-primary flex items-center gap-2">
               <ClipboardList className="size-4 text-primary" aria-hidden="true" />
-              <span>Book KNEC Examination Series</span>
+              <span>Book Exam Series</span>
             </h2>
-            <p className="text-xs text-text-muted mt-1">
-              Select an open KNEC series and choose the module(s) or resit papers you are ready to sit.
+            <p className="text-xs text-text-muted mt-0.5">
+              Select a series and papers.
             </p>
 
             {openSeries.length === 0 ? (
               <div className="mt-4">
                 <EmptyState
                   icon={ClipboardList}
-                  title="No KNEC series open for booking"
-                  description="Contact your HOD when the next KNEC examination booking window opens."
+                  title="No open exam series"
+                  description="Booking is currently closed."
                 />
               </div>
             ) : bookableModules.length === 0 ? (
@@ -390,16 +387,13 @@ export function StudentKnecBookingClient({
                   </select>
                 </div>
 
-                <div className="rounded-lg border border-border bg-surface-subtle/60 px-3 py-2.5 space-y-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                    KNEC Index Number
-                  </p>
-                  <p className="text-sm font-mono font-bold text-text-primary">
-                    {summary.knecIndexNumber ?? 'Pending — issued after KNEC portal registration'}
-                  </p>
-                  <p className="text-[11px] text-text-muted">
-                    KNEC index numbers are generated on the KNEC portal after registration closes and updated by your Registrar/HOD.
-                  </p>
+                <div className="rounded-lg border border-border bg-surface-subtle/60 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                    KNEC Index No.
+                  </span>
+                  <span className="text-xs font-mono font-bold text-text-primary">
+                    {summary.knecIndexNumber ?? 'Pending assignment'}
+                  </span>
                 </div>
 
                 <fieldset className="space-y-3 rounded-xl border border-border p-3 bg-surface-subtle/40">
@@ -501,20 +495,18 @@ export function StudentKnecBookingClient({
 
                 {isLockedSeriesBooking ? (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                    Your booking for {activeSelectedSeries?.seriesName} is already{' '}
-                    <strong>{existingOpenBooking?.bookingStatus.replace('_', ' ')}</strong> and locked from edits.
+                    Booking locked ({existingOpenBooking?.bookingStatus.replace('_', ' ')}).
                   </p>
                 ) : isBlockedByMissingProfile ? (
                   <div className="space-y-2">
                     <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900">
-                      Module I booking requires completing your Student Profile first (missing:{' '}
-                      {missingProfileFields.join(', ')}).
+                      Missing profile fields: {missingProfileFields.join(', ')}.
                     </p>
                     <Link
                       href="/student/profile"
-                      className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary/90"
+                      className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary/90"
                     >
-                      Complete Student Profile to Book Module I
+                      Update Profile
                     </Link>
                   </div>
                 ) : (
@@ -522,12 +514,12 @@ export function StudentKnecBookingClient({
                     {isPending ? (
                       <>
                         <RefreshCw className="size-4 animate-spin" aria-hidden="true" />
-                        <span>Submitting Booking...</span>
+                        <span>Submitting...</span>
                       </>
                     ) : existingOpenBooking ? (
-                      'Update KNEC Booking & Clearance Form'
+                      'Update Booking'
                     ) : (
-                      'Submit KNEC Booking & Generate Clearance Form'
+                      'Submit Booking'
                     )}
                   </Button>
                 )}
@@ -546,7 +538,7 @@ export function StudentKnecBookingClient({
                   <span>KNEC Exam Series &amp; Papers Done</span>
                 </h2>
                 <p className="text-xs text-text-muted">
-                  Download your KNEC Clearance PDF to complete signoff with HOD, Accounts, Registrar, Principal, and Managing Director.
+                  Submitted bookings and clearance PDFs.
                 </p>
               </div>
             </div>
@@ -554,8 +546,8 @@ export function StudentKnecBookingClient({
             {summary.bookings.length === 0 ? (
               <EmptyState
                 icon={FileCheck2}
-                title="No KNEC series bookings yet"
-                description="Submit a booking on the left when you are ready to sit an exam series."
+                title="No bookings yet"
+                description="Submit a booking to generate a clearance form."
               />
             ) : (
               <TableContainer>

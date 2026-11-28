@@ -137,8 +137,7 @@ export default async function StudentProfilePage({
 
         {missingKnecFields.length > 0 ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
-            <strong>Required before KNEC Module I booking:</strong> Complete{' '}
-            {missingKnecFields.join(', ')}. These details stay strictly in your profile and are not printed on KNEC clearance forms.
+            <strong>Required for KNEC Module I:</strong> {missingKnecFields.join(', ')}.
           </div>
         ) : null}
 

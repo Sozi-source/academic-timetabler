@@ -700,10 +700,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               <div>
                 <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
                   <KeyRound className="size-4 text-primary" aria-hidden="true" />
-                  <span>KNEC Portal Registration Roll &amp; Issued Index Numbers</span>
+                  <span>Registration Roll &amp; KNEC Index Numbers</span>
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Export candidates (including confidential KCSE Index, ID, Phone &amp; Birth Cert Entry No.) for KNEC portal registration, then upload or batch-enter the issued KNEC Index Numbers.
+                  Export candidate roll or upload issued KNEC index numbers.
                 </p>
               </div>
               <a
@@ -711,7 +711,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
               >
                 <Download className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Download KNEC Registration Roll (.xlsx)</span>
+                <span>Download Registration Roll (.xlsx)</span>
               </a>
             </div>
 
@@ -721,7 +721,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             >
               <div className="md:col-span-3">
                 <label htmlFor={bulkIndexSeriesId} className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Target Exam Series (optional)
+                  Exam Series
                 </label>
                 <select
                   id={bulkIndexSeriesId}
@@ -729,7 +729,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   defaultValue={selectedSeriesId}
                   className="h-9 w-full rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
                 >
-                  <option value="all">Update Student Profile Only (All Series)</option>
+                  <option value="all">All Series (Profile Only)</option>
                   {data.series.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.seriesName}
@@ -739,7 +739,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               </div>
               <div className="md:col-span-5">
                 <label htmlFor={bulkIndexFileId} className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Upload Issued Index Sheet (.xlsx / .csv with Admission No. &amp; KNEC Index Number)
+                  Index Sheet (.xlsx / .csv)
                 </label>
                 <input
                   id={bulkIndexFileId}
@@ -939,10 +939,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             <div>
               <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
                 <Upload className="size-4 text-primary" aria-hidden="true" />
-                <span>Import / Sync Historical KNEC Progress Workbook (.xlsx)</span>
+                <span>Import Historical KNEC Workbook (.xlsx)</span>
               </h2>
-              <p className="text-xs text-text-muted mt-1">
-                Upload an updated KNEC Progress sheet matching <code>Students KNEC Progress.xlsx</code> to backfill pending/completed modules and series registrations.
+              <p className="text-xs text-text-muted mt-0.5">
+                Sync student modules and series history from Excel.
               </p>
             </div>
 
@@ -1053,14 +1053,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
 
             <div className="space-y-3">
               {(editingStudent.missingProfileFields?.length ?? 0) > 0 ? (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-                  <p className="font-bold flex items-center gap-1.5">
-                    <AlertTriangle className="size-4 text-amber-700" aria-hidden="true" />
-                    <span>Module I KNEC Biodata Incomplete</span>
-                  </p>
-                  <p className="mt-1 text-amber-900">
-                    Missing in Student Profile: <strong>{editingStudent.missingProfileFields?.join(', ')}</strong>.
-                  </p>
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                  <strong>Missing Module I biodata:</strong> {editingStudent.missingProfileFields?.join(', ')}
                 </div>
               ) : null}
 

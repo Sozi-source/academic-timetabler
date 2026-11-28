@@ -143,14 +143,12 @@ export default async function StudentPortalPage() {
               </span>
               <div>
                 <p className="text-xs font-bold text-amber-950">
-                  {missingBiodata.length > 0
-                    ? 'Required Biodata Incomplete (Needed Before KNEC Registration)'
-                    : 'Profile Verification Required'}
+                  {missingBiodata.length > 0 ? 'Profile Biodata Required' : 'Profile Verification Required'}
                 </p>
                 <p className="text-[11px] text-amber-800">
                   {missingBiodata.length > 0
-                    ? `Please update your profile with: ${missingBiodata.join(', ')}.`
-                    : 'Please review and confirm your student biodata and contact details.'}
+                    ? `Missing: ${missingBiodata.join(', ')}.`
+                    : 'Please review and confirm your contact details.'}
                 </p>
               </div>
             </div>

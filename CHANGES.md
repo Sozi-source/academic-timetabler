@@ -1,11 +1,12 @@
-### 2026-12-01: Monochrome KNEC-Specific Examination Registration & Clearance Form Redesign
+### 2026-12-01: Monochrome KNEC-Specific Examination Registration Form Redesign
 
 **Summary:**
 - **Shared KNEC Form View-Model (`src/features/knec/form-helpers.ts`):**
   - Added `deriveKnecFormViewModel` and `KNEC_FILING_NOTICE` to standardize KNEC series window detection (`Mar/Apr`, `Jul/Aug`, `Nov/Dec`), modular selection (`Module I`, `Module II`, `Module III`), sitting category (`Normal Sitting`, `Reassessment (Resit)`), submission application date formatting, and blank template mode across both preview and PDF.
 - **Premium White & Gray KNEC-Specific Form (`src/features/knec/booking-pdf.tsx`, `src/features/knec/booking-form-preview.tsx`):**
   - Redesigned the KNEC booking/registration form using a pure white, neutral gray, and charcoal monochrome palette matching the school's `KNEC Data/KNEC AND CDACC REGISTRATION FORM.pdf` layout while removing CDACC/non-modular fields.
-  - Restored key institutional compliance elements: the 2-month prior filing notice, Candidate Signature & Date of Application fields, KNEC Modular checkboxes, HOD `POE Complete (YES / NO)` checkboxes, Accounts `Cleared / Not Cleared` + Receipt/Ref No. fields, and `Approved / Not Approved` decision checkboxes across HOD, Registrar, Principal, and Managing Director stages.
+  - Streamlined the masthead, **Student Details** (Name, Admission No., Course, Date, Sign — removing `KNEC Index Number`, `Department / Intake` cohort, and boxed grids), and single-row **Series / Module / Reassessment** strip so the page remains spacious and uncrowded.
+  - Preserved the 2-month filing notice, HOD `POE Complete (YES / NO)` checkboxes, Accounts `Cleared / Not Cleared` fields, and `Approved / Not Approved` decision checkboxes across HOD, Registrar, Principal, and Managing Director stages, while showing only the total `Advised Exam Fee` (omitting `Fee Schedule:` breakdown text).
   - Added `buildBlankKnecRegistrationPdf()` alongside `buildStudentKnecBookingPdf()` and generated a print-ready blank template (`KNEC Data/KNEC EXAMINATION REGISTRATION FORM.pdf`) plus updated populated sample (`sample-knec-registration-form-updated.pdf`).
 - **Tests (`src/tests/knec-booking-domain.test.ts`):**
   - Extended PDF test coverage to verify `deriveKnecFormViewModel` and `buildBlankKnecRegistrationPdf`.

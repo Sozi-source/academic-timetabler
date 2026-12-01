@@ -3,7 +3,11 @@ import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 
-import { buildStudentKnecBookingPdf } from '@/features/knec/booking-pdf';
+import {
+  buildBlankKnecRegistrationPdf,
+  buildStudentKnecBookingPdf,
+} from '@/features/knec/booking-pdf';
+import { deriveKnecFormViewModel } from '@/features/knec/form-helpers';
 import {
   canonicalKnecTrackLabel,
   deriveStudentKnecProgress,
@@ -320,6 +324,18 @@ describe('KNEC Booking Engine & Progression Domain', () => {
     expect('nationalIdNumber' in context.student).toBe(false);
     expect('phoneNumber' in context.student).toBe(false);
     expect('birthCertificateEntryNumber' in context.student).toBe(false);
+
+    const vm = deriveKnecFormViewModel(context);
+    expect(vm.isBlank).toBe(false);
+    expect(vm.seriesWindow).toBe('mar_apr');
+    expect(vm.seriesYear).toBe('2027');
+    expect(vm.selectedModules).toEqual([2]);
+    expect(vm.sittingType).toBe('mixed');
+
+    const blankBuffer = await buildBlankKnecRegistrationPdf();
+    expect(blankBuffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    expect(blankBuffer.length).toBeGreaterThan(2000);
+    expect(deriveKnecFormViewModel(null).isBlank).toBe(true);
   });
 
   it('requires all 4 confidential KNEC Module I biodata fields in Student Profile', () => {

@@ -6,6 +6,7 @@
   - Updated `getStudentPortalControlsState` (`src/features/student-portal/controls-queries.ts`) to distinguish `schema_cache` (`PGRST205`) vs `missing_table` (`42P01`), and added `revalidatePath('/settings')` in `saveStudentPortalControlsAction`.
 - **Clean KNEC Student Booking View (`src/features/knec/student-knec-booking-client.tsx`):**
   - Removed the redundant horizontal-scrolling `KNEC Exam Series & Papers Done` table card from `/student/knec` and moved booking status + multi-series switching directly into the Clearance Form Preview header.
+  - Removed the `Remarks (Optional)` input and the fee computation breakdown line on `/student/knec`, displaying only the whole `Advised KNEC Fee` total.
 - **Settings / Portal Control Centre Super Page (`src/features/portal-control-centre/queries.ts`, `portal-control-centre.tsx`, `src/app/(dashboard)/settings/page.tsx`, `src/app/(dashboard)/students/portal-controls/page.tsx`):**
   - Created a clean, minimal-description Settings & Portal Control Centre super page at `/settings` (also wired to `/students/portal-controls` and `Settings` in `AdminSidebar`).
   - Combines live Student Portal page/widget visibility switches, presets (`KNEC Focus`, `Standard`, `All On`), Student & Trainer access telemetry links, active academic term status, and department/timetable workspace shortcuts in one layout.

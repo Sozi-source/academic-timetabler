@@ -10,11 +10,13 @@ import {
 } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PrintActionButton } from '@/components/ui/print-action-button';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import {
   activeStudentUnits,
   studentRegistrationLabel,
@@ -36,6 +38,14 @@ export default async function StudentUnitRegistrationPage() {
 
   if (!context) {
     redirect('/student/login');
+  }
+
+  if (!isStudentPortalFeatureEnabled(context.student.portalControls, 'unit_registration')) {
+    return (
+      <StudentPortalShell student={context.student}>
+        <StudentPortalFeatureHidden sectionName="Unit Registration" />
+      </StudentPortalShell>
+    );
   }
 
   const units = activeStudentUnits(context.units);

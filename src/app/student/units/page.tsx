@@ -4,9 +4,11 @@ import {
 } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import { activeStudentUnits } from '@/features/student-portal/domain';
 import {
   getActiveStudentPortalPeriod,
@@ -29,6 +31,14 @@ export default async function StudentUnitsPage() {
 
   if (!student) {
     redirect('/student/login');
+  }
+
+  if (!isStudentPortalFeatureEnabled(student.portalControls, 'my_units')) {
+    return (
+      <StudentPortalShell student={student}>
+        <StudentPortalFeatureHidden sectionName="My Units" />
+      </StudentPortalShell>
+    );
   }
 
   const units = period

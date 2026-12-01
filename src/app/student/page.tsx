@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
+  Award,
   BookOpenCheck,
+  CalendarCheck2,
   CalendarDays,
   ChevronRight,
   ClipboardCheck,
@@ -12,10 +14,10 @@ import { redirect } from 'next/navigation';
 
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 import {
   getStudentPortalAttendance,
 } from '@/features/attendance-analytics/queries';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import { getMissingKnecBiodataFields } from '@/features/student-portal/profile';
 import {
   activeStudentUnits,
@@ -55,34 +57,112 @@ export default async function StudentPortalPage() {
     redirect('/student/login');
   }
 
-  const missingBiodata = getMissingKnecBiodataFields(profileDetails);
+  const controls = student.portalControls;
+  const showMyUnits = isStudentPortalFeatureEnabled(controls, 'my_units');
+  const showTimetable = isStudentPortalFeatureEnabled(controls, 'timetable');
+  const showUnitReg = isStudentPortalFeatureEnabled(controls, 'unit_registration');
+  const showKnec = isStudentPortalFeatureEnabled(controls, 'knec_exams');
+  const showAttendancePage = isStudentPortalFeatureEnabled(controls, 'class_attendance');
+  const showDocuments = isStudentPortalFeatureEnabled(controls, 'documents');
+  const showProfile = isStudentPortalFeatureEnabled(controls, 'profile');
+  const showProfileAlert = isStudentPortalFeatureEnabled(controls, 'profile_alert');
+  const showAttendanceNotice = isStudentPortalFeatureEnabled(controls, 'attendance_notice');
+  const showQuickServices = isStudentPortalFeatureEnabled(controls, 'quick_services');
+  const showRegisteredUnitsCard = isStudentPortalFeatureEnabled(controls, 'registered_units_card') && showMyUnits;
+
+  const missingBiodata = showProfileAlert ? getMissingKnecBiodataFields(profileDetails) : [];
 
   const units = activeStudentUnits(registration.units);
-  const missedLessons = (attendance?.sessions ?? []).filter((s) => s.status === 'absent');
+  const missedLessons = showAttendanceNotice
+    ? (attendance?.sessions ?? []).filter((s) => s.status === 'absent')
+    : [];
 
   const cards = [
-    {
-      label: 'My Units',
-      value: String(units.length),
-      href: '/student/units',
-      icon: BookOpenCheck,
-      description: 'Registered this semester',
-    },
-    {
-      label: 'Timetable',
-      value: String(timetable.length),
-      href: '/student/timetable',
-      icon: CalendarDays,
-      description: 'Weekly scheduled classes',
-    },
-    {
-      label: 'Documents',
-      value: String(documents.length),
-      href: '/student/documents',
-      icon: FileText,
-      description: 'Course outlines & notes',
-    },
-  ] as const;
+    showMyUnits
+      ? {
+          label: 'My Units',
+          value: String(units.length),
+          href: '/student/units',
+          icon: BookOpenCheck,
+          description: 'Registered this semester',
+        }
+      : null,
+    showTimetable
+      ? {
+          label: 'Timetable',
+          value: String(timetable.length),
+          href: '/student/timetable',
+          icon: CalendarDays,
+          description: 'Weekly scheduled classes',
+        }
+      : null,
+    showDocuments
+      ? {
+          label: 'Documents',
+          value: String(documents.length),
+          href: '/student/documents',
+          icon: FileText,
+          description: 'Course outlines & notes',
+        }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const quickServices = [
+    showKnec
+      ? {
+          label: 'KNEC Exams',
+          href: '/student/knec',
+          icon: Award,
+          description: 'Exam booking & registration form',
+          iconBoxClass: 'bg-primary text-white',
+        }
+      : null,
+    showUnitReg
+      ? {
+          label: 'Registration',
+          href: '/student/unit-registration',
+          icon: ClipboardCheck,
+          description: 'Pre-registered units',
+          iconBoxClass: 'bg-institutional-yellow text-institutional-yellow-ink',
+        }
+      : null,
+    showTimetable
+      ? {
+          label: 'Timetable',
+          href: '/student/timetable',
+          icon: CalendarDays,
+          description: 'Weekly schedule',
+          iconBoxClass: 'bg-primary text-white',
+        }
+      : null,
+    showDocuments
+      ? {
+          label: 'Documents',
+          href: '/student/documents',
+          icon: FileText,
+          description: 'Course outlines & notes',
+          iconBoxClass: 'bg-primary-soft text-primary',
+        }
+      : null,
+    showAttendancePage
+      ? {
+          label: 'Attendance',
+          href: '/student/attendance',
+          icon: CalendarCheck2,
+          description: 'Class attendance record',
+          iconBoxClass: 'bg-primary-soft text-primary',
+        }
+      : null,
+    showProfile
+      ? {
+          label: 'Profile',
+          href: '/student/profile',
+          icon: UserRound,
+          description: 'Record & details',
+          iconBoxClass: 'bg-surface-subtle text-primary border border-border',
+        }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => item !== null);
 
   return (
     <StudentPortalShell student={student}>
@@ -135,7 +215,7 @@ export default async function StudentPortalPage() {
         </section>
 
         {/* Verification Alert Banner */}
-        {(!student.detailsVerifiedAt || missingBiodata.length > 0) && (
+        {showProfileAlert && (!student.detailsVerifiedAt || missingBiodata.length > 0) && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/90 bg-amber-50/80 p-3.5 shadow-2xs">
             <div className="flex items-center gap-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-900 font-bold shadow-2xs">
@@ -190,125 +270,91 @@ export default async function StudentPortalPage() {
         )}
 
         {/* Metric Cards Grid */}
-        <section className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
-          {cards.map((item) => {
-            const Icon = item.icon;
+        {cards.length > 0 && (
+          <section
+            className={`grid grid-cols-1 gap-2.5 sm:gap-3.5 ${
+              cards.length === 1
+                ? 'sm:grid-cols-1'
+                : cards.length === 2
+                  ? 'sm:grid-cols-2'
+                  : 'sm:grid-cols-3'
+            }`}
+          >
+            {cards.map((item) => {
+              const Icon = item.icon;
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="group relative flex flex-col justify-between rounded-2xl border border-border bg-surface p-4 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 hover:shadow-xs active:scale-[0.98]"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-text-muted transition-colors group-hover:text-primary">
-                    {item.label}
-                  </span>
-                  <span className="flex size-8 items-center justify-center rounded-xl bg-primary-soft text-primary transition-all duration-150 group-hover:bg-primary group-hover:text-white shadow-2xs">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <p className="text-2xl font-black tracking-tight text-text-primary sm:text-3xl">
-                    {item.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-text-muted">
-                    {item.description}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
-        </section>
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="group relative flex flex-col justify-between rounded-2xl border border-border bg-surface p-4 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 hover:shadow-xs active:scale-[0.98]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-text-muted transition-colors group-hover:text-primary">
+                      {item.label}
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-xl bg-primary-soft text-primary transition-all duration-150 group-hover:bg-primary group-hover:text-white shadow-2xs">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <p className="text-2xl font-black tracking-tight text-text-primary sm:text-3xl">
+                      {item.value}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      {item.description}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </section>
+        )}
 
         {/* Quick Services Navigation */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-              Quick Services
-            </h2>
-            <span className="text-[11px] text-text-subtle font-medium">
-              Academic Hub
-            </span>
-          </div>
+        {showQuickServices && quickServices.length > 0 && (
+          <section className="space-y-2">
+            <div className="flex items-center justify-between px-0.5">
+              <h2 className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                Quick Services
+              </h2>
+              <span className="text-[11px] text-text-subtle font-medium">
+                Academic Hub
+              </span>
+            </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              href="/student/unit-registration"
-              className="group flex items-center justify-between rounded-xl border border-border bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-institutional-yellow text-institutional-yellow-ink font-bold shadow-2xs group-hover:scale-105 transition-transform">
-                  <ClipboardCheck className="size-4.5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-text-primary group-hover:text-primary transition-colors">
-                    Registration
-                  </p>
-                  <p className="text-[11px] text-text-muted">Pre-registered units</p>
-                </div>
-              </div>
-              <ChevronRight className="size-4 text-text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-            </Link>
-
-            <Link
-              href="/student/timetable"
-              className="group flex items-center justify-between rounded-xl border border-border bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white font-bold shadow-2xs group-hover:scale-105 transition-transform">
-                  <CalendarDays className="size-4.5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-text-primary group-hover:text-primary transition-colors">
-                    Timetable
-                  </p>
-                  <p className="text-[11px] text-text-muted">Weekly schedule</p>
-                </div>
-              </div>
-              <ChevronRight className="size-4 text-text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-            </Link>
-
-            <Link
-              href="/student/documents"
-              className="group flex items-center justify-between rounded-xl border border-border bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary font-bold shadow-2xs group-hover:scale-105 transition-transform">
-                  <FileText className="size-4.5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-text-primary group-hover:text-primary transition-colors">
-                    Documents
-                  </p>
-                  <p className="text-[11px] text-text-muted">Course outlines & notes</p>
-                </div>
-              </div>
-              <ChevronRight className="size-4 text-text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-            </Link>
-
-            <Link
-              href="/student/profile"
-              className="group flex items-center justify-between rounded-xl border border-border bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-primary border border-border font-bold shadow-2xs group-hover:scale-105 transition-transform">
-                  <UserRound className="size-4.5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold text-text-primary group-hover:text-primary transition-colors">
-                    Profile
-                  </p>
-                  <p className="text-[11px] text-text-muted">Record & details</p>
-                </div>
-              </div>
-              <ChevronRight className="size-4 text-text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-            </Link>
-          </div>
-        </section>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {quickServices.map((service) => {
+                const Icon = service.icon;
+                return (
+                  <Link
+                    key={service.href}
+                    href={service.href}
+                    className="group flex items-center justify-between rounded-xl border border-border bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/20 active:scale-[0.98]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`flex size-9 shrink-0 items-center justify-center rounded-xl font-bold shadow-2xs group-hover:scale-105 transition-transform ${service.iconBoxClass}`}
+                      >
+                        <Icon className="size-4.5" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-text-primary group-hover:text-primary transition-colors">
+                          {service.label}
+                        </p>
+                        <p className="text-[11px] text-text-muted">{service.description}</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 text-text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Registered Units Preview Card */}
-        {units.length > 0 && (
+        {showRegisteredUnitsCard && units.length > 0 && (
           <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-2xs">
             <div className="flex items-center justify-between border-b border-border px-4 py-3 bg-surface-subtle/40">
               <div className="flex items-center gap-2">

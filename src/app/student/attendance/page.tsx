@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
 import { Badge } from '@/components/ui/badge';
 import { getStudentPortalAttendance } from '@/features/attendance-analytics/queries';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import { getStudentPortalIdentity } from '@/features/student-portal/queries';
 import { getStudentPortalSession } from '@/features/student-portal/session';
 import { StudentAttendanceView } from '@/features/student-portal/student-attendance-view';
@@ -21,6 +23,14 @@ export default async function StudentAttendancePage() {
 
   if (!student) {
     redirect('/student/login');
+  }
+
+  if (!isStudentPortalFeatureEnabled(student.portalControls, 'class_attendance')) {
+    return (
+      <StudentPortalShell student={student}>
+        <StudentPortalFeatureHidden sectionName="Class Attendance" />
+      </StudentPortalShell>
+    );
   }
 
   return (

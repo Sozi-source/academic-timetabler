@@ -8,6 +8,7 @@ import {
   redirect,
 } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import {
   StudentPortalShell,
 } from '@/components/student/student-portal-shell';
@@ -17,6 +18,7 @@ import {
 import {
   EmptyState,
 } from '@/components/ui/empty-state';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import {
   formatPortalClock,
 } from '@/features/student-portal/domain';
@@ -88,6 +90,14 @@ export default async function StudentTimetablePage() {
   if (!student) {
     redirect(
       '/student/login',
+    );
+  }
+
+  if (!isStudentPortalFeatureEnabled(student.portalControls, 'timetable')) {
+    return (
+      <StudentPortalShell student={student}>
+        <StudentPortalFeatureHidden sectionName="Class Timetable" />
+      </StudentPortalShell>
     );
   }
 

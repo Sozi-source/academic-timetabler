@@ -22,6 +22,10 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import { studentPortalLogout } from '@/features/student-portal/actions';
+import {
+  isStudentPortalFeatureEnabled,
+  type StudentPortalFeatureKey,
+} from '@/features/student-portal/controls';
 import type { StudentPortalIdentity } from '@/features/student-portal/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -29,30 +33,40 @@ interface NavigationItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  featureKey?: StudentPortalFeatureKey;
 }
 
 const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: 'Dashboard', href: '/student', icon: LayoutDashboard },
-  { label: 'My Units', href: '/student/units', icon: BookOpenCheck },
-  { label: 'Timetable', href: '/student/timetable', icon: CalendarDays },
-  { label: 'Registration', href: '/student/unit-registration', icon: ClipboardCheck },
-  { label: 'KNEC Exams', href: '/student/knec', icon: Award },
-  // Attendance view fully implemented, hidden from main navigation per management instruction
-  // { label: 'Attendance', href: '/student/attendance', icon: CalendarCheck2 },
-  { label: 'Documents', href: '/student/documents', icon: FileText },
-  { label: 'Profile', href: '/student/profile', icon: UserRound },
+  { label: 'My Units', href: '/student/units', icon: BookOpenCheck, featureKey: 'my_units' },
+  { label: 'Timetable', href: '/student/timetable', icon: CalendarDays, featureKey: 'timetable' },
+  { label: 'Registration', href: '/student/unit-registration', icon: ClipboardCheck, featureKey: 'unit_registration' },
+  { label: 'KNEC Exams', href: '/student/knec', icon: Award, featureKey: 'knec_exams' },
+  { label: 'Attendance', href: '/student/attendance', icon: CalendarCheck2, featureKey: 'class_attendance' },
+  { label: 'Documents', href: '/student/documents', icon: FileText, featureKey: 'documents' },
+  { label: 'Profile', href: '/student/profile', icon: UserRound, featureKey: 'profile' },
 ];
 
 interface MobileNavigationItem extends NavigationItem {
   tabKey: string;
 }
 
-const MOBILE_NAV_ITEMS: readonly MobileNavigationItem[] = [
+const MOBILE_NAV_CANDIDATES: readonly MobileNavigationItem[] = [
   { label: 'Dashboard', href: '/student', icon: LayoutDashboard, tabKey: 'dashboard' },
-  { label: 'Registration', href: '/student/unit-registration', icon: ClipboardCheck, tabKey: 'registration' },
-  { label: 'Timetable', href: '/student/timetable', icon: CalendarDays, tabKey: 'timetable' },
-  { label: 'Profile', href: '/student/profile', icon: UserRound, tabKey: 'profile' },
+  { label: 'Registration', href: '/student/unit-registration', icon: ClipboardCheck, tabKey: 'registration', featureKey: 'unit_registration' },
+  { label: 'Timetable', href: '/student/timetable', icon: CalendarDays, tabKey: 'timetable', featureKey: 'timetable' },
+  { label: 'KNEC Exams', href: '/student/knec', icon: Award, tabKey: 'knec', featureKey: 'knec_exams' },
+  { label: 'Profile', href: '/student/profile', icon: UserRound, tabKey: 'profile', featureKey: 'profile' },
+  { label: 'My Units', href: '/student/units', icon: BookOpenCheck, tabKey: 'units', featureKey: 'my_units' },
+  { label: 'Documents', href: '/student/documents', icon: FileText, tabKey: 'documents', featureKey: 'documents' },
 ];
+
+const MOBILE_GRID_CLASS_BY_COUNT: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+};
 
 function getInitials(fullName: string) {
   return fullName
@@ -85,6 +99,13 @@ export function StudentPortalShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const studentInitials = getInitials(student.fullName) || 'ST';
+  const visibleNavItems = NAVIGATION_ITEMS.filter(
+    (item) => !item.featureKey || isStudentPortalFeatureEnabled(student.portalControls, item.featureKey),
+  );
+  const visibleMobileItems = MOBILE_NAV_CANDIDATES.filter(
+    (item) => !item.featureKey || isStudentPortalFeatureEnabled(student.portalControls, item.featureKey),
+  ).slice(0, 4);
+  const mobileGridColsClass = MOBILE_GRID_CLASS_BY_COUNT[visibleMobileItems.length + 1] ?? 'grid-cols-5';
 
   const getHref = (item: { href: string; tabKey?: string }) => {
     if (isAdminPreview && studentId) {
@@ -130,7 +151,7 @@ export function StudentPortalShell({
         <p className="mb-2.5 px-3 text-[10px] font-bold uppercase tracking-[0.08em] text-white/55">
           Academics
         </p>
-        {NAVIGATION_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const active = isRouteActive(item.href);
           const Icon = item.icon;
           const href = getHref(item);
@@ -286,8 +307,8 @@ export function StudentPortalShell({
           aria-label="Quick navigation"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] shadow-[0_-8px_30px_rgba(11,79,74,.08)] backdrop-blur-xl lg:hidden print:hidden"
         >
-          <div className="mx-auto grid min-h-[3.5rem] max-w-md grid-cols-5">
-            {MOBILE_NAV_ITEMS.map((item) => {
+          <div className={cn('mx-auto grid min-h-[3.5rem] max-w-md', mobileGridColsClass)}>
+            {visibleMobileItems.map((item) => {
               const active = isRouteActive(item.href, item.tabKey);
               const Icon = item.icon;
               const href = getHref(item);

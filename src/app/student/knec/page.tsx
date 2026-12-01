@@ -1,10 +1,12 @@
 import { Award } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StudentKnecBookingClient } from '@/features/knec/student-knec-booking-client';
 import { getKnecBookingFormContext, getStudentKnecPortalData } from '@/features/knec/queries';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import { getStudentPortalIdentity } from '@/features/student-portal/queries';
 import { getStudentPortalSession } from '@/features/student-portal/session';
 
@@ -29,6 +31,14 @@ export default async function StudentKnecPage({
 
   if (!identity) {
     redirect('/student/login');
+  }
+
+  if (!isStudentPortalFeatureEnabled(identity.portalControls, 'knec_exams')) {
+    return (
+      <StudentPortalShell student={identity}>
+        <StudentPortalFeatureHidden sectionName="KNEC Exams & Booking" />
+      </StudentPortalShell>
+    );
   }
 
   return (

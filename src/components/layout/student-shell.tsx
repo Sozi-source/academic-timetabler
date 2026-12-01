@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  SlidersHorizontal,
   UsersRound,
   FileUp,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ const navigation: readonly StudentNavigationItem[] = [
   { label: 'Update statuses', href: '/students/status', icon: RefreshCw },
   { label: 'Unit registration', href: '/students/unit-registration', icon: BookOpenCheck },
   { label: 'Attachment list', href: '/students/attachment', icon: Briefcase },
+  { label: 'Portal controls', href: '/students/portal-controls', icon: SlidersHorizontal },
   { label: 'Reports', href: '/students/reports', icon: BarChart3 },
 ];
 

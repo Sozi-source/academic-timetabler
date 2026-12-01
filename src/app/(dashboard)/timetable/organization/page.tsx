@@ -1,5 +1,6 @@
 import {
   Building2,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -61,14 +62,21 @@ export default async function OrganizationPage() {
           </div>
         }
         actions={
-          isSystemAdministrator ? (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/students/portal-controls"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-white px-3 text-xs font-semibold text-text-secondary hover:bg-surface-subtle"
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              Student Portal Controls
+            </Link>
+            {isSystemAdministrator ? (
               <OrganizationAdminActions
                 profiles={profiles}
                 workspaces={workspaces}
               />
-            </div>
-          ) : null
+            ) : null}
+          </div>
         }
       />
 

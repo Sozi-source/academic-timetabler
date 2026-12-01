@@ -6,6 +6,7 @@ import {
   redirect,
 } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import {
   StudentPortalShell,
 } from '@/components/student/student-portal-shell';
@@ -18,6 +19,7 @@ import {
 import {
   EmptyState,
 } from '@/components/ui/empty-state';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import {
   getStudentPortalDocuments,
   getStudentPortalIdentity,
@@ -52,6 +54,14 @@ export default async function StudentDocumentsPage() {
   if (!student) {
     redirect(
       '/student/login',
+    );
+  }
+
+  if (!isStudentPortalFeatureEnabled(student.portalControls, 'documents')) {
+    return (
+      <StudentPortalShell student={student}>
+        <StudentPortalFeatureHidden sectionName="Learning Documents" />
+      </StudentPortalShell>
     );
   }
 

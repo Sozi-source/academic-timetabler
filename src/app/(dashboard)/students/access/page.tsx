@@ -3,6 +3,7 @@ import {
   KeyRound,
   LockKeyhole,
   ShieldCheck,
+  SlidersHorizontal,
   UserCheck,
   UsersRound,
 } from 'lucide-react';
@@ -36,13 +37,22 @@ export default async function StudentPortalAccessPage() {
         title="Student Portal Access & Accounts"
         icon={KeyRound}
         actions={
-          <Link
-            href="/students"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-          >
-            <ArrowLeft className="size-3.5 text-slate-500" />
-            <span>Students Hub</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/students/portal-controls"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+            >
+              <SlidersHorizontal className="size-3.5 text-slate-500" />
+              <span>Portal Controls</span>
+            </Link>
+            <Link
+              href="/students"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+            >
+              <ArrowLeft className="size-3.5 text-slate-500" />
+              <span>Students Hub</span>
+            </Link>
+          </div>
         }
       />
 

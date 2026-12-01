@@ -6,6 +6,7 @@ import {
   redirect,
 } from 'next/navigation';
 
+import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import {
   StudentPortalShell,
 } from '@/components/student/student-portal-shell';
@@ -24,6 +25,7 @@ import {
 import {
   verifyStudentProfile,
 } from '@/features/student-portal/actions';
+import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import { getMissingKnecBiodataFields } from '@/features/student-portal/profile';
 import {
   getStudentPortalIdentity,
@@ -74,6 +76,14 @@ export default async function StudentProfilePage({
   ) {
     redirect(
       '/student/login',
+    );
+  }
+
+  if (!isStudentPortalFeatureEnabled(student.portalControls, 'profile')) {
+    return (
+      <StudentPortalShell student={student}>
+        <StudentPortalFeatureHidden sectionName="Student Profile & Biodata" />
+      </StudentPortalShell>
     );
   }
 

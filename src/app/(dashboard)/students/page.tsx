@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, BarChart3, BookOpenCheck, CheckCircle2, FileUp, GraduationCap, History, Paperclip, RefreshCw, UsersRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, BookOpenCheck, CheckCircle2, FileUp, GraduationCap, History, Paperclip, RefreshCw, SlidersHorizontal, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 
 import { Badge } from '@/components/ui/badge';
@@ -45,7 +45,7 @@ export default async function StudentsModulePage() {
         <MetricCard label="Graduated" value={String(summary.graduated)} description="Historical" icon={GraduationCap} />
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5 sm:gap-3">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3">
         <Card className="flex items-center justify-between gap-3 p-3 sm:p-4">
           <div className="flex items-center gap-3">
             <span className="flex size-8 sm:size-9 items-center justify-center rounded-lg bg-primary text-white"><UsersRound className="size-4" /></span>
@@ -76,6 +76,14 @@ export default async function StudentsModulePage() {
             <div><p className="text-xs sm:text-sm font-bold text-text-primary">Student onboarding</p><p className="text-[11px] sm:text-xs text-text-muted">Excel import</p></div>
           </div>
           <Link href="/students/registry/import" className="text-xs font-semibold text-primary hover:underline">Open</Link>
+        </Card>
+
+        <Card className="flex items-center justify-between gap-3 p-3 sm:p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex size-8 sm:size-9 items-center justify-center rounded-lg bg-primary text-white"><SlidersHorizontal className="size-4" /></span>
+            <div><p className="text-xs sm:text-sm font-bold text-text-primary">Portal controls</p><p className="text-[11px] sm:text-xs text-text-muted">Show or hide items</p></div>
+          </div>
+          <Link href="/students/portal-controls" className="text-xs font-semibold text-primary hover:underline">Open</Link>
         </Card>
 
         <Card className="flex items-center justify-between gap-3 p-3 sm:p-4">

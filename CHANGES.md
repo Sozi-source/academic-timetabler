@@ -1,3 +1,31 @@
+### 2026-12-02: Admin Student Portal Permission Control Center
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261202001000_student_portal_visibility_controls.sql`):**
+  - Added `public.student_portal_feature_controls` (`department_id`, `feature_key`, `is_enabled`, `updated_by`, `updated_at`) with multi-department RLS policies for `hod` and `system_admin`.
+  - **Manual Follow-up:** Push the new migration (`npx supabase db push` or run SQL in Supabase Dashboard) so custom department toggles persist in the database. Until pushed, the Student Portal safely falls back to defaults.
+- **Controls Domain, Queries & Server Action (`src/features/student-portal/controls.ts`, `controls-queries.ts`, `controls-actions.ts`):**
+  - Defined 11 toggleable Student Portal permissions across **Pages & Navigation** (`knec_exams`, `unit_registration`, `my_units`, `timetable`, `class_attendance`, `documents`, `profile`) and **Dashboard Widgets & Notices** (`profile_alert`, `attendance_notice`, `quick_services`, `registered_units_card`).
+  - Added quick presets (**KNEC Registration Focus**, **Standard Term**, **Show All**) and department-scoped `saveStudentPortalControlsAction` with immediate path revalidation.
+- **Student Portal Enforcement (`src/components/student/student-portal-shell.tsx`, `student-portal-feature-hidden.tsx`, `src/features/student-portal/types.ts`, `queries.ts`, `src/app/student/**/page.tsx`):**
+  - Attached department-level `portalControls` onto `StudentPortalIdentity` inside `getStudentPortalIdentity`, dynamically filtering sidebar links, mobile bottom tabs, Student Home metric/quick-service cards, and dashboard banners.
+  - Added a `KNEC Exams` Quick Services card on `/student` when `knec_exams` is enabled and gated direct visits to disabled `/student/*` routes with `<StudentPortalFeatureHidden />`.
+- **Admin UI & Navigation (`src/app/(dashboard)/students/portal-controls/page.tsx`, `src/features/student-portal/portal-controls-manager.tsx`, `src/components/layout/student-shell.tsx`, `src/app/(dashboard)/students/page.tsx`, `src/app/(dashboard)/students/access/page.tsx`, `src/app/(dashboard)/operations/page.tsx`, `src/app/(dashboard)/timetable/organization/page.tsx`):**
+  - Added `/students/portal-controls` checkbox Control Center linked from Students Hub, Student Access, Operations, and Organization Settings.
+- **Tests (`src/tests/student-portal-controls.test.ts`):**
+  - Added unit tests covering defaults, persisted row merging, fallback enablement checks, and KNEC/Show All presets.
+
+**Added / Modified:**
+- `supabase/migrations/20261202001000_student_portal_visibility_controls.sql`
+- `src/features/student-portal/controls.ts`, `controls-queries.ts`, `controls-actions.ts`, `portal-controls-manager.tsx`, `types.ts`, `queries.ts`
+- `src/components/student/student-portal-feature-hidden.tsx`, `student-portal-shell.tsx`
+- `src/app/student/page.tsx`, `units/page.tsx`, `timetable/page.tsx`, `unit-registration/page.tsx`, `knec/page.tsx`, `attendance/page.tsx`, `documents/page.tsx`, `profile/page.tsx`
+- `src/app/(dashboard)/students/portal-controls/page.tsx`, `students/page.tsx`, `students/access/page.tsx`, `operations/page.tsx`, `timetable/organization/page.tsx`
+- `src/components/layout/student-shell.tsx`
+- `src/tests/student-portal-controls.test.ts`
+
+---
+
 ### 2026-12-01: Monochrome KNEC-Specific Examination Registration Form Redesign
 
 **Summary:**

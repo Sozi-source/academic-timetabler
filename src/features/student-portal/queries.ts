@@ -12,6 +12,7 @@ import {
   type TeachingDocumentType,
 } from '@/features/teaching-documents/domain';
 
+import { getStudentPortalControlsForDepartment } from './controls-queries';
 import {
   deriveStudentRegistrationState,
 } from './domain';
@@ -178,6 +179,7 @@ export async function getStudentPortalIdentity(
           id,
           admission_number,
           full_name,
+          department_id,
           lifecycle_status,
           current_cohort_id,
           details_verified_at,
@@ -242,6 +244,13 @@ export async function getStudentPortalIdentity(
     return null;
   }
 
+  const departmentId =
+    asString(data.department_id) ?? undefined;
+  const portalControls =
+    await getStudentPortalControlsForDepartment(
+      departmentId,
+    );
+
   return {
     id:
       data.id as
@@ -258,6 +267,7 @@ export async function getStudentPortalIdentity(
     programmeCode:
       programme.code as
         string,
+    departmentId,
     departmentName:
       department.name as
         string,
@@ -286,6 +296,7 @@ export async function getStudentPortalIdentity(
       data.details_verified_at as
         string |
         null,
+    portalControls,
   };
 }
 

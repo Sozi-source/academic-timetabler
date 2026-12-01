@@ -1,3 +1,5 @@
+import type { StudentPortalControlsMap } from './controls';
+
 export type StudentRegistrationSubmissionStatus =
   | 'draft'
   | 'submitted'
@@ -16,6 +18,7 @@ export interface StudentPortalIdentity {
   fullName: string;
   programmeName: string;
   programmeCode: string;
+  departmentId?: string;
   departmentName: string;
   cohortId: string | null;
   cohortName: string | null;
@@ -24,6 +27,7 @@ export interface StudentPortalIdentity {
   stageName: string | null;
   lifecycleStatus: string;
   detailsVerifiedAt: string | null;
+  portalControls?: StudentPortalControlsMap;
 }
 
 export interface StudentPortalPeriod {

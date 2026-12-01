@@ -17,15 +17,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 
 import {
   submitStudentKnecBookingAction,
@@ -609,106 +600,27 @@ export function StudentKnecBookingClient({
           </Card>
         </div>
 
-        {/* Right Column: Past & Active Series Bookings + Printable Clearance Form */}
-        <div className="xl:col-span-7 space-y-5">
-          <Card className="p-4 sm:p-5 border-border shadow-2xs print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                  <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
-                  <span>KNEC Exam Series &amp; Papers Done</span>
-                </h2>
-                <p className="text-xs text-text-muted">
-                  Submitted bookings and clearance PDFs.
-                </p>
-              </div>
-            </div>
-
-            {summary.bookings.length === 0 ? (
-              <EmptyState
-                icon={FileCheck2}
-                title="No bookings yet"
-                description="Submit a booking to generate a clearance form."
-              />
-            ) : (
-              <TableContainer>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Series</TableHead>
-                      <TableHead>Index No.</TableHead>
-                      <TableHead>Papers</TableHead>
-                      <TableHead>Advised Fee</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {summary.bookings.map((booking) => {
-                      const bookingFee = calculateKnecBookingFee({
-                        programmeCode: summary.programmeCode,
-                        papers: booking.papers.filter((p) => p.paperStatus !== 'cancelled'),
-                      });
-                      return (
-                        <TableRow key={booking.id}>
-                          <TableCell className="font-bold text-text-primary">{booking.seriesName}</TableCell>
-                          <TableCell className="font-mono text-text-secondary">
-                            {booking.knecIndexNumber ?? summary.knecIndexNumber ?? '—'}
-                          </TableCell>
-                          <TableCell>
-                            {Array.from(new Set(booking.papers.map((p) => p.moduleCode))).join(', ')} ({booking.papers.length})
-                          </TableCell>
-                          <TableCell className="font-mono font-semibold text-text-primary">
-                            {bookingFee.paperCount > 0 ? formatKes(bookingFee.totalFee) : '—'}
-                          </TableCell>
-                          <TableCell className="uppercase">{booking.bookingType}</TableCell>
-                          <TableCell>
-                            <Badge variant={bookingStatusBadge(booking.bookingStatus)}>
-                              {bookingStatusLabel(booking.bookingStatus)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setPreviewBookingId(booking.id)}
-                                className="inline-flex h-8 items-center rounded-md border border-border bg-white px-2.5 text-xs font-semibold text-text-primary hover:bg-surface-subtle"
-                              >
-                                Preview
-                              </button>
-                              <a
-                                href={`/api/student/knec/form?bookingId=${encodeURIComponent(booking.id)}`}
-                                className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary/90"
-                              >
-                                <Download className="size-3.5" aria-hidden="true" />
-                                <span>PDF</span>
-                              </a>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-          </Card>
-
-          {/* Printable Clearance Preview */}
+        {/* Right Column: Printable Clearance Form Preview */}
+        <div className="xl:col-span-7 space-y-3">
           {activePreviewContext ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                  Clearance Form Preview ({activePreviewContext.booking.seriesName})
-                </h3>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                    Clearance Form ({activePreviewContext.booking.seriesName})
+                  </h2>
+                  <Badge variant={bookingStatusBadge(activePreviewContext.booking.bookingStatus)}>
+                    {bookingStatusLabel(activePreviewContext.booking.bookingStatus)}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <a
                     href={`/api/student/knec/form?bookingId=${encodeURIComponent(activePreviewContext.booking.id)}`}
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-xs hover:bg-primary/90"
                   >
                     <Download className="size-3.5" aria-hidden="true" />
-                    <span>Download Official Clearance PDF</span>
+                    <span>Download PDF</span>
                   </a>
                   <button
                     type="button"
@@ -720,11 +632,44 @@ export function StudentKnecBookingClient({
                   </button>
                 </div>
               </div>
+
+              {summary.bookings.filter((b) => b.bookingStatus !== 'cancelled').length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  {summary.bookings
+                    .filter((b) => b.bookingStatus !== 'cancelled')
+                    .map((booking) => {
+                      const isActive = booking.id === activePreviewContext.booking.id;
+                      return (
+                        <button
+                          key={booking.id}
+                          type="button"
+                          onClick={() => setPreviewBookingId(booking.id)}
+                          className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
+                            isActive
+                              ? 'border-primary bg-primary-soft text-primary-deep'
+                              : 'border-border bg-white text-text-secondary hover:bg-surface-subtle'
+                          }`}
+                        >
+                          <span>{booking.seriesName}</span>
+                        </button>
+                      );
+                    })}
+                </div>
+              ) : null}
+
               <div className="overflow-x-auto rounded-xl border border-border bg-slate-100 p-3 print:border-0 print:bg-white print:p-0">
                 <KnecBookingFormPreview context={activePreviewContext} />
               </div>
             </div>
-          ) : null}
+          ) : (
+            <Card className="p-4 sm:p-5 border-border shadow-2xs print:hidden">
+              <EmptyState
+                icon={FileCheck2}
+                title="No bookings yet"
+                description="Submit a booking to generate a clearance form."
+              />
+            </Card>
+          )}
         </div>
       </div>
     </div>

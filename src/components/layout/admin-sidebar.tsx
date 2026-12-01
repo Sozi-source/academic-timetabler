@@ -121,7 +121,7 @@ export const adminNavSections: AdminNavSection[] = [
     items: [
       {
         label: 'Settings',
-        href: '/timetable/organization',
+        href: '/settings',
         icon: Settings,
       },
     ],

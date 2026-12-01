@@ -19,6 +19,9 @@ create index if not exists student_portal_feature_controls_dept_idx
 
 alter table public.student_portal_feature_controls enable row level security;
 
+revoke all on table public.student_portal_feature_controls from public, anon;
+grant select, insert, update, delete on table public.student_portal_feature_controls to authenticated, service_role;
+
 drop policy if exists "HOD and admin can read student portal controls" on public.student_portal_feature_controls;
 create policy "HOD and admin can read student portal controls"
   on public.student_portal_feature_controls
@@ -72,5 +75,7 @@ create policy "HOD and admin can update student portal controls"
       limit 1
     )
   );
+
+notify pgrst, 'reload schema';
 
 commit;

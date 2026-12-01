@@ -89,6 +89,7 @@ export async function saveStudentPortalControlsAction(
     };
   }
 
+  revalidatePath('/settings');
   revalidatePath('/students/portal-controls');
   revalidatePath('/students');
   for (const path of STUDENT_PORTAL_PATHS) {

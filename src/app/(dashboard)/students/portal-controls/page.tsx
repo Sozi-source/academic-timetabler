@@ -3,47 +3,41 @@ import Link from 'next/link';
 
 import { PageHeader } from '@/components/ui/page-header';
 import { requireHodAccess } from '@/features/auth/authorization';
-import { getStudentPortalControlsState } from '@/features/student-portal/controls-queries';
-import { StudentPortalControlsManager } from '@/features/student-portal/portal-controls-manager';
+import { PortalControlCentre } from '@/features/portal-control-centre/portal-control-centre';
+import { getPortalControlCentreData } from '@/features/portal-control-centre/queries';
 
 export const dynamic = 'force-dynamic';
 
 export default async function StudentPortalControlsPage() {
   const profile = await requireHodAccess();
-  const state = await getStudentPortalControlsState(profile.activeDepartmentId);
+  const data = await getPortalControlCentreData(profile);
 
   return (
-    <div className="space-y-5 pb-12">
+    <div className="space-y-4 pb-12">
       <PageHeader
-        eyebrow="Permission Control Center"
-        title="Student Portal Visibility Controls"
+        title="Portal Control Centre"
         icon={SlidersHorizontal}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/students/access"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-text-secondary shadow-2xs transition hover:bg-surface-subtle"
             >
-              <KeyRound className="size-3.5 text-slate-500" aria-hidden="true" />
-              <span>Student Access &amp; PINs</span>
+              <KeyRound className="size-3.5 text-text-muted" aria-hidden="true" />
+              <span>Student PINs</span>
             </Link>
             <Link
               href="/students"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-text-secondary shadow-2xs transition hover:bg-surface-subtle"
             >
-              <ArrowLeft className="size-3.5 text-slate-500" aria-hidden="true" />
+              <ArrowLeft className="size-3.5 text-text-muted" aria-hidden="true" />
               <span>Students Hub</span>
             </Link>
           </div>
         }
       />
 
-      <StudentPortalControlsManager
-        departmentName={profile.departmentName || 'Active Department'}
-        initialControls={state.controls}
-        lastUpdatedAt={state.lastUpdatedAt}
-        tableAvailable={state.tableAvailable}
-      />
+      <PortalControlCentre data={data} />
     </div>
   );
 }

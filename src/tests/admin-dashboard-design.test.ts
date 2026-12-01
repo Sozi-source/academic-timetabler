@@ -36,7 +36,7 @@ describe('Admin Portal Design Specification Verification', () => {
     expect(navMap.get('Reports')).toBe('/timetable/reports');
     expect(navMap.get('Staff & Trainers')).toBe('/trainers');
     expect(navMap.get('Student Registry')).toBe('/students/registry');
-    expect(navMap.get('Settings')).toBe('/timetable/organization');
+    expect(navMap.get('Settings')).toBe('/settings');
   });
 
   it('correctly resolves active nav item without collisions on nested subpaths', () => {
@@ -52,13 +52,14 @@ describe('Admin Portal Design Specification Verification', () => {
     expect(isNavItemActive('/operations/action-center', '/operations', allHrefs)).toBe(false);
     expect(isNavItemActive('/operations/action-center', '/operations/action-center', allHrefs)).toBe(true);
 
-    // Sibling prefix disambiguation: /timetable vs /timetable/reports vs /timetable/organization
+    // Sibling prefix disambiguation: /timetable vs /timetable/reports and /settings
     expect(isNavItemActive('/timetable', '/timetable', allHrefs)).toBe(true);
     expect(isNavItemActive('/timetable/editor', '/timetable', allHrefs)).toBe(true);
     expect(isNavItemActive('/timetable/reports', '/timetable', allHrefs)).toBe(false);
     expect(isNavItemActive('/timetable/reports', '/timetable/reports', allHrefs)).toBe(true);
-    expect(isNavItemActive('/timetable/organization', '/timetable', allHrefs)).toBe(false);
-    expect(isNavItemActive('/timetable/organization', '/timetable/organization', allHrefs)).toBe(true);
+    expect(isNavItemActive('/timetable/organization', '/timetable', allHrefs)).toBe(true);
+    expect(isNavItemActive('/settings', '/settings', allHrefs)).toBe(true);
+    expect(isNavItemActive('/settings', '/timetable', allHrefs)).toBe(false);
 
     // Deep nested paths
     expect(isNavItemActive('/trainers/wilfred-osozi', '/trainers', allHrefs)).toBe(true);

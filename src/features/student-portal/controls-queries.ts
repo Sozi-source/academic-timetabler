@@ -13,13 +13,21 @@ export interface StudentPortalControlsState {
   controls: StudentPortalControlsMap;
   lastUpdatedAt: string | null;
   tableAvailable: boolean;
+  tableIssue?: 'missing_table' | 'schema_cache' | null;
 }
 
-function isMissingControlsTableError(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  if (error.code === '42P01' || error.code === 'PGRST205') return true;
+function classifyMissingControlsTableError(
+  error: { code?: string; message?: string } | null,
+): 'missing_table' | 'schema_cache' | null {
+  if (!error) return null;
   const msg = (error.message ?? '').toLowerCase();
-  return msg.includes('student_portal_feature_controls') && (msg.includes('does not exist') || msg.includes('schema cache'));
+  if (error.code === 'PGRST205' || (msg.includes('student_portal_feature_controls') && msg.includes('schema cache'))) {
+    return 'schema_cache';
+  }
+  if (error.code === '42P01' || (msg.includes('student_portal_feature_controls') && msg.includes('does not exist'))) {
+    return 'missing_table';
+  }
+  return null;
 }
 
 export async function getStudentPortalControlsState(
@@ -30,6 +38,7 @@ export async function getStudentPortalControlsState(
       controls: { ...DEFAULT_STUDENT_PORTAL_CONTROLS },
       lastUpdatedAt: null,
       tableAvailable: true,
+      tableIssue: null,
     };
   }
 
@@ -40,11 +49,13 @@ export async function getStudentPortalControlsState(
     .eq('department_id', departmentId);
 
   if (error) {
-    if (isMissingControlsTableError(error)) {
+    const issue = classifyMissingControlsTableError(error);
+    if (issue) {
       return {
         controls: { ...DEFAULT_STUDENT_PORTAL_CONTROLS },
         lastUpdatedAt: null,
         tableAvailable: false,
+        tableIssue: issue,
       };
     }
     throw new Error(`Unable to load student portal controls: ${error.message}`);
@@ -64,6 +75,7 @@ export async function getStudentPortalControlsState(
     controls,
     lastUpdatedAt,
     tableAvailable: true,
+    tableIssue: null,
   };
 }
 

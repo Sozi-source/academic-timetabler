@@ -37,7 +37,7 @@ export const studentsImportTemplate = assertValidTemplateDefinition({
     { key: 'admissionDate', header: 'Admission Date', required: false, description: 'Official admission date when known.', example: '', width: 18, cellType: 'date', numberFormat: 'yyyy-mm-dd' },
     { key: 'projectedCompletionDate', header: 'Projected Completion Date', required: false, description: 'Optional projected completion date.', example: '', width: 24, cellType: 'date', numberFormat: 'yyyy-mm-dd' },
     { key: 'kcseIndexNumber', header: 'KCSE Index Number', required: false, description: 'Valid KCSE index only, e.g. 12345678/001.', example: '12345678/001', width: 22, cellType: 'text' },
-    { key: 'nationalIdNumber', header: 'National ID Number', required: false, description: 'Valid 7 or 8 digit National ID only.', example: '12345678', width: 20, cellType: 'text' },
+    { key: 'nationalIdNumber', header: 'National ID Number', required: false, description: 'Valid National ID (7 or more digits, numbers only).', example: '12345678', width: 20, cellType: 'text' },
     { key: 'notes', header: 'Notes', required: false, description: 'Short departmental note.', example: '', width: 38, cellType: 'text' },
   ],
 });

@@ -17,7 +17,7 @@ const optionalKcseIndex = z.preprocess(
 
 const optionalNationalId = z.preprocess(
   (value) => value === null || value === undefined || String(value).trim() === '' ? undefined : String(value).replace(/\s+/g, ''),
-  z.string().regex(/^\d{7,8}$/, 'National ID must contain 7 or 8 digits.').optional(),
+  z.string().regex(/^\d{7,30}$/, 'National ID must contain 7 to 30 digits.').optional(),
 );
 
 export const studentImportBaseSchema = z.object({

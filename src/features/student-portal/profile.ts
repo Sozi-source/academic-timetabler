@@ -13,10 +13,10 @@ export const studentProfileSchema = z.object({
   nationalIdNumber: z
     .string()
     .trim()
-    .min(7, 'National ID number is required (7–8 digits).')
+    .min(7, 'National ID number must contain at least 7 digits.')
     .refine(
-      (value) => /^\d{7,8}$/.test(value.replace(/\s+/g, '')),
-      'National ID must contain 7 or 8 digits.',
+      (value) => /^\d{7,30}$/.test(value.replace(/\s+/g, '')),
+      'National ID must contain 7 to 30 digits (numbers only).',
     ),
   phoneNumber: z
     .string()

@@ -1,3 +1,23 @@
+### 2026-12-03: Relax Student National ID Digit Length Constraint
+
+**Summary:**
+- **Validation & Template Updates (`src/features/student-portal/profile.ts`, `src/features/imports/students/validation.ts`, `src/features/imports/templates/students.ts`):**
+  - Replaced the strict 7–8 digit National ID regex (`^\d{7,8}$`) with `^\d{7,30}$` (7 to 30 digits after whitespace stripping) so students and imports can enter newer 9+ digit National IDs.
+- **Database Migration (`supabase/migrations/20261203124500_allow_longer_student_national_id.sql`):**
+  - Replaced `students_national_id_format_check` on `public.students` to permit `^[0-9]{7,30}$`.
+  - **Manual Follow-up:** Apply the new migration (`npx supabase db push` or run the SQL in Supabase Dashboard) before students save 9+ digit National IDs in production.
+- **Tests (`src/tests/student-profile-national-id.test.ts`):**
+  - Added unit tests verifying 7–30 digit National IDs (including spaces) and rejecting too-short, non-numeric, or oversized inputs.
+
+**Added / Modified:**
+- `src/features/student-portal/profile.ts`
+- `src/features/imports/students/validation.ts`
+- `src/features/imports/templates/students.ts`
+- `supabase/migrations/20261203124500_allow_longer_student_national_id.sql`
+- `src/tests/student-profile-national-id.test.ts`
+
+---
+
 ### 2026-12-02: Settings / Portal Control Centre Super Page & DB Schema Cache Fix
 
 **Summary:**

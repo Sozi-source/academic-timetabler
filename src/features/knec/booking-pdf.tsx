@@ -18,16 +18,17 @@ import type { KnecBookingFormContext } from './types';
 
 const PALETTE = {
   white: '#FFFFFF',
-  surfaceSubtle: '#FAFAFA',
-  surfaceTint: '#F9FAFB',
-  surfaceHeader: '#F3F4F6',
-  borderLight: '#E5E7EB',
-  border: '#D1D5DB',
-  borderLine: '#9CA3AF',
-  inkMuted: '#6B7280',
-  inkSecondary: '#4B5563',
-  inkBody: '#1F2937',
-  inkPrimary: '#111827',
+  surfaceSubtle: '#F9FAFB',
+  surfaceTint: '#F3F4F6',
+  surfaceHeader: '#E5E7EB',
+  borderLight: '#4B5563',
+  border: '#1F2937',
+  borderStrong: '#000000',
+  borderLine: '#1F2937',
+  inkMuted: '#1F2937',
+  inkSecondary: '#111827',
+  inkBody: '#111827',
+  inkPrimary: '#000000',
 } as const;
 
 const styles = StyleSheet.create({
@@ -47,10 +48,10 @@ const styles = StyleSheet.create({
   },
   masthead: {
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: PALETTE.inkPrimary,
-    paddingBottom: 7,
-    marginBottom: 8,
+    borderBottomWidth: 1.5,
+    borderBottomColor: PALETTE.borderStrong,
+    paddingBottom: 6,
+    marginBottom: 7,
   },
   logo: {
     width: 42,
@@ -76,32 +77,44 @@ const styles = StyleSheet.create({
     marginTop: 2.5,
   },
   filingNotice: {
-    fontSize: 6.7,
+    fontSize: 6.8,
     fontStyle: 'italic',
     color: PALETTE.inkSecondary,
     textAlign: 'center',
     marginTop: 2.5,
     lineHeight: 1.25,
   },
+  studentDetailsBlock: {
+    marginBottom: 7,
+    borderWidth: 1,
+    borderColor: PALETTE.borderStrong,
+    borderRadius: 2.5,
+    overflow: 'hidden',
+    backgroundColor: PALETTE.white,
+  },
+  studentDetailsHeader: {
+    backgroundColor: PALETTE.surfaceHeader,
+    borderBottomWidth: 0.9,
+    borderBottomColor: PALETTE.borderStrong,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
   sectionHeading: {
-    fontSize: 7.8,
+    fontSize: 7.7,
     fontFamily: 'Helvetica-Bold',
     color: PALETTE.inkPrimary,
     textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    marginBottom: 4,
+    letterSpacing: 0.6,
   },
-  studentDetailsBlock: {
-    marginBottom: 8,
-    paddingBottom: 6,
-    borderBottomWidth: 0.75,
-    borderBottomColor: PALETTE.borderLight,
+  studentDetailsBody: {
+    paddingVertical: 5,
+    paddingHorizontal: 8,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 16,
-    marginBottom: 6,
+    marginBottom: 5,
   },
   detailRowLast: {
     flexDirection: 'row',
@@ -129,7 +142,7 @@ const styles = StyleSheet.create({
   },
   detailUnderline: {
     flex: 1,
-    borderBottomWidth: 0.65,
+    borderBottomWidth: 0.85,
     borderBottomColor: PALETTE.borderLine,
     height: 10,
   },
@@ -138,12 +151,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: PALETTE.surfaceTint,
-    borderWidth: 0.75,
-    borderColor: PALETTE.border,
+    borderWidth: 1,
+    borderColor: PALETTE.borderStrong,
     borderRadius: 2.5,
-    paddingVertical: 5,
+    paddingVertical: 4.5,
     paddingHorizontal: 8,
-    marginBottom: 8,
+    marginBottom: 7,
     gap: 10,
   },
   seriesGroup: {
@@ -154,7 +167,7 @@ const styles = StyleSheet.create({
   seriesGroupLabel: {
     fontSize: 7.5,
     fontFamily: 'Helvetica-Bold',
-    color: PALETTE.inkSecondary,
+    color: PALETTE.inkPrimary,
     textTransform: 'uppercase',
   },
   checkItem: {
@@ -163,19 +176,19 @@ const styles = StyleSheet.create({
     gap: 3.5,
   },
   checkBox: {
-    width: 8.2,
-    height: 8.2,
-    borderWidth: 0.8,
-    borderColor: PALETTE.inkSecondary,
+    width: 8.4,
+    height: 8.4,
+    borderWidth: 1,
+    borderColor: PALETTE.borderStrong,
     borderRadius: 1.5,
     backgroundColor: PALETTE.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkBoxChecked: {
-    width: 8.2,
-    height: 8.2,
-    borderWidth: 0.8,
+    width: 8.4,
+    height: 8.4,
+    borderWidth: 1,
     borderColor: PALETTE.inkPrimary,
     borderRadius: 1.5,
     backgroundColor: PALETTE.inkPrimary,
@@ -192,18 +205,18 @@ const styles = StyleSheet.create({
     color: PALETTE.inkPrimary,
   },
   tableBox: {
-    borderWidth: 0.75,
-    borderColor: PALETTE.border,
+    borderWidth: 1.1,
+    borderColor: PALETTE.borderStrong,
     borderRadius: 2.5,
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: 7,
     backgroundColor: PALETTE.white,
   },
   tableTitleBar: {
     backgroundColor: PALETTE.surfaceHeader,
-    borderBottomWidth: 0.75,
-    borderBottomColor: PALETTE.border,
-    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.borderStrong,
+    paddingVertical: 3.8,
     paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,38 +230,38 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   tableTitleSub: {
-    fontSize: 7.2,
-    color: PALETTE.inkSecondary,
+    fontSize: 7.3,
+    color: PALETTE.inkPrimary,
     fontFamily: 'Helvetica-Bold',
   },
   tableHeadRow: {
     flexDirection: 'row',
     backgroundColor: PALETTE.surfaceTint,
-    borderBottomWidth: 0.75,
-    borderBottomColor: PALETTE.border,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.borderStrong,
   },
   tableRow: {
     flexDirection: 'row',
-    borderBottomWidth: 0.55,
+    borderBottomWidth: 0.75,
     borderBottomColor: PALETTE.borderLight,
     backgroundColor: PALETTE.white,
   },
   tableRowAlt: {
     flexDirection: 'row',
-    borderBottomWidth: 0.55,
+    borderBottomWidth: 0.75,
     borderBottomColor: PALETTE.borderLight,
     backgroundColor: PALETTE.surfaceSubtle,
   },
-  thSn: { width: '6%', paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkSecondary, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  thMod: { width: '11%', paddingHorizontal: 5, fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkSecondary, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  thCode: { width: '14%', paddingHorizontal: 5, fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkSecondary, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  thName: { width: '56%', paddingHorizontal: 6, fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkSecondary, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  thType: { width: '13%', paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkSecondary },
-  tdSn: { width: '6%', paddingHorizontal: 4, textAlign: 'center', fontSize: 7.7, color: PALETTE.inkMuted, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  tdMod: { width: '11%', paddingHorizontal: 5, fontSize: 7.7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkBody, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  tdCode: { width: '14%', paddingHorizontal: 5, fontSize: 7.7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  tdName: { width: '56%', paddingHorizontal: 6, fontSize: 7.7, color: PALETTE.inkBody, borderRightWidth: 0.55, borderRightColor: PALETTE.borderLight },
-  tdType: { width: '13%', paddingHorizontal: 4, textAlign: 'center', fontSize: 7.3, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary },
+  thSn: { width: '6%', paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkPrimary, borderRightWidth: 0.85, borderRightColor: PALETTE.border },
+  thMod: { width: '11%', paddingHorizontal: 5, fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkPrimary, borderRightWidth: 0.85, borderRightColor: PALETTE.border },
+  thCode: { width: '14%', paddingHorizontal: 5, fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkPrimary, borderRightWidth: 0.85, borderRightColor: PALETTE.border },
+  thName: { width: '56%', paddingHorizontal: 6, fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkPrimary, borderRightWidth: 0.85, borderRightColor: PALETTE.border },
+  thType: { width: '13%', paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Helvetica-Bold', fontSize: 7.3, color: PALETTE.inkPrimary },
+  tdSn: { width: '6%', paddingHorizontal: 4, textAlign: 'center', fontSize: 7.7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary, borderRightWidth: 0.75, borderRightColor: PALETTE.borderLight },
+  tdMod: { width: '11%', paddingHorizontal: 5, fontSize: 7.7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkBody, borderRightWidth: 0.75, borderRightColor: PALETTE.borderLight },
+  tdCode: { width: '14%', paddingHorizontal: 5, fontSize: 7.7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary, borderRightWidth: 0.75, borderRightColor: PALETTE.borderLight },
+  tdName: { width: '56%', paddingHorizontal: 6, fontSize: 7.7, color: PALETTE.inkBody, borderRightWidth: 0.75, borderRightColor: PALETTE.borderLight },
+  tdType: { width: '13%', paddingHorizontal: 4, textAlign: 'center', fontSize: 7.3, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary },
   tableFooterBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -256,8 +269,8 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.surfaceHeader,
     paddingVertical: 4.5,
     paddingHorizontal: 8,
-    borderTopWidth: 0.6,
-    borderTopColor: PALETTE.border,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.borderStrong,
   },
   feeSummaryText: {
     fontSize: 7.3,
@@ -270,7 +283,7 @@ const styles = StyleSheet.create({
   },
   blankSlotGridRow: {
     flexDirection: 'row',
-    borderBottomWidth: 0.55,
+    borderBottomWidth: 0.75,
     borderBottomColor: PALETTE.borderLight,
   },
   blankSlotGridRowLast: {
@@ -282,8 +295,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 5.5,
     paddingHorizontal: 8,
-    borderRightWidth: 0.6,
-    borderRightColor: PALETTE.border,
+    borderRightWidth: 0.9,
+    borderRightColor: PALETTE.borderStrong,
     gap: 5,
   },
   blankSlotCellRight: {
@@ -298,17 +311,17 @@ const styles = StyleSheet.create({
     width: 14,
     fontSize: 7.7,
     fontFamily: 'Helvetica-Bold',
-    color: PALETTE.inkSecondary,
+    color: PALETTE.inkPrimary,
   },
   slotCodeBox: {
     width: 52,
-    borderBottomWidth: 0.6,
+    borderBottomWidth: 0.85,
     borderBottomColor: PALETTE.borderLine,
     height: 11,
   },
   slotTitleLine: {
     flex: 1,
-    borderBottomWidth: 0.6,
+    borderBottomWidth: 0.85,
     borderBottomColor: PALETTE.borderLine,
     height: 11,
   },
@@ -319,16 +332,16 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   stageCard: {
-    borderWidth: 0.75,
-    borderColor: PALETTE.border,
+    borderWidth: 1,
+    borderColor: PALETTE.borderStrong,
     borderRadius: 2.5,
     backgroundColor: PALETTE.white,
     overflow: 'hidden',
   },
   stageHeader: {
-    backgroundColor: PALETTE.surfaceTint,
-    borderBottomWidth: 0.6,
-    borderBottomColor: PALETTE.borderLight,
+    backgroundColor: PALETTE.surfaceHeader,
+    borderBottomWidth: 0.9,
+    borderBottomColor: PALETTE.borderStrong,
     paddingVertical: 3.2,
     paddingHorizontal: 7.5,
     flexDirection: 'row',
@@ -353,7 +366,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   lineField: {
-    borderBottomWidth: 0.65,
+    borderBottomWidth: 0.85,
     borderBottomColor: PALETTE.borderLine,
     justifyContent: 'flex-end',
     paddingBottom: 1.5,
@@ -365,20 +378,21 @@ const styles = StyleSheet.create({
   },
   footerContainer: {
     marginTop: 6,
-    borderTopWidth: 0.7,
-    borderTopColor: PALETTE.border,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.borderStrong,
     paddingTop: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   footerText: {
-    fontSize: 6.9,
-    color: PALETTE.inkMuted,
+    fontSize: 7,
+    fontFamily: 'Helvetica-Bold',
+    color: PALETTE.inkSecondary,
   },
   footerTextItalic: {
-    fontSize: 6.9,
-    color: PALETTE.inkMuted,
+    fontSize: 7,
+    color: PALETTE.inkSecondary,
     fontStyle: 'italic',
   },
 });
@@ -484,47 +498,51 @@ export function KnecBookingPdfDocument({
             <Text style={styles.filingNotice}>({KNEC_FILING_NOTICE})</Text>
           </View>
 
-          {/* STUDENT DETAILS (CLEAN, UNBOXED) */}
+          {/* STUDENT DETAILS */}
           <View style={styles.studentDetailsBlock}>
-            <Text style={styles.sectionHeading}>Student Details</Text>
-            <View style={styles.detailRow}>
-              <View style={[styles.detailItem, { flex: 1.6 }]}>
-                <Text style={styles.detailLabel}>Student Name:</Text>
-                {context ? (
-                  <Text style={styles.detailValue}>{context.student.fullName}</Text>
-                ) : (
-                  <View style={styles.detailUnderline} />
-                )}
-              </View>
-              <View style={[styles.detailItem, { flex: 1 }]}>
-                <Text style={styles.detailLabel}>Admission No:</Text>
-                {context ? (
-                  <Text style={styles.detailValue}>{context.student.admissionNumber}</Text>
-                ) : (
-                  <View style={styles.detailUnderline} />
-                )}
-              </View>
+            <View style={styles.studentDetailsHeader}>
+              <Text style={styles.sectionHeading}>Student Details</Text>
             </View>
-            <View style={styles.detailRowLast}>
-              <View style={[styles.detailItem, { flex: 1.6 }]}>
-                <Text style={styles.detailLabel}>Course:</Text>
-                {context ? (
-                  <Text style={styles.detailValueRegular}>{context.student.programmeName}</Text>
-                ) : (
-                  <View style={styles.detailUnderline} />
-                )}
+            <View style={styles.studentDetailsBody}>
+              <View style={styles.detailRow}>
+                <View style={[styles.detailItem, { flex: 1.6 }]}>
+                  <Text style={styles.detailLabel}>Student Name:</Text>
+                  {context ? (
+                    <Text style={styles.detailValue}>{context.student.fullName}</Text>
+                  ) : (
+                    <View style={styles.detailUnderline} />
+                  )}
+                </View>
+                <View style={[styles.detailItem, { flex: 1 }]}>
+                  <Text style={styles.detailLabel}>Admission No:</Text>
+                  {context ? (
+                    <Text style={styles.detailValue}>{context.student.admissionNumber}</Text>
+                  ) : (
+                    <View style={styles.detailUnderline} />
+                  )}
+                </View>
               </View>
-              <View style={[styles.detailItem, { flex: 0.65 }]}>
-                <Text style={styles.detailLabel}>Date:</Text>
-                {vm.applicationDateLabel ? (
-                  <Text style={styles.detailValueRegular}>{vm.applicationDateLabel}</Text>
-                ) : (
+              <View style={styles.detailRowLast}>
+                <View style={[styles.detailItem, { flex: 1.6 }]}>
+                  <Text style={styles.detailLabel}>Course:</Text>
+                  {context ? (
+                    <Text style={styles.detailValueRegular}>{context.student.programmeName}</Text>
+                  ) : (
+                    <View style={styles.detailUnderline} />
+                  )}
+                </View>
+                <View style={[styles.detailItem, { flex: 0.65 }]}>
+                  <Text style={styles.detailLabel}>Date:</Text>
+                  {vm.applicationDateLabel ? (
+                    <Text style={styles.detailValueRegular}>{vm.applicationDateLabel}</Text>
+                  ) : (
+                    <View style={styles.detailUnderline} />
+                  )}
+                </View>
+                <View style={[styles.detailItem, { flex: 0.8 }]}>
+                  <Text style={styles.detailLabel}>Sign:</Text>
                   <View style={styles.detailUnderline} />
-                )}
-              </View>
-              <View style={[styles.detailItem, { flex: 0.8 }]}>
-                <Text style={styles.detailLabel}>Sign:</Text>
-                <View style={styles.detailUnderline} />
+                </View>
               </View>
             </View>
           </View>
@@ -599,13 +617,13 @@ export function KnecBookingPdfDocument({
                       paddingVertical: 2.8,
                       paddingHorizontal: 8,
                       gap: 5,
-                      borderRightWidth: 0.6,
-                      borderRightColor: PALETTE.border,
+                      borderRightWidth: 0.9,
+                      borderRightColor: PALETTE.borderStrong,
                     }}
                   >
-                    <Text style={{ width: 14, fontSize: 6.9, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary }}>#</Text>
-                    <Text style={{ width: 52, fontSize: 6.9, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary }}>Code</Text>
-                    <Text style={{ flex: 1, fontSize: 6.9, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary }}>KNEC Paper / Unit Title</Text>
+                    <Text style={{ width: 14, fontSize: 7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary }}>#</Text>
+                    <Text style={{ width: 52, fontSize: 7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary }}>Code</Text>
+                    <Text style={{ flex: 1, fontSize: 7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary }}>KNEC Paper / Unit Title</Text>
                   </View>
                   <View
                     style={{
@@ -616,9 +634,9 @@ export function KnecBookingPdfDocument({
                       gap: 5,
                     }}
                   >
-                    <Text style={{ width: 14, fontSize: 6.9, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary }}>#</Text>
-                    <Text style={{ width: 52, fontSize: 6.9, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary }}>Code</Text>
-                    <Text style={{ flex: 1, fontSize: 6.9, fontFamily: 'Helvetica-Bold', color: PALETTE.inkSecondary }}>KNEC Paper / Unit Title</Text>
+                    <Text style={{ width: 14, fontSize: 7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary }}>#</Text>
+                    <Text style={{ width: 52, fontSize: 7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary }}>Code</Text>
+                    <Text style={{ flex: 1, fontSize: 7, fontFamily: 'Helvetica-Bold', color: PALETTE.inkPrimary }}>KNEC Paper / Unit Title</Text>
                   </View>
                 </View>
                 {[0, 1, 2, 3].map((rowIdx) => {
@@ -662,7 +680,10 @@ export function KnecBookingPdfDocument({
                 {vm.allPapers.map((paper, idx) => (
                   <View
                     key={paper.paperCode}
-                    style={idx % 2 === 1 ? styles.tableRowAlt : styles.tableRow}
+                    style={[
+                      idx % 2 === 1 ? styles.tableRowAlt : styles.tableRow,
+                      idx === vm.allPapers.length - 1 ? { borderBottomWidth: 0 } : {},
+                    ]}
                     wrap={false}
                   >
                     <Text style={[styles.tdSn, { paddingVertical: cellPy }]}>{idx + 1}</Text>

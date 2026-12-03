@@ -1,3 +1,20 @@
+### 2026-12-03: KNEC Booking Form Crisp Ink, Clear Sections & Table Borders
+
+**Summary:**
+- **High-Contrast KNEC PDF & Print Form (`src/features/knec/booking-pdf.tsx`, `src/features/knec/booking-form-preview.tsx`):**
+  - Replaced faint gray inks (`#4B5563`/`#6B7280`/`text-gray-500`) and light borders (`#E5E7EB`/`#D1D5DB`/`border-gray-200`/`border-gray-300`) with crisp dark charcoal/black ink (`#000000` / `#111827`) and clear `border-black` / `border-gray-800` section dividers.
+  - Framed the **Student Details** block with a distinct section header bar matching the rest of the form, strengthened checkbox outlines and write-in lines, and added crisp inner horizontal and vertical cell borders on both the filled papers table and the blank 1–8 paper grid.
+  - Added `[print-color-adjust:exact]` and semantic `<caption>` on the HTML preview table while preserving single-page A4 layout.
+- **Tests (`src/tests/knec-booking-domain.test.ts`):**
+  - Verified filled, blank, and 8-paper KNEC PDF outputs remain single-page A4 documents.
+
+**Added / Modified:**
+- `src/features/knec/booking-pdf.tsx`
+- `src/features/knec/booking-form-preview.tsx`
+- `src/tests/knec-booking-domain.test.ts`
+
+---
+
 ### 2026-12-03: Relax Student National ID Digit Length Constraint
 
 **Summary:**

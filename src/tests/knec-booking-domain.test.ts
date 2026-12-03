@@ -317,9 +317,12 @@ describe('KNEC Booking Engine & Progression Domain', () => {
       ],
     };
 
+    const countPdfPages = (pdf: Buffer) => pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+
     const buffer = await buildStudentKnecBookingPdf(context);
     expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
     expect(buffer.length).toBeGreaterThan(2000);
+    expect(countPdfPages(buffer)).toBe(1);
     expect('kcseIndexNumber' in context.student).toBe(false);
     expect('nationalIdNumber' in context.student).toBe(false);
     expect('phoneNumber' in context.student).toBe(false);
@@ -335,7 +338,25 @@ describe('KNEC Booking Engine & Progression Domain', () => {
     const blankBuffer = await buildBlankKnecRegistrationPdf();
     expect(blankBuffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
     expect(blankBuffer.length).toBeGreaterThan(2000);
+    expect(countPdfPages(blankBuffer)).toBe(1);
     expect(deriveKnecFormViewModel(null).isBlank).toBe(true);
+
+    const eightPaperBuffer = await buildStudentKnecBookingPdf({
+      ...context,
+      modulesSummary: [
+        {
+          moduleCode: '2916/1',
+          moduleTitle: 'Module I',
+          papers: Array.from({ length: 8 }, (_, idx) => ({
+            paperCode: `2916/10${idx + 1}`,
+            paperName: `Nutrition & Dietetics Paper ${idx + 1}`,
+            isResit: false,
+            paperStatus: 'booked' as const,
+          })),
+        },
+      ],
+    });
+    expect(countPdfPages(eightPaperBuffer)).toBe(1);
   });
 
   it('requires all 4 confidential KNEC Module I biodata fields in Student Profile', () => {

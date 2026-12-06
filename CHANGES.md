@@ -1,3 +1,33 @@
+### 2026-12-06: Trainer PN Numbers Sync & Department 209 (HND) Import
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261206214500_sync_existing_and_hnd_trainers_pn.sql`):**
+  - Updated 25 matched existing `public.trainers` records in-place with their official PN `staff_number` (`ICM/...`) and `full_name` from [Lecturer's list.xlsx](Lecturer's%20list.xlsx), preserving all `id`, `profile_id`, `department_id`, `teaching_allocations` (152 trainer-assigned allocations), and assessment/markbook permissions.
+  - Inserted the 2 remaining Department `209` (`HND` — Human Nutrition and Dietetics) lecturers (`ICM/PN165` — `Jane Waithera Kamau`, `ICM/PN248` — `Hedina Dorsilla Ojwang`) using only `staff_number`, `full_name`, and `department_id`.
+  - Applied the changes to the live Supabase `trainers` table (28 total trainers; `Kennedy Kiplangat` / `TRN-011` preserved; remaining unconfirmed department codes held pending confirmation).
+
+**Added / Modified:**
+- `supabase/migrations/20261206214500_sync_existing_and_hnd_trainers_pn.sql`
+- `CHANGES.md`
+
+---
+
+### 2026-12-06: Align HND Unit Codes & Names to ACA-Units Master Workbook
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261206212000_align_hnd_unit_codes_and_names_to_master.sql`):**
+  - Updated 60 existing units across `CND`, `DND`, `DNDT`, `DHN`, and `CHN` in `public.units` so their `code` and `name` match [ACA-Units Master.xlsx](ACA-Units%20Master.xlsx) (including remapping `DND 105` → `DND 1101` and `DHN 3206` → `DHN 3207`). Retained `DHN 3204` (`Nutrition in Emergencies`) unchanged per user confirmation.
+  - Applied all updates directly to the live Supabase `units` table and verified code+name alignment (`CND` 34/34, `DND` 47/48 with `DND 3207` preserved, `DNDT` 21/21, `DHN` 44/45 with `DHN 3204` retained as `Nutrition in Emergencies`, `CHN` 35/35).
+- **Curriculum Alias Map (`src/features/teaching-documents/curriculum-data/shared-map.ts`):**
+  - Added normalized title and unit-code aliases for the updated Excel unit labels (`Physical sciences I (Chemistry)`, `Physical Science II (Physics)`, `Maternal and Child Health Nutrition`, `Clinical Attachment` / `I` / `II`, `Diet therapy III Theory`, `Introduction to the nutrition care process`, `Introduction to Nutrition Assessment & Surveillance`, `DHN 3207`, and corresponding `DHN`/`CHN`/`CND` code keys) while preserving all existing aliases.
+
+**Added / Modified:**
+- `supabase/migrations/20261206212000_align_hnd_unit_codes_and_names_to_master.sql`
+- `src/features/teaching-documents/curriculum-data/shared-map.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-03: KNEC Booking Form Crisp Ink, Clear Sections & Table Borders
 
 **Summary:**

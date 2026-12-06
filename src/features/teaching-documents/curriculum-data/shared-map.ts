@@ -38,8 +38,11 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   "appliedphysicalsciencesii": "physical_science",
   "appliedphysicalsciencesiiphysics": "physical_science",
   "nutritionphysicalsciencesi": "physical_science",
+  "nutritionphysicalscienceichemistry": "physical_science",
   "nutritionphysicalsciencesichemistry": "physical_science",
   "nutritionphysicalsciencesiiphysics": "physical_science",
+  "physicalsciencesichemistry": "physical_science",
+  "physicalscienceiiphysics": "physical_science",
 
   // Human Anatomy and Physiology (Module 1, 9.1.0)
   "humananatomyandphysiology": "human_anatomy_and_physiology",
@@ -88,6 +91,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
 
   // Maternal and Child Nutrition (Module 1, 17.1.0)
   "maternalandchildnutrition": "maternal_and_child_nutrition",
+  "maternalandchildhealthnutrition": "maternal_and_child_nutrition",
   "maternalchildnutrition": "maternal_and_child_nutrition",
 
   // Nutrition in HIV and AIDS (Module 1, 18.1.0)
@@ -109,6 +113,8 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   "industrialattachment1": "industrial_attachment_i",
   "industrialattachment": "industrial_attachment_i",
   "industrialattachment1clinicalsetting": "industrial_attachment_i",
+  "clinicalattachment": "industrial_attachment_i",
+  "clinicalattachmenti": "industrial_attachment_i",
 
   // Introduction to Microbiology (Module 2, 22.2.0)
   "intromicrobiology": "intro_microbiology",
@@ -165,6 +171,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   // Industrial Attachment II (Module 2, 33.2.0)
   "industrialattachmentii": "industrial_attachment_ii",
   "industrialattachment2": "industrial_attachment_ii",
+  "clinicalattachmentii": "industrial_attachment_ii",
 
   // Food Microbiology and Parasitology (Module 3, 34.3.0)
   "foodmicrobiologyparasitology": "food_microbiology_parasitology",
@@ -187,6 +194,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
 
   // Diet Therapy III (Module 3, 38.3.0)
   "diettherapyiii": "diet_therapy_iii",
+  "diettherapyiiitheory": "diet_therapy_iii",
   "diettherapy3": "diet_therapy_iii",
 
   // Nutrition Epidemiology (Module 3, 39.3.0)
@@ -205,6 +213,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   "nutritionassessmentandsurveillance": "nutrition_assessment_surveillance",
   "nutritionassessmentsurveillance": "nutrition_assessment_surveillance",
   "introductiontonutritionassessmentandsurveillance": "nutrition_assessment_surveillance",
+  "introductiontonutritionassessmentsurveillance": "nutrition_assessment_surveillance",
 
   // Product Development, Marketing and Sales (Module 3, 43.3.0)
   "productdevelopmentmarketingandsales": "product_development_marketing_sales",
@@ -263,6 +272,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   "cnd2102": "life_skills",
   "cnd2104": "nutrition_in_lifespan",
   "cnd2105": "nutrition_and_behaviour",
+  "cnd2201": "industrial_attachment_i",
   "cnd2301": "nutrition_in_emergencies",
   "cnd2302": "nutrition_assessment_surveillance",
   "cnd2307": "trade_project",
@@ -317,16 +327,25 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   // CHN Programme Units (Verified exact titles only)
   "chn1101": "physical_science",
   "chn1203": "food_safety_and_hygiene",
+  "chn1301": "diet_therapy_i",
+  "chn2201": "nutrition_and_behaviour",
   "chn2203": "food_production_invalids",
+  "chn2204": "nutrition_in_lifespan",
+  "chn2205": "maternal_and_child_nutrition",
+  "chn2206": "trade_project",
   "chn2207": "nutrition_assessment_surveillance",
+  "chn2302": "nutrition_anthropology",
   "chn2304": "nutrition_in_emergencies",
   "chn2307": "nutrition_in_hiv_aids",
 
   // DHN Programme Units (Verified exact titles only)
+  "dhn1101": "physical_science",
+  "dhn1103": "introduction_to_nutrition_and_dietetics",
   "dhn1203": "diet_therapy_i",
   "dhn1205": "nutrition_in_hiv_aids",
   "dhn1206": "food_safety_and_hygiene",
   "dhn1207": "principles_of_human_nutrition",
+  "dhn1208": "physical_science",
   "dhn1209": "meal_planning_management_service",
   "dhn1302": "nutrition_anthropology",
   "dhn1303": "legal_aspects_nutrition",
@@ -356,6 +375,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
   "dhn3204": "nutrition_in_emergencies",
   "dhn3205": "trade_project",
   "dhn3206": "community_partnership_skills",
+  "dhn3207": "community_partnership_skills",
 
   // DNDT Programme Units (Verified exact titles only)
   "dndt1101": "first_aid",
@@ -404,6 +424,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
 
   // Introduction to Nutrition Care Process (CHN 1304 / CND 1206 / DND 1206)
   "introductiontonutritioncareprocess": "nutrition_care_process",
+  "introductiontothenutritioncareprocess": "nutrition_care_process",
   "nutritioncareprocess": "nutrition_care_process",
   "chn1304": "nutrition_care_process",
   "cnd1206": "nutrition_care_process",

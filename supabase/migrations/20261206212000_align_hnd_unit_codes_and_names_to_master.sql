@@ -73,11 +73,11 @@ begin
   loop
     update public.units u
     set
-      code = m.new_code,
-      name = m.new_name
+      code = v_unit.new_code,
+      name = v_unit.new_name
     from public.programmes p
     where u.programme_id = p.id
-      and upper(trim(p.code)) = m.prog_code
-      and upper(trim(u.code)) in (upper(trim(m.old_code)), upper(trim(m.new_code)));
+      and upper(trim(p.code)) = v_unit.prog_code
+      and upper(trim(u.code)) in (upper(trim(v_unit.old_code)), upper(trim(v_unit.new_code)));
   end loop;
 end $$;

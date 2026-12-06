@@ -42,9 +42,9 @@ begin
   loop
     update public.trainers
     set
-      staff_number = m.new_staff_number,
-      full_name = m.new_full_name
-    where id = m.trainer_id;
+      staff_number = v_rec.new_staff_number,
+      full_name = v_rec.new_full_name
+    where id = v_rec.trainer_id;
   end loop;
 
   -- 2. Insert remaining Department 209 (HND) lecturers

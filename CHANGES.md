@@ -1,3 +1,16 @@
+### 2026-12-06: Reuse SEP-DEC-26 External Trainer Timetable for JAN-APR-27
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261206224500_reuse_sep_dec_external_timetable_for_jan_apr_27.sql`):**
+  - Aligned and locked all **25** scheduled sessions across **18** allocations for the **13** external (non-HND) guest trainers in `JAN-APR-27` to their `SEP-DEC-26` days and time slots (`fixed_working_day_id`, `fixed_working_day_ids`, `fixed_time_slot_ids`, `status = 'locked'`, `is_locked = true`).
+  - Unlocked Martin Wang'ombe Wanjohi's 4 previously locked internal HND sessions (`status = 'draft'`, `is_locked = false`) and shifted 6 conflicting internal draft sessions (`CND 2106`, `DNDT 1207`, `CND 1302`, `CND 1303`, `DHN 3102`) to open, conflict-free slots so all **71** `JAN-APR-27` sessions have **0** trainer, cohort, or room clashes while leaving all **46** internal HND sessions unlocked for adjustment.
+
+**Added / Modified:**
+- `supabase/migrations/20261206224500_reuse_sep_dec_external_timetable_for_jan_apr_27.sql`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-06: Trainer PN Numbers Sync & Department 209 (HND) Import
 
 **Summary:**

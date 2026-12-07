@@ -193,11 +193,23 @@ export async function getStaffPublishedTimetable(
   // this server-only query reads with the service role and filters by that ID.
   const supabase = timetableClient();
 
-  const { data: publishedVersions, error: versionError } = await supabase
-    .from('timetable_versions')
-    .select('academic_period_id, snapshot, status')
-    .eq('status', 'published')
-    .order('version_number', { ascending: false });
+  const [
+    { data: trainerMeta },
+    { data: publishedVersions, error: versionError },
+  ] = await Promise.all([
+    supabase
+      .from('trainers')
+      .select('staff_number')
+      .eq('id', workspace.trainerId)
+      .maybeSingle(),
+    supabase
+      .from('timetable_versions')
+      .select('academic_period_id, snapshot, status')
+      .eq('status', 'published')
+      .order('version_number', { ascending: false }),
+  ]);
+
+  const trainerStaffNumber = asString(trainerMeta?.staff_number) ?? null;
 
   if (versionError) {
     throw new Error(`Unable to load published timetables: ${versionError.message}`);
@@ -281,6 +293,7 @@ export async function getStaffPublishedTimetable(
           startsAt,
           endsAt: asString(row.endTime) ?? '',
           unitId: asString(row.unitId) ?? '',
+          unitCode: asString(row.unitCode) ?? null,
           unitName: asString(row.unitName) ?? 'Unit',
           cohortNames: [asString(row.cohortName) ?? 'Cohort'],
           roomLabel:
@@ -295,6 +308,7 @@ export async function getStaffPublishedTimetable(
       return {
         trainerId: workspace.trainerId,
         trainerName: workspace.trainerName,
+        trainerStaffNumber,
         sessions: mergeStaffTimetableSessions(mapped),
       };
     }
@@ -304,6 +318,7 @@ export async function getStaffPublishedTimetable(
     return {
       trainerId: workspace.trainerId,
       trainerName: workspace.trainerName,
+      trainerStaffNumber,
       sessions: [],
     };
   }
@@ -360,6 +375,7 @@ export async function getStaffPublishedTimetable(
         startsAt: startSlot?.starts_at ?? '',
         endsAt: endSlot?.ends_at ?? startSlot?.ends_at ?? '',
         unitId: unit?.id ?? '',
+        unitCode: unit?.code ?? null,
         unitName: unit?.name ?? 'Unit',
         cohortNames: [cohort?.name ?? 'Cohort'],
         roomLabel: room?.name ?? room?.code ?? 'Room',
@@ -371,6 +387,7 @@ export async function getStaffPublishedTimetable(
     return {
       trainerId: workspace.trainerId,
       trainerName: workspace.trainerName,
+      trainerStaffNumber,
       sessions: mergeStaffTimetableSessions(mapped),
     };
   }
@@ -378,6 +395,7 @@ export async function getStaffPublishedTimetable(
   return {
     trainerId: workspace.trainerId,
     trainerName: workspace.trainerName,
+    trainerStaffNumber,
     sessions: [],
   };
 }

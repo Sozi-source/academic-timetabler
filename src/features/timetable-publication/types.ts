@@ -26,6 +26,7 @@ export interface PublishedSessionSnapshot {
   unitCode: string;
   unitName: string;
   trainerName: string;
+  trainerStaffNumber?: string | null;
   roomCode: string | null;
   roomName: string;
   day: string;

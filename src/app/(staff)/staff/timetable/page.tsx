@@ -12,6 +12,10 @@ import {
   formatTimetableClock,
   mergeStaffTimetableSessions,
 } from '@/features/staff-workspace/domain';
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
 import { getStaffPublishedTimetable } from '@/features/staff-workspace/queries';
 import type { StaffTimetableSession } from '@/features/staff-workspace/types';
 import { cn } from '@/lib/utils/cn';
@@ -75,7 +79,7 @@ export default async function StaffTimetablePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Staff"
+        eyebrow={formatTrainerNameAndNumber(rawTimetable.trainerName, rawTimetable.trainerStaffNumber, 'Staff')}
         title="My Timetable"
         icon={CalendarDays}
       />
@@ -183,7 +187,7 @@ export default async function StaffTimetablePage() {
                                     const cardContent = (
                                       <>
                                         <p className="font-bold text-slate-900 leading-snug">
-                                          {session.unitName}
+                                          {formatUnitCodeAndName(session.unitCode, session.unitName)}
                                         </p>
                                         <div className="mt-1 flex items-center justify-between text-[11px] text-slate-700">
                                           <span className="flex items-center gap-1 font-semibold">
@@ -263,7 +267,7 @@ export default async function StaffTimetablePage() {
                             </div>
 
                             <p className="text-xs font-bold text-slate-900 leading-snug">
-                              {session.unitName}
+                              {formatUnitCodeAndName(session.unitCode, session.unitName)}
                             </p>
 
                             <div className="flex items-center justify-between text-[11px] text-slate-700 pt-0.5">

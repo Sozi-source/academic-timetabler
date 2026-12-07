@@ -23,6 +23,7 @@ export interface TimetableReportRow {
   unitName: string;
   trainerId: string | null;
   trainer: string;
+  trainerStaffNumber?: string | null;
   trainerTargetHours: number;
   roomCode: string | null;
   roomName: string;

@@ -1,5 +1,10 @@
 import { Clock3 } from 'lucide-react';
 
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
+
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -79,7 +84,7 @@ export function GeneratorSessionTable({
                   className="font-semibold text-text-primary"
                   title={session.unitCode}
                 >
-                  {session.unitName}
+                  {formatUnitCodeAndName(session.unitCode, session.unitName)}
                 </TableCell>
 
                 <TableCell className="text-text-secondary">
@@ -88,7 +93,9 @@ export function GeneratorSessionTable({
 
                 <TableCell>
                   {session.trainerId ? (
-                    <span className="text-text-primary">{session.trainerName}</span>
+                    <span className="text-text-primary">
+                      {formatTrainerNameAndNumber(session.trainerName, session.trainerStaffNumber)}
+                    </span>
                   ) : (
                     <Badge variant="warning">Unassigned</Badge>
                   )}

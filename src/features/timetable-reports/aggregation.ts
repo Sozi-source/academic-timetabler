@@ -1,3 +1,5 @@
+import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
+
 import type {
   TimetableReportGroup,
   TimetableReportRow,
@@ -70,7 +72,7 @@ export function buildTimetableReports(
   const byTrainer = groupRows(
     assignedRows,
     (row) => row.trainerId,
-    (row) => row.trainer,
+    (row) => formatTrainerNameAndNumber(row.trainer, row.trainerStaffNumber),
   ).map((group) => {
     const targetHours = group.rows[0]?.trainerTargetHours ?? 0;
     return {

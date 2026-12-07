@@ -143,7 +143,7 @@ export function masterSessionParagraphs(
       new Paragraph({
         style: 'MasterUnit',
         spacing: { before: index === 0 ? 0 : 120, after: 30, line: 260 },
-        children: [new TextRun(presentation.unitName)],
+        children: [new TextRun(presentation.unitLabel)],
       }),
       new Paragraph({
         style: 'MasterTrainer',

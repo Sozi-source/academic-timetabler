@@ -1,3 +1,30 @@
+### 2026-12-07: Timetable Labels Use Unit Code + Name and Trainer Name + PN Numbers
+
+**Summary:**
+- **Shared Formatting (`src/lib/timetable/labels.ts`):**
+  - Added `formatUnitCodeAndName` (`"CODE · Name"`) and `formatTrainerNameAndNumber` (`"Full Name (PN)"`) with safe fallbacks for missing/unassigned values.
+- **Database Migration (`supabase/migrations/20261207002000_include_trainer_pn_in_timetable_rpcs.sql`):**
+  - Updated `get_institution_trainer_timetable_rows(uuid)` to return `trainer_staff_number`, and updated `create_timetable_version(uuid, text, text)` to include `trainerStaffNumber` inside newly published timetable version snapshots.
+- **Reports, Exports, Editor, Generator, Publication & Portals:**
+  - Updated `timetable-reports` (`master-presentation.ts`, `report-workspace.tsx`, `template-pdf.tsx`, `template-docx.ts`, `queries.ts`, `aggregation.ts`, and CSV export `src/app/api/timetable/reports/export/route.ts`) to display and export both unit code + unit name and trainer name + PN/staff number.
+  - Updated `timetable-editor` (`queries.ts`, `types.ts`, `session-editor-card.tsx`, `editor-workspace.tsx`, `schedule-allocation-dialog.tsx`), `timetable-quick-edit/quick-edit-panel.tsx`, `timetable-generator` (`generator-master-grid.tsx`, `generator-session-table.tsx`, `generator-issues.tsx`), `timetable-publication` (`types.ts`, `queries.ts`, `publication-workspace.tsx`), and staff/student portals (`staff-workspace`, `student-portal`, `/staff/timetable`, `/student/timetable`) to consistently display unit code + name and full trainer name + PN number (replacing abbreviated trainer names on timetable views).
+
+**Added / Modified:**
+- `src/lib/timetable/labels.ts`
+- `supabase/migrations/20261207002000_include_trainer_pn_in_timetable_rpcs.sql`
+- `src/features/timetable-reports/{types.ts,queries.ts,aggregation.ts,master-presentation.ts,report-workspace.tsx,template-pdf.tsx,template-docx.ts}`
+- `src/app/api/timetable/reports/export/route.ts`
+- `src/features/timetable-editor/{types.ts,queries.ts,session-editor-card.tsx,editor-workspace.tsx,schedule-allocation-dialog.tsx}`
+- `src/features/timetable-quick-edit/quick-edit-panel.tsx`
+- `src/features/timetable-generator/{generator-master-grid.tsx,generator-session-table.tsx,generator-issues.tsx}`
+- `src/features/timetable-publication/{types.ts,queries.ts,publication-workspace.tsx}`
+- `src/features/staff-workspace/{types.ts,queries.ts}` & `src/app/(staff)/staff/timetable/page.tsx`
+- `src/features/student-portal/{types.ts,queries.ts}` & `src/app/student/timetable/page.tsx`
+- `src/tests/timetable-reports/master-presentation.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-06: Reuse SEP-DEC-26 External Trainer Timetable for JAN-APR-27
 
 **Summary:**

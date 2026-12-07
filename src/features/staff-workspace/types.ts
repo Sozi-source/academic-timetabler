@@ -12,6 +12,7 @@ export interface StaffTimetableSession {
   startsAt: string;
   endsAt: string;
   unitId: string;
+  unitCode?: string | null;
   unitName: string;
   cohortNames: string[];
   roomLabel: string;
@@ -22,6 +23,7 @@ export interface StaffTimetableSession {
 export interface StaffPublishedTimetable {
   trainerId: string;
   trainerName: string;
+  trainerStaffNumber?: string | null;
   sessions: StaffTimetableSession[];
 }
 

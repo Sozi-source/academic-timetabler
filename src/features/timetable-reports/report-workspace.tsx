@@ -10,6 +10,10 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { MetricCard } from '@/components/ui/metric-card';
 import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
+import {
   Table,
   TableBody,
   TableCell,
@@ -71,7 +75,9 @@ function SessionTable({
                   {row.day} · {row.startsAt}–{row.endsAt}
                 </TableCell>
                 <TableCell title={row.unitCode}>
-                  <span className="font-semibold text-text-primary">{row.unitName}</span>
+                  <span className="font-semibold text-text-primary">
+                    {formatUnitCodeAndName(row.unitCode, row.unitName)}
+                  </span>
                   {isExternalDept ? (
                     <span className="ml-1.5 rounded bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                       {row.departmentCode ?? row.departmentName}
@@ -81,7 +87,9 @@ function SessionTable({
                 <TableCell className="text-text-secondary">{row.cohort}</TableCell>
                 <TableCell className="text-text-secondary">
                   {row.trainerId ? (
-                    <span className="font-medium text-text-primary">{row.trainer}</span>
+                    <span className="font-medium text-text-primary">
+                      {formatTrainerNameAndNumber(row.trainer, row.trainerStaffNumber)}
+                    </span>
                   ) : (
                     <Badge variant="warning">Unassigned</Badge>
                   )}

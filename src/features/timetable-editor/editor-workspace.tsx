@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
 
 import {
   bulkLockTimetableSessionsAction,
@@ -512,7 +513,11 @@ export function TimetableEditorWorkspace({
 
                     {/* Trainer */}
                     <p className="mt-1 text-xs text-text-muted">
-                      {allocation.trainerName}
+                      {formatTrainerNameAndNumber(
+                        allocation.trainerName,
+                        allocation.trainerStaffNumber,
+                        'Unassigned trainer',
+                      )}
                     </p>
 
                     {/* Missing */}

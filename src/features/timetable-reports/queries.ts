@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cache } from 'react';
 
+import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
 import { getTimetableEditorData } from '@/features/timetable-editor/queries';
 import { createClient } from '@/lib/supabase/server';
 
@@ -69,6 +70,7 @@ export const getTimetableReportsData = cache(async (
       unitName: session.unitName,
       trainerId: session.trainerId,
       trainer: session.trainerName,
+      trainerStaffNumber: session.trainerStaffNumber,
       trainerTargetHours: session.trainerTargetHours,
       roomCode: session.roomCode,
       roomName: session.roomName,
@@ -99,6 +101,7 @@ interface InstitutionTrainerTimetableRow {
   unit_name: string;
   trainer_id: string;
   trainer_name: string;
+  trainer_staff_number: string | null;
   trainer_target_hours: number | string;
   room_code: string | null;
   room_name: string;
@@ -122,7 +125,7 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
       { target_academic_period_id: academicPeriodId },
     ),
     supabase.from('trainers')
-      .select('id, full_name, normal_weekly_hours')
+      .select('id, full_name, staff_number, normal_weekly_hours')
       .eq('is_active', true),
   ]);
 
@@ -162,6 +165,7 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
       unitName: row.unit_name,
       trainerId: row.trainer_id,
       trainer: row.trainer_name,
+      trainerStaffNumber: row.trainer_staff_number,
       trainerTargetHours: Number(row.trainer_target_hours),
       roomCode: row.room_code,
       roomName: row.room_name,
@@ -191,7 +195,7 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
 
     return {
       key: workload.trainer_id,
-      label: scheduled?.label ?? trainer?.full_name ?? 'Trainer',
+      label: scheduled?.label ?? formatTrainerNameAndNumber(trainer?.full_name, trainer?.staff_number, 'Trainer'),
       sessionCount: scheduled?.sessionCount ?? 0,
       contactHours: scheduled?.contactHours ?? 0,
       allocatedHours,

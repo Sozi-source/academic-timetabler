@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/dialog';
 
 import { cn } from '@/lib/utils/cn';
+import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
 
 import {
   moveScheduledSessionAction,
@@ -334,9 +335,18 @@ export function SessionEditorCard({
           <div className="flex min-w-0 items-center gap-2 text-text-secondary">
             <User className="size-3.5 shrink-0 text-primary/70" />
 
-            <span className="truncate">
-              {formatTrainerAbbreviation(
+            <span
+              className="truncate"
+              title={formatTrainerNameAndNumber(
                 session.trainerName,
+                session.trainerStaffNumber,
+                'Unassigned trainer',
+              )}
+            >
+              {formatTrainerNameAndNumber(
+                session.trainerName,
+                session.trainerStaffNumber,
+                'Unassigned trainer',
               )}
             </span>
           </div>
@@ -634,9 +644,10 @@ export function SessionEditorCard({
                           <span>·</span>
 
                           <span>
-                            {formatTrainerAbbreviation(
-                              session.trainerName ||
-                                'Unassigned',
+                            {formatTrainerNameAndNumber(
+                              session.trainerName,
+                              session.trainerStaffNumber,
+                              'Unassigned',
                             )}
                           </span>
                         </div>

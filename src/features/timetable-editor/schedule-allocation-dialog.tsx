@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { FormStatusMessage } from '@/components/ui/form-status-message';
 import { Select } from '@/components/ui/select';
+import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
 import {
   Dialog,
   DialogTrigger,
@@ -373,7 +374,7 @@ export function ScheduleAllocationDialog({
                         : `${t.allocatedHours}h`;
                       return (
                         <option key={t.id} value={t.id}>
-                          {t.fullName} ({workloadLabel})
+                          {formatTrainerNameAndNumber(t.fullName, t.staffNumber)} ({workloadLabel})
                         </option>
                       );
                     })}

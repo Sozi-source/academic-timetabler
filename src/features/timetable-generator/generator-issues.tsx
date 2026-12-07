@@ -13,6 +13,10 @@ import {
 import {
   Button,
 } from '@/components/ui/button';
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
 
 import type {
   GeneratorConflictSummary,
@@ -132,8 +136,11 @@ export function GeneratorUnscheduledList({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold text-text-primary">
-                    {session.unitName ??
-                      'Unknown unit'}
+                    {formatUnitCodeAndName(
+                      session.unitCode,
+                      session.unitName,
+                      'Unknown unit',
+                    )}
                   </h3>
 
                   <Badge variant="warning">
@@ -165,8 +172,11 @@ export function GeneratorUnscheduledList({
                       className="size-3.5"
                       aria-hidden="true"
                     />
-                    {session.trainerName ??
-                      'Unknown trainer'}
+                    {formatTrainerNameAndNumber(
+                      session.trainerName,
+                      session.trainerStaffNumber,
+                      'Unknown trainer',
+                    )}
                   </span>
 
                   <span>

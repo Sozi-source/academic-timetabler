@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildTimetableReports } from '@/features/timetable-reports/aggregation';
 import { getMasterSessionPresentation } from '@/features/timetable-reports/master-presentation';
 import type { TimetableReportRow } from '@/features/timetable-reports/types';
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
 
 const row: TimetableReportRow = {
   sessionId: 'session-1',
@@ -17,6 +22,7 @@ const row: TimetableReportRow = {
   unitName: 'Communication Skills',
   trainerId: 'trainer-1',
   trainer: 'Trainer A',
+  trainerStaffNumber: 'ICM/PN214',
   trainerTargetHours: 20,
   roomCode: null,
   roomName: 'No room assigned',
@@ -25,11 +31,13 @@ const row: TimetableReportRow = {
 };
 
 describe('master timetable presentation', () => {
-  it('shows the unit name without its unit code', () => {
+  it('shows both unit code and unit name along with trainer name and PN number', () => {
     const presentation = getMasterSessionPresentation(row);
 
+    expect(presentation.unitCode).toBe('CND 1101');
     expect(presentation.unitName).toBe('Communication Skills');
-    expect(Object.values(presentation).join(' ')).not.toContain('CND 1101');
+    expect(presentation.unitLabel).toBe('CND 1101 · Communication Skills');
+    expect(presentation.trainer).toBe('Trainer A (ICM/PN214)');
   });
 
   it('labels the current venue as unallocated', () => {
@@ -42,5 +50,15 @@ describe('master timetable presentation', () => {
       roomCode: 'LAB-1',
       roomName: 'Nutrition Laboratory',
     }).venue).toBe('Nutrition Laboratory');
+  });
+
+  it('includes trainer PN number in grouped trainer reports and handles missing codes gracefully', () => {
+    const reports = buildTimetableReports([row]);
+    expect(reports.byTrainer[0]?.label).toBe('Trainer A (ICM/PN214)');
+    expect(reports.workload[0]?.label).toBe('Trainer A (ICM/PN214)');
+
+    expect(formatUnitCodeAndName('—', 'Communication Skills')).toBe('Communication Skills');
+    expect(formatTrainerNameAndNumber('Trainer A', null)).toBe('Trainer A');
+    expect(formatTrainerNameAndNumber('Unassigned trainer', 'ICM/PN001')).toBe('Unassigned');
   });
 });

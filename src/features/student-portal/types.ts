@@ -72,8 +72,10 @@ export interface StudentPortalTimetableSession {
   startsAt: string;
   endsAt: string;
   unitId: string;
+  unitCode?: string | null;
   unitName: string;
   trainerName: string;
+  trainerStaffNumber?: string | null;
   roomLabel: string;
   deliveryMode: string;
 }

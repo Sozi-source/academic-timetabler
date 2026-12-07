@@ -53,7 +53,7 @@ export const getTimetableEditorData = cache(async (
         combined_cohort_size,
         cohorts ( id, code, name, actual_size ),
         units ( name, code ),
-        trainers ( id, full_name, normal_weekly_hours ),
+        trainers ( id, full_name, staff_number, normal_weekly_hours ),
         rooms ( name, code )
       `)
       .eq('academic_period_id', academicPeriodId)
@@ -117,7 +117,7 @@ export const getTimetableEditorData = cache(async (
       actual_size: number;
     }>);
     const unit = first(row.units as Relation<{ name: string; code: string }>);
-    const trainer = first(row.trainers as Relation<{ id: string; full_name: string; normal_weekly_hours: number | string }>);
+    const trainer = first(row.trainers as Relation<{ id: string; full_name: string; staff_number: string | null; normal_weekly_hours: number | string }>);
     const room = first(row.rooms as Relation<{ name: string; code: string }>);
 
     const storedParticipantIds = Array.from(new Set([
@@ -168,6 +168,7 @@ export const getTimetableEditorData = cache(async (
       unitCode: unit?.code ?? '—',
       trainerId: trainer?.id ?? null,
       trainerName: trainer?.full_name ?? 'Unassigned trainer',
+      trainerStaffNumber: trainer?.staff_number ?? null,
       trainerTargetHours: trainer ? Number(trainer.normal_weekly_hours) : 0,
       roomName: room?.name ?? 'No room assigned',
       roomCode: room?.code ?? null,
@@ -226,6 +227,7 @@ export const getTimetableEditorData = cache(async (
           unitName: allocation.unit?.name ?? 'Unknown unit',
           cohortCode: allocation.cohort?.code ?? 'Unknown cohort',
           trainerName: allocation.trainer?.fullName ?? 'Unassigned trainer',
+          trainerStaffNumber: allocation.trainer?.staffNumber ?? null,
           cohortId: allocation.cohortId,
           unitId: allocation.unitId,
           trainerId: allocation.trainerId,

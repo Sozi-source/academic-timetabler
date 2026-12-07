@@ -163,13 +163,13 @@ const masterStyles = StyleSheet.create({
   },
   unit: {
     fontFamily: 'Times-Bold',
-    fontSize: 6.8,
-    lineHeight: 1.1,
+    fontSize: 6.2,
+    lineHeight: 1.08,
   },
   trainer: {
     marginTop: 1.5,
-    fontSize: 5.6,
-    lineHeight: 1.1,
+    fontSize: 5.2,
+    lineHeight: 1.08,
   },
   venue: {
     marginTop: 1,
@@ -351,7 +351,7 @@ function MasterSessionCell({
         return (
           <View key={row.sessionId} style={{ alignItems: 'center', width: '100%' }}>
             {index > 0 ? <View style={masterStyles.separator} /> : null}
-            <Text style={masterStyles.unit}>{presentation.unitName}</Text>
+            <Text style={masterStyles.unit}>{presentation.unitLabel}</Text>
             <Text style={row.trainerId ? masterStyles.trainer : masterStyles.unassigned}>
               Trainer: {presentation.trainer}
             </Text>

@@ -12,6 +12,10 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
 
 import {
   Dialog,
@@ -279,7 +283,7 @@ export function QuickEditPanel({
                 text-text-primary
               "
             >
-              {session.unitCode}
+              {formatUnitCodeAndName(session.unitCode, session.unitName)}
               {' · '}
               {session.cohortCode}
             </DialogTitle>
@@ -582,7 +586,7 @@ export function QuickEditPanel({
                           key={trainer.id}
                           value={trainer.id}
                         >
-                          {trainer.fullName}
+                          {formatTrainerNameAndNumber(trainer.fullName, trainer.staffNumber)}
                         </option>
                       ),
                     )}

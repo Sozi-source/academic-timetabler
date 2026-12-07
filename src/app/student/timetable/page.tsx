@@ -30,6 +30,10 @@ import {
 import {
   getStudentPortalSession,
 } from '@/features/student-portal/session';
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
 
 function dayLabel(
   value:
@@ -48,18 +52,6 @@ function dayLabel(
         character
           .toUpperCase(),
     );
-}
-
-function formatTrainerAbbreviation(fullName: string): string {
-  if (!fullName || fullName === 'Unassigned trainer' || fullName === 'Unassigned') {
-    return fullName;
-  }
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length <= 1) return fullName;
-  const firstName = parts[0];
-  const lastName = parts[parts.length - 1];
-  const initial = lastName.charAt(0).toUpperCase();
-  return `${firstName} ${initial}.`;
 }
 
 export default async function StudentTimetablePage() {
@@ -226,9 +218,10 @@ export default async function StudentTimetablePage() {
 
                         <div>
                           <p className="text-sm font-bold text-text-primary">
-                            {
-                              item.unitName
-                            }
+                            {formatUnitCodeAndName(
+                              item.unitCode,
+                              item.unitName,
+                            )}
                           </p>
 
                           <p className="mt-1 flex items-center gap-1.5 text-[10px] text-text-muted">
@@ -236,9 +229,10 @@ export default async function StudentTimetablePage() {
                               className="size-3"
                               aria-hidden="true"
                             />
-                            {
-                              formatTrainerAbbreviation(item.trainerName)
-                            }
+                            {formatTrainerNameAndNumber(
+                              item.trainerName,
+                              item.trainerStaffNumber,
+                            )}
                           </p>
                         </div>
 

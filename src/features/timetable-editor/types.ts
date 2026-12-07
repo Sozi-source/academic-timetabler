@@ -33,6 +33,7 @@ export interface EditorSession {
   unitCode: string;
   trainerId: string | null;
   trainerName: string;
+  trainerStaffNumber: string | null;
   trainerTargetHours: number;
   roomName: string;
   roomCode: string | null;
@@ -62,6 +63,7 @@ export interface EditorData {
     unitName: string;
     cohortCode: string;
     trainerName: string;
+    trainerStaffNumber: string | null;
     cohortId: string;
     unitId: string;
     trainerId: string | null;

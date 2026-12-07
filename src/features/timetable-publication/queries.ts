@@ -47,7 +47,30 @@ export const getTimetableVersions = cache(async (
     throw new Error(`Unable to load timetable versions: ${error.message}`);
   }
 
-  return (data ?? []).map((row) => ({
+  const rawVersions = data ?? [];
+  const trainerIdsMissingPn = Array.from(new Set(
+    rawVersions.flatMap((row) =>
+      ((row.snapshot ?? []) as unknown as PublishedSessionSnapshot[])
+        .filter((s) => s.trainerId && !s.trainerStaffNumber)
+        .map((s) => s.trainerId as string),
+    ),
+  ));
+
+  const trainerPnMap = new Map<string, string>();
+  if (trainerIdsMissingPn.length > 0) {
+    const { data: trainerRows } = await supabase
+      .from('trainers')
+      .select('id, staff_number')
+      .in('id', trainerIdsMissingPn);
+
+    for (const t of trainerRows ?? []) {
+      if (t.staff_number) {
+        trainerPnMap.set(t.id, t.staff_number);
+      }
+    }
+  }
+
+  return rawVersions.map((row) => ({
     id: row.id,
     academicPeriodId: row.academic_period_id,
     versionNumber: row.version_number,
@@ -56,7 +79,12 @@ export const getTimetableVersions = cache(async (
     changeSummary: row.change_summary,
     sessionCount: row.session_count,
     conflictCount: row.conflict_count,
-    snapshot: (row.snapshot ?? []) as unknown as PublishedSessionSnapshot[],
+    snapshot: ((row.snapshot ?? []) as unknown as PublishedSessionSnapshot[]).map((session) => ({
+      ...session,
+      trainerStaffNumber:
+        session.trainerStaffNumber ??
+        (session.trainerId ? trainerPnMap.get(session.trainerId) ?? null : null),
+    })),
     createdAt: row.created_at,
     submittedAt: row.submitted_at,
     approvedAt: row.approved_at,

@@ -800,11 +800,32 @@ export async function getStudentPortalTimetable(
     return [];
   }
 
-  // Fetch time slots to map startTime to sequence numbers
-  const { data: slotsData } = await admin
-    .from('time_slots')
-    .select('starts_at, sequence_number')
-    .eq('academic_period_id', period.id);
+  const trainerIdsMissingPn = Array.from(new Set(
+    sessions
+      .filter((row: any) => asString(row.trainerId) && !asString(row.trainerStaffNumber))
+      .map((row: any) => asString(row.trainerId) as string),
+  ));
+
+  // Fetch time slots to map startTime to sequence numbers (and backfill trainer PN for older snapshots)
+  const [{ data: slotsData }, { data: trainerPnRows }] = await Promise.all([
+    admin
+      .from('time_slots')
+      .select('starts_at, sequence_number')
+      .eq('academic_period_id', period.id),
+    trainerIdsMissingPn.length > 0
+      ? admin
+          .from('trainers')
+          .select('id, staff_number')
+          .in('id', trainerIdsMissingPn)
+      : Promise.resolve({ data: [] as Array<{ id: string; staff_number: string | null }> }),
+  ]);
+
+  const trainerPnMap = new Map<string, string>();
+  for (const trainerRow of trainerPnRows ?? []) {
+    if (trainerRow.staff_number) {
+      trainerPnMap.set(trainerRow.id, trainerRow.staff_number);
+    }
+  }
 
   const slotSequenceMap = new Map<string, number>();
   if (slotsData) {
@@ -831,6 +852,8 @@ export async function getStudentPortalTimetable(
           return null;
         }
 
+        const trainerId = asString(row.trainerId);
+
         return {
           id,
           dayName: asString(row.day) ?? 'day',
@@ -839,8 +862,12 @@ export async function getStudentPortalTimetable(
           startsAt,
           endsAt: asString(row.endTime) ?? '',
           unitId,
+          unitCode: asString(row.unitCode) ?? null,
           unitName: asString(row.unitName) ?? 'Unit',
           trainerName: asString(row.trainerName) ?? 'Trainer',
+          trainerStaffNumber:
+            asString(row.trainerStaffNumber) ??
+            (trainerId ? trainerPnMap.get(trainerId) ?? null : null),
           roomLabel:
             asString(row.roomName) ??
             asString(row.roomCode) ??

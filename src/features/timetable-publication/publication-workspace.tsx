@@ -7,6 +7,10 @@ import {
 
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MetricCard } from '@/components/ui/metric-card';
 import {
@@ -64,9 +68,15 @@ function VersionSnapshot({ version }: { version: TimetableVersion }) {
                     {session.day} · {session.startTime.slice(0, 5)}–{session.endTime.slice(0, 5)}
                   </TableCell>
                   <TableCell>{session.cohortName}</TableCell>
-                  <TableCell title={session.unitCode}>{session.unitName}</TableCell>
+                  <TableCell title={session.unitCode}>
+                    {formatUnitCodeAndName(session.unitCode, session.unitName)}
+                  </TableCell>
                   <TableCell>
-                    {session.trainerId ? session.trainerName : <Badge variant="warning">Unassigned</Badge>}
+                    {session.trainerId ? (
+                      formatTrainerNameAndNumber(session.trainerName, session.trainerStaffNumber)
+                    ) : (
+                      <Badge variant="warning">Unassigned</Badge>
+                    )}
                   </TableCell>
                   <TableCell>{session.roomCode ?? 'No room assigned'}</TableCell>
                 </TableRow>

@@ -1,3 +1,8 @@
+import {
+  formatTrainerNameAndNumber,
+  formatUnitCodeAndName,
+} from '@/lib/timetable/labels';
+
 import type {
   GeneratorPreview,
 } from './server-types';
@@ -51,14 +56,22 @@ export function GeneratorMasterGrid({ preview }: { preview: GeneratorPreview }) 
                       <div className="space-y-2">
                         {sessions.map((session) => (
                           <article key={session.id} className="rounded-lg border border-primary-soft bg-primary-subtle p-2 leading-4">
-                            <p className="font-semibold text-text-primary">{session.unitName}</p>
+                            <p className="font-semibold text-text-primary">
+                              {formatUnitCodeAndName(session.unitCode, session.unitName)}
+                            </p>
                             <p className="text-text-secondary">
                               {session.participantCohortCodes.join(' + ')}
                               {session.participantCohortCount > session.participantCohortCodes.length
                                 ? ` +${session.participantCohortCount - session.participantCohortCodes.length} more`
                                 : ''}
                             </p>
-                            <p className="text-text-muted">{session.trainerName}</p>
+                            <p className="text-text-muted">
+                              {formatTrainerNameAndNumber(
+                                session.trainerName,
+                                session.trainerStaffNumber,
+                                'Unassigned trainer',
+                              )}
+                            </p>
                             <p className="text-text-muted">
                               {session.roomCode ?? 'No room'} · {session.startsAt.slice(0, 5)}–{session.endsAt.slice(0, 5)}
                             </p>

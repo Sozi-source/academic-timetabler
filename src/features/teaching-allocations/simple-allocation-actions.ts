@@ -490,7 +490,6 @@ async function performSetFixedSchedule(
 ): Promise<Omit<InlineAllocationMutationState, 'sequence'>> {
   await requireHodAccess();
   const id = String(formData.get('offeringId') ?? '');
-  const period = String(formData.get('academicPeriodId') ?? '');
   const scheduleMode = String(formData.get('scheduleMode') ?? 'standard');
   const fullDay = String(formData.get('workingDayId') ?? '');
   const firstDay = String(formData.get('firstWorkingDayId') ?? '');
@@ -537,95 +536,86 @@ async function performSetFixedSchedule(
       return { status: 'error', message: 'Select the full-day rotation day.' };
     }
 
-    // 1. Fetch first and last teaching slots
-    const { data: allSlots } = await db
-      .from('time_slots')
-      .select('id, sequence_number')
-      .eq('academic_period_id', period)
-      .eq('is_enabled', true)
-      .eq('slot_type', 'teaching')
-      .order('sequence_number', { ascending: true });
-
-    const firstSlotId = allSlots?.[0]?.id;
-    const lastSlotId = allSlots?.at(-1)?.id;
-
-    // 2. Direct table update
-    await db
-      .from('unit_offering_fixed_slots')
-      .delete()
-      .in('unit_offering_id', targetOfferingIds);
-
-    if (allSlots && allSlots.length > 0) {
-      const fixedSlotsToInsert = targetOfferingIds.flatMap((targetId) =>
-        allSlots.map((slot, idx) => ({
-          unit_offering_id: targetId,
-          working_day_id: fullDay,
-          time_slot_id: slot.id,
-          sequence_number: idx + 1,
-        })),
-      );
-      await db.from('unit_offering_fixed_slots').insert(fixedSlotsToInsert);
-    }
-
-    await db
-      .from('unit_offerings')
-      .update({
-        fixed_schedule_required: true,
-        fixed_working_day_id: fullDay,
-        fixed_time_slot_id: firstSlotId,
-        is_full_day_session: true,
-        full_day_end_time_slot_id: lastSlotId,
-        session_duration_minutes: 480,
-        weekly_sessions: 1,
-        updated_at: new Date().toISOString(),
-      })
-      .in('id', targetOfferingIds);
-
-    if (offering?.confirmed_shared_offering_id) {
-      await db
-        .from('teaching_offerings')
-        .update({
-          weekly_sessions: 1,
-          session_duration_minutes: 480,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', offering.confirmed_shared_offering_id);
-    }
-
-    // Synchronize allocations
-    if (offering) {
-      const allocUpdate = {
-        fixed_working_day_id: fullDay,
-        fixed_working_day_ids: [fullDay],
-        fixed_time_slot_ids: [firstSlotId],
-        is_full_day_session: true,
-        fixed_end_time_slot_id: lastSlotId,
-        weekly_sessions: 1,
-        session_duration_minutes: 480,
-        delivery_mode: 'clinical',
-        updated_at: new Date().toISOString(),
-      };
-      if (offering.confirmed_shared_offering_id) {
-        await db
-          .from('teaching_allocations')
-          .update(allocUpdate)
-          .eq('academic_period_id', offering.academic_period_id)
-          .eq('teaching_offering_id', offering.confirmed_shared_offering_id);
-      } else {
-        await db
-          .from('teaching_allocations')
-          .update(allocUpdate)
-          .eq('academic_period_id', offering.academic_period_id)
-          .eq('cohort_id', offering.cohort_id)
-          .eq('unit_id', offering.unit_id);
-      }
-    }
-
-    // Also attempt RPC
-    await db.rpc('set_unit_offering_full_day_schedule', {
+    const { error: fullDayRpcError } = await db.rpc('set_unit_offering_full_day_schedule', {
       p_offering_id: id,
       p_working_day_id: fullDay,
     });
+
+    if (fullDayRpcError) {
+      return { status: 'error', message: fullDayRpcError.message };
+    }
+
+    // If this offering already has an allocation with non-full-day scheduled sessions,
+    // consolidate/reconcile them atomically so Timetable Editor never stays stuck
+    // with stale 120m sessions against a 480m full-day allocation.
+    if (offering) {
+      const allocQuery = offering.confirmed_shared_offering_id
+        ? db
+            .from('teaching_allocations')
+            .select('id, academic_period_id')
+            .eq('academic_period_id', offering.academic_period_id)
+            .eq('teaching_offering_id', offering.confirmed_shared_offering_id)
+            .in('status', ['draft', 'active'])
+            .maybeSingle()
+        : db
+            .from('teaching_allocations')
+            .select('id, academic_period_id')
+            .eq('academic_period_id', offering.academic_period_id)
+            .eq('cohort_id', offering.cohort_id)
+            .eq('unit_id', offering.unit_id)
+            .is('teaching_offering_id', null)
+            .in('status', ['draft', 'active'])
+            .maybeSingle();
+
+      const { data: syncedAlloc } = await allocQuery;
+      if (syncedAlloc?.id) {
+        const { data: activeSessions } = await db
+          .from('scheduled_sessions')
+          .select('id, room_id, notes, trainer_id, is_locked, status, session_number')
+          .eq('teaching_allocation_id', syncedAlloc.id)
+          .not('status', 'in', '(cancelled,archived)')
+          .order('session_number', { ascending: true });
+
+        if (activeSessions && activeSessions.length > 0) {
+          const primarySession = activeSessions[0];
+          const wasLocked = Boolean(primarySession.is_locked || primarySession.status === 'locked');
+          if (wasLocked) {
+            await db.rpc('toggle_scheduled_session_lock', {
+              target_session_id: primarySession.id,
+            });
+          }
+
+          const { error: consolidateError } = await db.rpc('set_scheduled_session_full_day_safely', {
+            target_session_id: primarySession.id,
+            target_working_day_id: fullDay,
+            target_room_id: primarySession.room_id ?? null,
+            target_notes: primarySession.notes ?? null,
+            target_trainer_id: primarySession.trainer_id ?? null,
+          });
+
+          if (wasLocked && !consolidateError) {
+            await db.rpc('toggle_scheduled_session_lock', {
+              target_session_id: primarySession.id,
+            });
+          }
+
+          if (consolidateError) {
+            // Another class occupies the chosen full day on the live draft; cancel
+            // incompatible 120m sessions so the allocation appears cleanly in
+            // Timetable Editor -> Units missing from timetable for conflict-free placement.
+            await db
+              .from('scheduled_sessions')
+              .update({
+                status: 'cancelled',
+                is_locked: false,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('teaching_allocation_id', syncedAlloc.id)
+              .not('status', 'in', '(cancelled,archived)');
+          }
+        }
+      }
+    }
   } else {
     if (!firstDay || !firstSlot) {
       return { status: 'error', message: 'Select the first day and teaching session.' };
@@ -647,10 +637,13 @@ async function performSetFixedSchedule(
     }
 
     // 1. Clear old fixed slots & insert new standard session slots
-    await db
+    const { error: deleteFixedError } = await db
       .from('unit_offering_fixed_slots')
       .delete()
       .in('unit_offering_id', targetOfferingIds);
+    if (deleteFixedError) {
+      return { status: 'error', message: deleteFixedError.message };
+    }
 
     const fixedSlotsToInsert = targetOfferingIds.flatMap((targetId) =>
       workingDayIds.map((wDayId, idx) => ({
@@ -660,10 +653,15 @@ async function performSetFixedSchedule(
         sequence_number: idx + 1,
       })),
     );
-    await db.from('unit_offering_fixed_slots').insert(fixedSlotsToInsert);
+    const { error: insertFixedError } = await db
+      .from('unit_offering_fixed_slots')
+      .insert(fixedSlotsToInsert);
+    if (insertFixedError) {
+      return { status: 'error', message: insertFixedError.message };
+    }
 
     // 2. Direct update on unit_offerings (sets is_full_day_session = false, session_duration = 120)
-    await db
+    const { error: updateOfferingError } = await db
       .from('unit_offerings')
       .update({
         fixed_schedule_required: true,
@@ -676,10 +674,13 @@ async function performSetFixedSchedule(
         updated_at: new Date().toISOString(),
       })
       .in('id', targetOfferingIds);
+    if (updateOfferingError) {
+      return { status: 'error', message: updateOfferingError.message };
+    }
 
     // 3. Update shared teaching_offerings if applicable
     if (offering?.confirmed_shared_offering_id) {
-      await db
+      const { error: sharedOfferingError } = await db
         .from('teaching_offerings')
         .update({
           weekly_sessions: workingDayIds.length,
@@ -687,9 +688,58 @@ async function performSetFixedSchedule(
           updated_at: new Date().toISOString(),
         })
         .eq('id', offering.confirmed_shared_offering_id);
+      if (sharedOfferingError) {
+        return { status: 'error', message: sharedOfferingError.message };
+      }
     }
 
-    // 4. Update any existing teaching_allocations directly
+    // 4. Keep selected_slots_only trainer availability aligned BEFORE updating
+    //    teaching_allocations so set_allocation_fixed_session_context() succeeds.
+    if (offering) {
+      const allocLookup = offering.confirmed_shared_offering_id
+        ? db
+            .from('teaching_allocations')
+            .select('trainer_id, trainers(availability_mode)')
+            .eq('academic_period_id', offering.academic_period_id)
+            .eq('teaching_offering_id', offering.confirmed_shared_offering_id)
+            .in('status', ['draft', 'active'])
+            .maybeSingle()
+        : db
+            .from('teaching_allocations')
+            .select('trainer_id, trainers(availability_mode)')
+            .eq('academic_period_id', offering.academic_period_id)
+            .eq('cohort_id', offering.cohort_id)
+            .eq('unit_id', offering.unit_id)
+            .is('teaching_offering_id', null)
+            .in('status', ['draft', 'active'])
+            .maybeSingle();
+
+      const { data: allocatedRow } = await allocLookup;
+
+      const trainerRelation = Array.isArray(allocatedRow?.trainers)
+        ? allocatedRow?.trainers[0]
+        : allocatedRow?.trainers;
+
+      if (allocatedRow?.trainer_id && trainerRelation?.availability_mode === 'selected_slots_only') {
+        const { error: availabilityError } = await db.from('trainer_availability').upsert(
+          workingDayIds.map((wDayId, idx) => ({
+            trainer_id: allocatedRow.trainer_id,
+            academic_period_id: offering.academic_period_id,
+            working_day_id: wDayId,
+            time_slot_id: timeSlotIds[idx],
+          })),
+          {
+            onConflict: 'trainer_id,academic_period_id,working_day_id,time_slot_id',
+            ignoreDuplicates: true,
+          },
+        );
+        if (availabilityError) {
+          return { status: 'error', message: availabilityError.message };
+        }
+      }
+    }
+
+    // 5. Update any existing teaching_allocations directly
     if (offering) {
       const allocUpdate = {
         fixed_working_day_id: workingDayIds[0],
@@ -702,59 +752,31 @@ async function performSetFixedSchedule(
         delivery_mode: 'theory',
         updated_at: new Date().toISOString(),
       };
-      if (offering.confirmed_shared_offering_id) {
-        await db
-          .from('teaching_allocations')
-          .update(allocUpdate)
-          .eq('academic_period_id', offering.academic_period_id)
-          .eq('teaching_offering_id', offering.confirmed_shared_offering_id);
-      } else {
-        await db
-          .from('teaching_allocations')
-          .update(allocUpdate)
-          .eq('academic_period_id', offering.academic_period_id)
-          .eq('cohort_id', offering.cohort_id)
-          .eq('unit_id', offering.unit_id);
+      const allocUpdateQuery = offering.confirmed_shared_offering_id
+        ? db
+            .from('teaching_allocations')
+            .update(allocUpdate)
+            .eq('academic_period_id', offering.academic_period_id)
+            .eq('teaching_offering_id', offering.confirmed_shared_offering_id)
+        : db
+            .from('teaching_allocations')
+            .update(allocUpdate)
+            .eq('academic_period_id', offering.academic_period_id)
+            .eq('cohort_id', offering.cohort_id)
+            .eq('unit_id', offering.unit_id);
+
+      const { error: allocUpdateError } = await allocUpdateQuery;
+      if (allocUpdateError) {
+        return { status: 'error', message: allocUpdateError.message };
       }
     }
 
-    // 5. Also attempt RPC if updated
+    // 6. Attempt unallocated RPC for full pattern normalization when unallocated
     await db.rpc('set_unit_offering_fixed_session_pattern', {
       p_offering_id: id,
       p_working_day_ids: workingDayIds,
       p_time_slot_ids: timeSlotIds,
     });
-
-    // 6. Keep selected_slots_only trainer availability aligned with agreed fixed slots
-    if (offering) {
-      const { data: allocatedRow } = await db
-        .from('teaching_allocations')
-        .select('trainer_id, trainers(availability_mode)')
-        .eq('academic_period_id', offering.academic_period_id)
-        .eq('cohort_id', offering.cohort_id)
-        .eq('unit_id', offering.unit_id)
-        .in('status', ['draft', 'active'])
-        .maybeSingle();
-
-      const trainerRelation = Array.isArray(allocatedRow?.trainers)
-        ? allocatedRow?.trainers[0]
-        : allocatedRow?.trainers;
-
-      if (allocatedRow?.trainer_id && trainerRelation?.availability_mode === 'selected_slots_only') {
-        await db.from('trainer_availability').upsert(
-          workingDayIds.map((wDayId, idx) => ({
-            trainer_id: allocatedRow.trainer_id,
-            academic_period_id: offering.academic_period_id,
-            working_day_id: wDayId,
-            time_slot_id: timeSlotIds[idx],
-          })),
-          {
-            onConflict: 'trainer_id,academic_period_id,working_day_id,time_slot_id',
-            ignoreDuplicates: true,
-          },
-        );
-      }
-    }
   }
 
   revalidatePath(path);

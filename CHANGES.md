@@ -1,3 +1,34 @@
+### 2026-12-07: Fix Full-Day (`08:00–16:00`) Selection Across Teaching Allocations and Timetable Editor
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261207150000_atomic_full_day_schedule_selection.sql`):**
+  - Updated `public.set_unit_offering_full_day_schedule(uuid, uuid)` so full-day blocks can be saved on both unallocated and already-allocated offerings, automatically adding full-day slots to `trainer_availability` for `selected_slots_only` trainers before updating `teaching_allocations` (avoiding silent `set_allocation_fixed_session_context()` rejections).
+  - Updated `public.validate_scheduled_session_conflicts()` so full-day clinical supervision blocks count at `120` minutes (`2.0h`) toward trainer weekly workload caps instead of `480` minutes (`8.0h`).
+  - Added `public.set_scheduled_session_full_day_safely(uuid, uuid, uuid, text, uuid)` and updated `public.schedule_allocation_session_safely(...)` to atomically promote/place full-day (`08:00–16:00`) sessions from Timetable Editor while consolidating any sibling sessions of the same allocation without self-clashes.
+- **Teaching Allocations & Timetable Editor UI/Actions:**
+  - Updated `performSetFixedSchedule` (`src/features/teaching-allocations/simple-allocation-actions.ts`) to surface RPC/DB errors instead of swallowing failures, auto-align `selected_slots_only` trainer availability before updating allocations, and consolidate/cancel stale `120m` scheduled sessions when converting an allocated unit to full day.
+  - Added a `Full Day · 08:00–16:00` option across Timetable Editor controls (`src/features/timetable-editor/session-editor-card.tsx`, `src/features/timetable-quick-edit/quick-edit-panel.tsx`, `src/features/timetable-editor/schedule-allocation-dialog.tsx`) backed by `src/features/timetable-editor/full-day-slot.ts` and wired to the new atomic full-day RPCs in `src/features/timetable-editor/actions.ts` and `src/features/timetable-quick-edit/actions.ts`.
+  - Updated `src/features/teaching-allocations/fixed-schedule-form.tsx` helper copy and `src/app/(dashboard)/timetable/teaching-allocations/page.tsx` full-day detection.
+
+**Added / Modified:**
+- `supabase/migrations/20261207150000_atomic_full_day_schedule_selection.sql`
+- `src/features/teaching-allocations/simple-allocation-actions.ts`
+- `src/features/teaching-allocations/fixed-schedule-form.tsx`
+- `src/app/(dashboard)/timetable/teaching-allocations/page.tsx`
+- `src/features/timetable-editor/full-day-slot.ts`
+- `src/features/timetable-editor/types.ts`
+- `src/features/timetable-editor/queries.ts`
+- `src/features/timetable-editor/session-editor-card.tsx`
+- `src/features/timetable-editor/schedule-allocation-dialog.tsx`
+- `src/features/timetable-editor/actions.ts`
+- `src/features/timetable-quick-edit/quick-edit-panel.tsx`
+- `src/features/timetable-quick-edit/actions.ts`
+- `src/tests/timetable-editor/full-day-slot.test.ts`
+- `src/tests/teaching-allocations/inline-actions.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-07: Configure `CND 2103 · Clinical Rotation` as Full-Day Block (`08:00–16:00`) in `JAN-APR-27`
 
 **Summary:**

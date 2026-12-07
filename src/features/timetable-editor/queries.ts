@@ -288,6 +288,7 @@ export const getTimetableEditorData = cache(async (
           participantCohortCodes: participantCodes,
           participantCohorts,
           isSharedClass,
+          isFullDaySession: allocation.isFullDaySession,
         }]
       : [];
   });

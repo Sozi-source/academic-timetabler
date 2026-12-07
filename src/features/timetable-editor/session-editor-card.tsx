@@ -40,6 +40,11 @@ import { cn } from '@/lib/utils/cn';
 import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
 
 import {
+  FULL_DAY_OPTION_VALUE,
+  isFullDaySessionRange,
+  resolveFullDaySlotRange,
+} from './full-day-slot';
+import {
   moveScheduledSessionAction,
   toggleScheduledSessionLockAction,
   unscheduleSessionAction,
@@ -104,11 +109,31 @@ export function SessionEditorCard({
 
   const [isOpen, setIsOpen] = useState(false);
 
+  const fullDayRange = resolveFullDaySlotRange(data.timeSlots);
+  const initialIsFullDay =
+    Boolean(fullDayRange) &&
+    isFullDaySessionRange(session.startTimeSlotId, session.endTimeSlotId);
+  const [slotChoice, setSlotChoice] = useState<string>(
+    initialIsFullDay ? FULL_DAY_OPTION_VALUE : session.startTimeSlotId,
+  );
+
+  useEffect(() => {
+    setSlotChoice(
+      Boolean(fullDayRange) &&
+        isFullDaySessionRange(session.startTimeSlotId, session.endTimeSlotId)
+        ? FULL_DAY_OPTION_VALUE
+        : session.startTimeSlotId,
+    );
+  }, [fullDayRange, session.startTimeSlotId, session.endTimeSlotId, isOpen]);
+
   const trainerUnassigned = !session.trainerId;
   const roomUnassigned = !session.roomId;
 
   const timeSlot = data.timeSlots.find(
     (slot) => slot.id === session.startTimeSlotId,
+  );
+  const endTimeSlot = data.timeSlots.find(
+    (slot) => slot.id === session.endTimeSlotId,
   );
 
   /* ==============================================================
@@ -256,11 +281,16 @@ export function SessionEditorCard({
       {timeSlot ? (
         <p
           className="mt-2 text-[10px] font-semibold text-text-muted"
-          title={timeSlot.label}
+          title={
+            endTimeSlot && endTimeSlot.id !== timeSlot.id
+              ? `${timeSlot.startsAt.slice(0, 5)}–${endTimeSlot.endsAt.slice(0, 5)} (Full day)`
+              : timeSlot.label
+          }
         >
           {timeSlot.startsAt.slice(0, 5)}
           {'–'}
-          {timeSlot.endsAt.slice(0, 5)}
+          {(endTimeSlot ?? timeSlot).endsAt.slice(0, 5)}
+          {endTimeSlot && endTimeSlot.id !== timeSlot.id ? ' · Full day' : ''}
         </p>
       ) : null}
 
@@ -710,9 +740,9 @@ export function SessionEditorCard({
                             </label>
 
                             <Select
-                              name="timeSlotId"
-                              defaultValue={
-                                session.startTimeSlotId
+                              value={slotChoice}
+                              onChange={(event) =>
+                                setSlotChoice(event.target.value)
                               }
                               aria-label="Time slot"
                               className="w-full"
@@ -727,7 +757,43 @@ export function SessionEditorCard({
                                   </option>
                                 ),
                               )}
+                              {fullDayRange ? (
+                                <option value={FULL_DAY_OPTION_VALUE}>
+                                  {fullDayRange.label}
+                                </option>
+                              ) : null}
                             </Select>
+
+                            <input
+                              type="hidden"
+                              name="scheduleMode"
+                              value={
+                                slotChoice === FULL_DAY_OPTION_VALUE &&
+                                fullDayRange
+                                  ? 'full_day'
+                                  : 'standard'
+                              }
+                            />
+                            <input
+                              type="hidden"
+                              name="timeSlotId"
+                              value={
+                                slotChoice === FULL_DAY_OPTION_VALUE &&
+                                fullDayRange
+                                  ? fullDayRange.firstSlotId
+                                  : slotChoice
+                              }
+                            />
+                            <input
+                              type="hidden"
+                              name="endTimeSlotId"
+                              value={
+                                slotChoice === FULL_DAY_OPTION_VALUE &&
+                                fullDayRange
+                                  ? fullDayRange.lastSlotId
+                                  : slotChoice
+                              }
+                            />
                           </div>
                         </div>
                       </section>

@@ -31,6 +31,11 @@ import type {
   EditorData,
   EditorSession,
 } from '@/features/timetable-editor/types';
+import {
+  FULL_DAY_OPTION_VALUE,
+  isFullDaySessionRange,
+  resolveFullDaySlotRange,
+} from '@/features/timetable-editor/full-day-slot';
 
 import {
   quickMoveScheduleAction,
@@ -96,6 +101,36 @@ export function QuickEditPanel({
 
   const [field, setField] =
     useState<QuickEditField>('schedule');
+
+  const fullDayRange = resolveFullDaySlotRange(
+    data.timeSlots,
+  );
+  const [slotChoice, setSlotChoice] = useState<string>(
+    Boolean(fullDayRange) &&
+      isFullDaySessionRange(
+        session.startTimeSlotId,
+        session.endTimeSlotId,
+      )
+      ? FULL_DAY_OPTION_VALUE
+      : session.startTimeSlotId,
+  );
+
+  useEffect(() => {
+    setSlotChoice(
+      Boolean(fullDayRange) &&
+        isFullDaySessionRange(
+          session.startTimeSlotId,
+          session.endTimeSlotId,
+        )
+        ? FULL_DAY_OPTION_VALUE
+        : session.startTimeSlotId,
+    );
+  }, [
+    fullDayRange,
+    session.startTimeSlotId,
+    session.endTimeSlotId,
+    isOpen,
+  ]);
 
   /* ==============================================================
      ACTION STATES
@@ -407,9 +442,9 @@ export function QuickEditPanel({
                 {/* Time */}
                 <Field label="Time">
                   <Select
-                    name="startTimeSlotId"
-                    defaultValue={
-                      session.startTimeSlotId
+                    value={slotChoice}
+                    onChange={(event) =>
+                      setSlotChoice(event.target.value)
                     }
                     required
                     className="w-full"
@@ -424,13 +459,41 @@ export function QuickEditPanel({
                         </option>
                       ),
                     )}
+                    {fullDayRange ? (
+                      <option value={FULL_DAY_OPTION_VALUE}>
+                        {fullDayRange.label}
+                      </option>
+                    ) : null}
                   </Select>
 
                   <input
                     type="hidden"
+                    name="scheduleMode"
+                    value={
+                      slotChoice === FULL_DAY_OPTION_VALUE &&
+                      fullDayRange
+                        ? 'full_day'
+                        : 'standard'
+                    }
+                  />
+                  <input
+                    type="hidden"
+                    name="startTimeSlotId"
+                    value={
+                      slotChoice === FULL_DAY_OPTION_VALUE &&
+                      fullDayRange
+                        ? fullDayRange.firstSlotId
+                        : slotChoice
+                    }
+                  />
+                  <input
+                    type="hidden"
                     name="endTimeSlotId"
                     value={
-                      session.endTimeSlotId
+                      slotChoice === FULL_DAY_OPTION_VALUE &&
+                      fullDayRange
+                        ? fullDayRange.lastSlotId
+                        : slotChoice
                     }
                   />
                 </Field>

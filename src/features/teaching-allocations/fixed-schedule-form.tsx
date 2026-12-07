@@ -327,7 +327,7 @@ export function FixedScheduleForm({
       ) : (
         <p className="text-xs text-text-muted">
           {scheduleMode === 'full_day'
-            ? `Hospital full-day block (${fullDayLabel}, 8.0h trainer allocation).`
+            ? `Hospital full-day block (${fullDayLabel}, 2.0h supervision load).`
             : 'Optional: pin exact weekly day and session (e.g. Mon 14:00–16:00).'}
         </p>
       )}

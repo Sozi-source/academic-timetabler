@@ -73,6 +73,7 @@ export interface EditorData {
     participantCohortCodes: string[];
     participantCohorts: Array<{ id: string; code: string }>;
     isSharedClass: boolean;
+    isFullDaySession: boolean;
   }>;
   workingDays: Array<EditorOption & { sequenceNumber: number }>;
   timeSlots: Array<EditorOption & { startsAt: string; endsAt: string; sequenceNumber: number }>;

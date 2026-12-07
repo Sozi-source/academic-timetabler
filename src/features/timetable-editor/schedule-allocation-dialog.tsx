@@ -27,6 +27,10 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 
+import {
+  FULL_DAY_OPTION_VALUE,
+  resolveFullDaySlotRange,
+} from './full-day-slot';
 import { scheduleAllocationSessionAction } from './actions';
 import { initialEditorActionState, type EditorData } from './types';
 
@@ -47,9 +51,18 @@ export function ScheduleAllocationDialog({
   );
   const [isOpen, setIsOpen] = useState(false);
 
+  const fullDayRange = useMemo(
+    () => resolveFullDaySlotRange(data.timeSlots),
+    [data.timeSlots],
+  );
+
   // Controlled form state so user selections are preserved across errors and re-renders
   const [workingDayId, setWorkingDayId] = useState(data.workingDays[0]?.id ?? '');
-  const [timeSlotId, setTimeSlotId] = useState(data.timeSlots[0]?.id ?? '');
+  const [timeSlotId, setTimeSlotId] = useState(
+    allocation.isFullDaySession && fullDayRange
+      ? FULL_DAY_OPTION_VALUE
+      : (data.timeSlots[0]?.id ?? ''),
+  );
   const [trainerId, setTrainerId] = useState(allocation.trainerId ?? '');
   const [roomId, setRoomId] = useState(data.rooms[0]?.id ?? '');
   const [notes, setNotes] = useState('');
@@ -71,9 +84,25 @@ export function ScheduleAllocationDialog({
     }
   }, [state.status, router]);
 
-  const selectedSlot = useMemo(() => {
-    return data.timeSlots.find((s) => s.id === timeSlotId);
-  }, [data.timeSlots, timeSlotId]);
+  const selectedTimeRange = useMemo(() => {
+    if (timeSlotId === FULL_DAY_OPTION_VALUE && fullDayRange) {
+      return {
+        startsAt: fullDayRange.startsAt,
+        endsAt: fullDayRange.endsAt,
+        startSlotId: fullDayRange.firstSlotId,
+        endSlotId: fullDayRange.lastSlotId,
+      };
+    }
+    const single = data.timeSlots.find((s) => s.id === timeSlotId);
+    return single
+      ? {
+          startsAt: single.startsAt,
+          endsAt: single.endsAt,
+          startSlotId: single.id,
+          endSlotId: single.id,
+        }
+      : null;
+  }, [data.timeSlots, fullDayRange, timeSlotId]);
 
   const selectedTrainer = useMemo(() => {
     return data.trainers.find((t) => t.id === trainerId);
@@ -109,14 +138,19 @@ export function ScheduleAllocationDialog({
   if (prevAllocationId !== allocation.id) {
     setPrevAllocationId(allocation.id);
     setSelectedCohortIds(availableCohorts.map((c) => c.id));
+    setTimeSlotId(
+      allocation.isFullDaySession && fullDayRange
+        ? FULL_DAY_OPTION_VALUE
+        : (data.timeSlots[0]?.id ?? ''),
+    );
   }
 
   // Real-time client-side clash detection against current timetable sessions
   const conflicts = useMemo(() => {
-    if (!selectedSlot || !workingDayId) return null;
+    if (!selectedTimeRange || !workingDayId) return null;
 
-    const candidateStart = selectedSlot.startsAt;
-    const candidateEnd = selectedSlot.endsAt;
+    const candidateStart = selectedTimeRange.startsAt;
+    const candidateEnd = selectedTimeRange.endsAt;
 
     const overlappingSessions = data.sessions.filter((session) => {
       if (session.workingDayId !== workingDayId) return false;
@@ -210,7 +244,7 @@ export function ScheduleAllocationDialog({
     data.sessions,
     data.timeSlots,
     workingDayId,
-    selectedSlot,
+    selectedTimeRange,
     selectedCohortIds,
     allocation.cohortId,
     trainerId,
@@ -340,7 +374,6 @@ export function ScheduleAllocationDialog({
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-text-secondary">Time Slot</label>
                   <Select
-                    name="timeSlotId"
                     value={timeSlotId}
                     onChange={(e) => setTimeSlotId(e.target.value)}
                     aria-label="Time slot"
@@ -352,7 +385,22 @@ export function ScheduleAllocationDialog({
                         {slot.label}
                       </option>
                     ))}
+                    {fullDayRange ? (
+                      <option value={FULL_DAY_OPTION_VALUE}>
+                        {fullDayRange.label}
+                      </option>
+                    ) : null}
                   </Select>
+                  <input
+                    type="hidden"
+                    name="timeSlotId"
+                    value={selectedTimeRange?.startSlotId ?? timeSlotId}
+                  />
+                  <input
+                    type="hidden"
+                    name="endTimeSlotId"
+                    value={selectedTimeRange?.endSlotId ?? timeSlotId}
+                  />
                 </div>
               </div>
 
@@ -488,7 +536,7 @@ export function ScheduleAllocationDialog({
                     Room <strong>{conflicts.roomClash.roomName}</strong> is already occupied by <strong>{conflicts.roomClash.unitCode}</strong> ({conflicts.roomClash.cohortCode}) at this time.
                   </p>
                 </div>
-              ) : selectedSlot ? (
+              ) : selectedTimeRange ? (
                 <div className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 p-2.5 text-xs text-success font-medium">
                   <CheckCircle2 className="size-4 shrink-0" />
                   <span>Slot is completely available for all cohorts, trainer, and room.</span>

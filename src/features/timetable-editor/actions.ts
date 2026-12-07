@@ -15,6 +15,7 @@ function refreshEditor() {
   revalidatePath('/timetable/conflicts');
   revalidatePath('/timetable/published');
   revalidatePath('/timetable/reports');
+  revalidatePath('/timetable/teaching-allocations');
 }
 
 export async function moveScheduledSessionAction(
@@ -57,7 +58,11 @@ export async function moveScheduledSessionAction(
   }
 
   const originalNotes = formData.get('originalNotes');
+  const isFullDayMove =
+    formData.get('scheduleMode') === 'full_day' ||
+    parsed.data.startTimeSlotId !== parsed.data.endTimeSlotId;
   const roomOnlyChange =
+    !isFullDayMove &&
     formData.get('originalWorkingDayId') === parsed.data.workingDayId &&
     formData.get('originalStartTimeSlotId') === parsed.data.startTimeSlotId &&
     formData.get('originalEndTimeSlotId') === parsed.data.endTimeSlotId &&
@@ -69,15 +74,23 @@ export async function moveScheduledSessionAction(
         target_session_id: parsed.data.sessionId,
         target_room_id: parsed.data.roomId || null,
       })
-    : await supabase.rpc('move_scheduled_session_safely', {
-        target_session_id: parsed.data.sessionId,
-        target_working_day_id: parsed.data.workingDayId,
-        target_start_time_slot_id: parsed.data.startTimeSlotId,
-        target_end_time_slot_id: parsed.data.endTimeSlotId,
-        target_room_id: parsed.data.roomId || null,
-        target_notes: parsed.data.notes ?? null,
-        target_trainer_id: parsed.data.trainerId || null,
-      });
+    : isFullDayMove
+      ? await supabase.rpc('set_scheduled_session_full_day_safely', {
+          target_session_id: parsed.data.sessionId,
+          target_working_day_id: parsed.data.workingDayId,
+          target_room_id: parsed.data.roomId || null,
+          target_notes: parsed.data.notes ?? null,
+          target_trainer_id: parsed.data.trainerId || null,
+        })
+      : await supabase.rpc('move_scheduled_session_safely', {
+          target_session_id: parsed.data.sessionId,
+          target_working_day_id: parsed.data.workingDayId,
+          target_start_time_slot_id: parsed.data.startTimeSlotId,
+          target_end_time_slot_id: parsed.data.endTimeSlotId,
+          target_room_id: parsed.data.roomId || null,
+          target_notes: parsed.data.notes ?? null,
+          target_trainer_id: parsed.data.trainerId || null,
+        });
 
   if (wasLocked) {
     await supabase.rpc('toggle_scheduled_session_lock', {

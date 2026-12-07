@@ -44,6 +44,7 @@ vi.mock('@/lib/supabase/server', () => ({
 import {
   assignOfferingInlineAction,
   reserveOfferingWithoutTrainerInlineAction,
+  setFixedScheduleInlineAction,
   unassignTeachingAllocationInlineAction,
 } from '@/features/teaching-allocations/simple-allocation-actions';
 import { initialInlineAllocationState } from '@/features/teaching-allocations/inline-allocation-state';
@@ -112,5 +113,22 @@ describe('inline allocation actions (scroll-preserving)', () => {
     );
     expect(unassigned.status).toBe('success');
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it('returns an inline error instead of silently succeeding when full-day RPC fails', async () => {
+    rpcResult = {
+      data: null,
+      error: { message: 'Configure enabled teaching sessions covering 08:00 to 16:00 before saving a full-day rotation' },
+    };
+    const fd = new FormData();
+    fd.set('offeringId', 'off-1');
+    fd.set('academicPeriodId', 'period-1');
+    fd.set('scheduleMode', 'full_day');
+    fd.set('workingDayId', 'day-mon');
+
+    const result = await setFixedScheduleInlineAction(initialInlineAllocationState, fd);
+
+    expect(result.status).toBe('error');
+    expect(result.message).toContain('08:00 to 16:00');
   });
 });

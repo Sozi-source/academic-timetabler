@@ -25,6 +25,7 @@ import {
  */
 function refreshQuickEdit() {
   revalidatePath('/timetable/editor');
+  revalidatePath('/timetable/teaching-allocations');
 }
 
 function errorState(message: string): QuickEditActionState {
@@ -53,15 +54,25 @@ export async function quickMoveScheduleAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc('move_scheduled_session_safely', {
-    target_session_id: parsed.data.sessionId,
-    target_working_day_id: parsed.data.workingDayId,
-    target_start_time_slot_id: parsed.data.startTimeSlotId,
-    target_end_time_slot_id: parsed.data.endTimeSlotId,
-    target_room_id: parsed.data.roomId || null,
-    // Trainer omitted on purpose: this action only moves day/time/room.
-    // Task 1's fix means omitting it here no longer wipes the trainer.
-  });
+  const isFullDayMove =
+    formData.get('scheduleMode') === 'full_day' ||
+    parsed.data.startTimeSlotId !== parsed.data.endTimeSlotId;
+
+  const { error } = isFullDayMove
+    ? await supabase.rpc('set_scheduled_session_full_day_safely', {
+        target_session_id: parsed.data.sessionId,
+        target_working_day_id: parsed.data.workingDayId,
+        target_room_id: parsed.data.roomId || null,
+      })
+    : await supabase.rpc('move_scheduled_session_safely', {
+        target_session_id: parsed.data.sessionId,
+        target_working_day_id: parsed.data.workingDayId,
+        target_start_time_slot_id: parsed.data.startTimeSlotId,
+        target_end_time_slot_id: parsed.data.endTimeSlotId,
+        target_room_id: parsed.data.roomId || null,
+        // Trainer omitted on purpose: this action only moves day/time/room.
+        // Task 1's fix means omitting it here no longer wipes the trainer.
+      });
 
   if (error) {
     const diagnosis = await diagnoseQuickEditClash({

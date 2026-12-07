@@ -23,6 +23,7 @@ export const getTimetableEditorData = cache(async (
 
   const [
     profile,
+    periodResult,
     sessionResult,
     timetableAllocations,
     dayResult,
@@ -33,6 +34,11 @@ export const getTimetableEditorData = cache(async (
     workloadResult,
   ] = await Promise.all([
     getAuthenticatedProfile(),
+    supabase
+      .from('academic_periods')
+      .select('id, starts_on')
+      .eq('id', academicPeriodId)
+      .maybeSingle(),
     supabase
       .from('scheduled_sessions')
       .select(`
@@ -51,7 +57,7 @@ export const getTimetableEditorData = cache(async (
         session_number,
         participant_cohort_ids,
         combined_cohort_size,
-        cohorts ( id, code, name, actual_size ),
+        cohorts ( id, code, name, actual_size, status, is_timetable_available, expected_completion_date ),
         units ( name, code ),
         trainers ( id, full_name, staff_number, normal_weekly_hours ),
         rooms ( name, code )
@@ -81,7 +87,7 @@ export const getTimetableEditorData = cache(async (
       .order('code'),
     supabase
       .from('cohorts')
-      .select('id, code, name, actual_size')
+      .select('id, code, name, actual_size, status, is_timetable_available, expected_completion_date')
       .order('code'),
     supabase
       .from('trainers')
@@ -94,7 +100,8 @@ export const getTimetableEditorData = cache(async (
     }),
   ]);
 
-  const failure = sessionResult.error
+  const failure = periodResult.error
+    ?? sessionResult.error
     ?? dayResult.error
     ?? slotResult.error
     ?? roomResult.error
@@ -105,11 +112,47 @@ export const getTimetableEditorData = cache(async (
     throw new Error(`Unable to load the timetable editor: ${failure.message}`);
   }
 
+  const periodStartsOn = periodResult.data?.starts_on ?? null;
+  const isCohortActiveForPeriod = (cohortRow: {
+    status?: string | null;
+    is_timetable_available?: boolean | null;
+    expected_completion_date?: string | null;
+  }) => {
+    if (cohortRow.status && !['planned', 'active'].includes(cohortRow.status)) {
+      return false;
+    }
+    if (cohortRow.is_timetable_available === false) {
+      return false;
+    }
+    if (
+      periodStartsOn &&
+      cohortRow.expected_completion_date &&
+      cohortRow.expected_completion_date < periodStartsOn
+    ) {
+      return false;
+    }
+    return true;
+  };
+
+  const activeCohortRows = (cohortResult.data ?? []).filter(isCohortActiveForPeriod);
   const cohortDirectory = new Map(
-    (cohortResult.data ?? []).map((cohort) => [cohort.id, cohort]),
+    activeCohortRows.map((cohort) => [cohort.id, cohort]),
   );
 
-  const sessions: EditorSession[] = (sessionResult.data ?? []).map((row) => {
+  const activeSessionRows = (sessionResult.data ?? []).filter((row) => {
+    const cohort = first(row.cohorts as Relation<{
+      id: string;
+      code: string;
+      name: string;
+      actual_size: number;
+      status?: string | null;
+      is_timetable_available?: boolean | null;
+      expected_completion_date?: string | null;
+    }>);
+    return !cohort || isCohortActiveForPeriod(cohort);
+  });
+
+  const sessions: EditorSession[] = activeSessionRows.map((row) => {
     const cohort = first(row.cohorts as Relation<{
       id: string;
       code: string;
@@ -135,12 +178,9 @@ export const getTimetableEditorData = cache(async (
       : storedParticipantIds;
     const participantCohorts = participantIds
       .map((id) => cohortDirectory.get(id))
-      .filter((participant): participant is {
-        id: string;
-        code: string;
-        name: string;
-        actual_size: number;
-      } => Boolean(participant))
+      .filter((participant): participant is NonNullable<typeof participant> =>
+        Boolean(participant),
+      )
       .map((participant) => ({
         id: participant.id,
         code: participant.code,
@@ -179,7 +219,18 @@ export const getTimetableEditorData = cache(async (
     (workloadResult.data ?? []).map((w: any) => [w.trainer_id, Number(w.allocated_hours)]),
   );
 
-  const missingAllocations = timetableAllocations.flatMap((allocation) => {
+  const activeTimetableAllocations = timetableAllocations.filter((allocation) => {
+    if (
+      allocation.cohort &&
+      (!['planned', 'active'].includes(allocation.cohort.status) ||
+        !allocation.cohort.isTimetableAvailable)
+    ) {
+      return false;
+    }
+    return cohortDirectory.has(allocation.cohortId) || !allocation.cohort;
+  });
+
+  const missingAllocations = activeTimetableAllocations.flatMap((allocation) => {
     // Resolved before the session count: a cohort's own teaching_allocation can be
     // fully covered by a session owned by a shared-class partner (e.g. Food Production
     // placed once for CND-JAN-MAR-2026 also covers DND-JAN-MAR-2026 as a participant).
@@ -195,7 +246,7 @@ export const getTimetableEditorData = cache(async (
       ])),
     );
 
-    const activeSessionCount = (sessionResult.data ?? []).filter((session) => {
+    const activeSessionCount = activeSessionRows.filter((session) => {
       if (session.teaching_allocation_id === allocation.id) return true;
       const sessionOwnerCohort = first(session.cohorts as Relation<{
         id: string;

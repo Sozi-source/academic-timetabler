@@ -304,10 +304,49 @@ export const getGeneratorSourceData =
         );
       }
 
+      const activeCohorts = cohorts.filter(
+        (cohort) =>
+          ['planned', 'active'].includes(cohort.status) &&
+          cohort.isTimetableAvailable &&
+          (!cohort.expectedCompletionDate ||
+            cohort.expectedCompletionDate >= academicPeriod.startsOn),
+      );
+      const completedCohortIds = new Set(
+        cohorts
+          .filter(
+            (cohort) =>
+              !['planned', 'active'].includes(cohort.status) ||
+              !cohort.isTimetableAvailable ||
+              (Boolean(cohort.expectedCompletionDate) &&
+                cohort.expectedCompletionDate < academicPeriod.startsOn),
+          )
+          .map((cohort) => cohort.id),
+      );
+      const activeAllocations = allocations
+        .filter((allocation) => {
+          if (completedCohortIds.has(allocation.cohortId)) {
+            return false;
+          }
+          if (
+            allocation.cohort &&
+            (!['planned', 'active'].includes(allocation.cohort.status) ||
+              !allocation.cohort.isTimetableAvailable)
+          ) {
+            return false;
+          }
+          return true;
+        })
+        .map((allocation) => ({
+          ...allocation,
+          participantCohortIds: allocation.participantCohortIds.filter(
+            (participantId) => !completedCohortIds.has(participantId),
+          ),
+        }));
+
       return {
         activeDepartmentId: profile?.activeDepartmentId ?? null,
         academicPeriod,
-        allocations,
+        allocations: activeAllocations,
         workingDays,
         timeSlots,
         trainers,
@@ -319,7 +358,7 @@ export const getGeneratorSourceData =
           }),
         ),
         constraints,
-        cohorts,
+        cohorts: activeCohorts,
         rooms,
         units,
         existingSessions,

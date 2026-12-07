@@ -35,10 +35,7 @@ interface FixedScheduleFormProps {
   fixedWorkingDayIds: string[];
   fixedSlotIds: string[];
   isFullDaySession: boolean;
-  /** Clinical Rotation offerings are always scheduled as a full 08:00–16:00
-   * day. When true, the standard/full-day toggle is hidden and only the
-   * full-day picker is shown, so this can never be saved as separate
-   * weekly sessions again. */
+  /** Optional hint for full-day clinical rotation units without enforcing lock-in. */
   isClinicalRotation?: boolean;
   disabled?: boolean;
 }
@@ -63,11 +60,11 @@ export function FixedScheduleForm({
   fixedWorkingDayIds,
   fixedSlotIds,
   isFullDaySession,
-  isClinicalRotation = false,
+  isClinicalRotation: _isClinicalRotation = false,
   disabled = false,
 }: FixedScheduleFormProps) {
   const [scheduleMode, setScheduleMode] = useState<'standard' | 'full_day'>(
-    isClinicalRotation || isFullDaySession ? 'full_day' : 'standard',
+    isFullDaySession ? 'full_day' : 'standard',
   );
   const [saveState, saveFormAction, isSavePending] = useActionState<
     InlineAllocationMutationState,
@@ -148,36 +145,30 @@ export function FixedScheduleForm({
         <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
           Schedule format
         </span>
-        {isClinicalRotation ? (
-          <span className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-contrast shadow-xs">
+        <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setScheduleMode('standard')}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              scheduleMode === 'standard'
+                ? 'bg-primary text-primary-contrast shadow-xs'
+                : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            Fixed weekly slots (120 min)
+          </button>
+          <button
+            type="button"
+            onClick={() => setScheduleMode('full_day')}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              scheduleMode === 'full_day'
+                ? 'bg-primary text-primary-contrast shadow-xs'
+                : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
             Full day block ({fullDayLabel})
-          </span>
-        ) : (
-          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setScheduleMode('standard')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                scheduleMode === 'standard'
-                  ? 'bg-primary text-primary-contrast shadow-xs'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              Fixed weekly slots (120 min)
-            </button>
-            <button
-              type="button"
-              onClick={() => setScheduleMode('full_day')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                scheduleMode === 'full_day'
-                  ? 'bg-primary text-primary-contrast shadow-xs'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              Full day block ({fullDayLabel})
-            </button>
-          </div>
-        )}
+          </button>
+        </div>
       </div>
 
       {scheduleMode === 'full_day' ? (

@@ -1,3 +1,27 @@
+### 2026-12-07: Fix JAN-APR-27 Timetable Accuracy, Completed Cohort Filtering & Hardcoded Constraints
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261207080000_fix_jan_apr_27_accuracy_cohorts_and_constraints.sql`):**
+  - Marked all cohorts whose `expected_completion_date < '2027-01-04'` (`CHN-JAN-MAR-2025` and earlier finished intakes) as `status = 'completed'` and `is_timetable_available = false`.
+  - Removed the 4 stale pre-period (`2026-11-27`–`2026-12-01` < `2027-01-04`), zero-entry `open` rows in `public.class_sessions` for `JAN-APR-27` that caused `get_attendance_protected_session_ids()` to falsely lock 4 draft sessions of Martin Wang'ombe Wanjohi (`CND 2106`, `CHN 2305`, `DHN 2307`, `CND 1205`) while `save_generated_timetable_draft()` deleted unlocked rows (dropping `JAN-APR-27` from 71 to 67 sessions).
+  - Updated `public.get_attendance_protected_session_ids(uuid)` to ignore pre-period empty `open` shells, and updated `public.save_generated_timetable_draft(uuid, jsonb, jsonb)` so attendance-protected sessions are never deleted and `participant_cohort_ids` + `combined_cohort_size` are written on insert (fixing 22 sessions with empty `participant_cohort_ids`).
+  - Dropped the hardcoded `unit_offerings_standardize_clinical_rotation` trigger (`standardize_clinical_rotation_offering()`), cleared the 18 hardcoded `fixed_working_day_*` / `fixed_time_slot_ids` allocation pins and 25 `is_locked` session locks in `JAN-APR-27`, and backfilled `participant_cohort_ids` across `JAN-APR-27`.
+  - Updated `public.get_scheduler_resource_bookings(uuid)` and `public.get_institution_trainer_timetable_rows(uuid)` to exclude completed/unavailable/past-completion cohorts.
+- **Queries & Hardcoded UI Constraint Removal:**
+  - Filtered completed, unavailable, and past-completion cohorts out of `getGeneratorSourceData` (`src/features/timetable-generator/queries.ts`), `getTimetableEnabledAllocations` (`src/features/teaching-allocations/queries.ts`), `getTimetableEditorData` (`src/features/timetable-editor/queries.ts`), and `/timetable/teaching-allocations` (`src/app/(dashboard)/timetable/teaching-allocations/page.tsx`).
+  - Removed hardcoded Clinical Rotation full-day (`08:00–16:00`) enforcement and `1×480m` display override in `src/features/teaching-allocations/fixed-schedule-form.tsx` and `src/app/(dashboard)/timetable/teaching-allocations/page.tsx`.
+
+**Added / Modified:**
+- `supabase/migrations/20261207080000_fix_jan_apr_27_accuracy_cohorts_and_constraints.sql`
+- `src/features/timetable-generator/queries.ts`
+- `src/features/timetable-editor/queries.ts`
+- `src/features/teaching-allocations/queries.ts`
+- `src/features/teaching-allocations/fixed-schedule-form.tsx`
+- `src/app/(dashboard)/timetable/teaching-allocations/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-07: Fix `class_sessions_schedule_date_unique_idx` Error When Saving Draft Timetable
 
 **Summary:**

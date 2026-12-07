@@ -312,7 +312,18 @@ export const getTeachingAllocations =
 
       return (
         (data ?? []) as TeachingAllocationRow[]
-      ).map(mapTeachingAllocation);
+      )
+        .map(mapTeachingAllocation)
+        .filter((allocation) => {
+          if (
+            allocation.cohort &&
+            (!['planned', 'active'].includes(allocation.cohort.status) ||
+              !allocation.cohort.isTimetableAvailable)
+          ) {
+            return false;
+          }
+          return true;
+        });
     },
   );
 
@@ -378,7 +389,18 @@ export const getTeachingAllocationsByPeriod =
 
       return (
         (data ?? []) as TeachingAllocationRow[]
-      ).map(mapTeachingAllocation);
+      )
+        .map(mapTeachingAllocation)
+        .filter((allocation) => {
+          if (
+            allocation.cohort &&
+            (!['planned', 'active'].includes(allocation.cohort.status) ||
+              !allocation.cohort.isTimetableAvailable)
+          ) {
+            return false;
+          }
+          return true;
+        });
     },
   );
 
@@ -429,7 +451,18 @@ export const getTimetableEnabledAllocations =
 
       return (
         (data ?? []) as TeachingAllocationRow[]
-      ).map(mapTeachingAllocation);
+      )
+        .map(mapTeachingAllocation)
+        .filter((allocation) => {
+          if (
+            allocation.cohort &&
+            (!['planned', 'active'].includes(allocation.cohort.status) ||
+              !allocation.cohort.isTimetableAvailable)
+          ) {
+            return false;
+          }
+          return true;
+        });
     },
   );
 

@@ -1,3 +1,17 @@
+### 2026-12-07: Configure `CND 2103 · Clinical Rotation` as Full-Day Block (`08:00–16:00`) in `JAN-APR-27`
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261207113000_set_cnd2103_clinical_rotation_full_day_jan_apr_27.sql`):**
+  - Reassigned the two Monday Morning/Mid-Morning non-clinical sessions in `CLIN-S` (`CND 1302` → `FL-2`, `DNDT 1207` → `FL`) so `CLIN-S` (`Clinical site`) is free all day Monday.
+  - Updated `CND 2103` & `DND 2103` `unit_offerings`, shared `teaching_offering`, active `teaching_allocation`, `unit_offering_fixed_slots`, and live `scheduled_sessions` row in `JAN-APR-27` to run as one full-day (`08:00–16:00`, `480` min, `delivery_mode = 'clinical'`) block on Monday in `CLIN-S` (`Clinical site`).
+  - Archived `JAN-APR-27` `v3` and published `v4` (`71` sessions, `0` conflicts).
+
+**Added / Modified:**
+- `supabase/migrations/20261207113000_set_cnd2103_clinical_rotation_full_day_jan_apr_27.sql`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-07: Fix JAN-APR-27 Timetable Accuracy, Completed Cohort Filtering & Hardcoded Constraints
 
 **Summary:**

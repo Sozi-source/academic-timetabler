@@ -1,3 +1,18 @@
+### 2026-12-07: Fix `class_sessions_schedule_date_unique_idx` Error When Saving Draft Timetable
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261207063000_fix_reconcile_attendance_uniqueness_and_period.sql`):**
+  - Fixed `public.reconcile_attendance_to_scheduled_sessions(uuid)` (invoked by `save_generated_timetable_draft`):
+    - Scoped `scheduled_sessions` lookup strictly to `ss.academic_period_id = target_academic_period_id` and active statuses (`'draft'`, `'confirmed'`, `'locked'`).
+    - Removed the unintended `ss.participant_cohort_ids is not null` wildcard fallback so units only reconcile within the matching cohort or explicit `participant_cohort_ids`.
+    - Excluded occupied `(scheduled_session_id, session_date)` pairs (`status <> 'cancelled'`) and deduplicated updates on `(live_session_id, session_date)` so `class_sessions_schedule_date_unique_idx` cannot be violated when saving draft timetables.
+
+**Added / Modified:**
+- `supabase/migrations/20261207063000_fix_reconcile_attendance_uniqueness_and_period.sql`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-07: Timetable Labels Use Unit Code + Name and Trainer Name + PN Numbers
 
 **Summary:**

@@ -54,6 +54,7 @@ export default async function StudentKnecPage({
           summary={knecData.summary}
           openSeries={knecData.openSeries}
           latestFormContext={formContext}
+          submissions={knecData.submissions}
         />
       )}
     </StudentPortalShell>

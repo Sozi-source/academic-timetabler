@@ -9,11 +9,17 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 import { getStudentNextBookableModules } from './domain';
 import { getStudentKnecPortalData } from './queries';
+import { studentKnecDetailSubmissionSchema } from './submissions';
 
 export interface StudentKnecBookingActionState {
   status: 'idle' | 'success' | 'error';
   message: string | null;
   bookingId?: string;
+}
+
+export interface StudentKnecDetailSubmissionState {
+  status: 'idle' | 'success' | 'error';
+  message: string | null;
 }
 
 const submitBookingSchema = z.object({
@@ -252,4 +258,153 @@ export async function submitStudentKnecBookingAction(
     message: `KNEC booking saved for ${targetSeries.seriesName} (${papersWithFlags.length} paper${papersWithFlags.length === 1 ? '' : 's'}). Download your clearance PDF below to complete sign-off.`,
     bookingId,
   };
+}
+
+export async function submitStudentKnecDetailsAction(
+  _prevState: StudentKnecDetailSubmissionState,
+  formData: FormData,
+): Promise<StudentKnecDetailSubmissionState> {
+  const session = await getStudentPortalSession();
+  if (!session) {
+    return { status: 'error', message: 'Your student session has expired. Please sign in again.' };
+  }
+
+  const rawFailedPapers = formData
+    .getAll('failedPaperCodes')
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+
+  const parsed = studentKnecDetailSubmissionSchema.safeParse({
+    moduleId: formData.get('moduleId'),
+    seriesMonth: formData.get('seriesMonth'),
+    seriesYear: formData.get('seriesYear'),
+    knecIndexNumber: formData.get('knecIndexNumber'),
+    sittingOutcome: formData.get('sittingOutcome'),
+    failedPaperCodes: Array.from(new Set(rawFailedPapers)),
+    studentNotes: formData.get('studentNotes') ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return {
+      status: 'error',
+      message: parsed.error.issues[0]?.message ?? 'Please review the KNEC details you entered.',
+    };
+  }
+
+  const portalData = await getStudentKnecPortalData(session.studentId);
+  if (!portalData) {
+    return { status: 'error', message: 'Unable to load your KNEC student record.' };
+  }
+
+  const targetModule = portalData.summary.modules.find(
+    (m) => m.module.id === parsed.data.moduleId,
+  );
+  if (!targetModule) {
+    return { status: 'error', message: 'Selected KNEC module does not belong to your programme track.' };
+  }
+
+  const validPaperCodes = new Set(targetModule.module.papers.map((p) => p.paperCode));
+  const sanitizedFailedCodes =
+    parsed.data.sittingOutcome === 'referred'
+      ? parsed.data.failedPaperCodes.filter((code) => validPaperCodes.has(code))
+      : [];
+
+  if (parsed.data.sittingOutcome === 'referred' && sanitizedFailedCodes.length === 0) {
+    return {
+      status: 'error',
+      message: 'Check at least one unit/paper you were referred in for this module.',
+    };
+  }
+
+  const matchedSeries = portalData.series.find(
+    (s) =>
+      s.seriesYear === parsed.data.seriesYear &&
+      s.seriesMonth.toLowerCase() === parsed.data.seriesMonth.toLowerCase(),
+  );
+
+  const admin = createAdminClient() as unknown as SupabaseClient;
+  const nowIso = new Date().toISOString();
+
+  const { data: existingPending } = await admin
+    .from('student_knec_detail_submissions')
+    .select('id')
+    .eq('student_id', session.studentId)
+    .eq('module_id', targetModule.module.id)
+    .eq('series_year', parsed.data.seriesYear)
+    .eq('series_month', parsed.data.seriesMonth)
+    .eq('approval_status', 'pending')
+    .maybeSingle();
+
+  const payload = {
+    department_id: portalData.departmentId,
+    student_id: session.studentId,
+    module_id: targetModule.module.id,
+    series_id: matchedSeries?.id ?? null,
+    series_month: parsed.data.seriesMonth,
+    series_year: parsed.data.seriesYear,
+    knec_index_number: parsed.data.knecIndexNumber,
+    sitting_outcome: parsed.data.sittingOutcome,
+    failed_paper_codes: sanitizedFailedCodes,
+    student_notes: parsed.data.studentNotes,
+    approval_status: 'pending' as const,
+    updated_at: nowIso,
+  };
+
+  const { error } = existingPending?.id
+    ? await admin
+        .from('student_knec_detail_submissions')
+        .update(payload)
+        .eq('id', existingPending.id)
+    : await admin.from('student_knec_detail_submissions').insert({
+        ...payload,
+        submitted_at: nowIso,
+      });
+
+  if (error) {
+    return {
+      status: 'error',
+      message: `Unable to submit KNEC details: ${error.message}`,
+    };
+  }
+
+  revalidatePath('/student/knec');
+  revalidatePath('/assessment/knec');
+
+  const sittingLabel = `${parsed.data.seriesMonth} ${parsed.data.seriesYear}`;
+  return {
+    status: 'success',
+    message:
+      parsed.data.sittingOutcome === 'referred'
+        ? `Submitted ${targetModule.module.moduleCode} (${sittingLabel}) with ${sanitizedFailedCodes.length} referred paper(s) for HOD verification.`
+        : `Submitted ${targetModule.module.moduleCode} (${sittingLabel}) KNEC details for HOD verification.`,
+  };
+}
+
+export async function withdrawStudentKnecSubmissionAction(params: {
+  submissionId: string;
+}): Promise<StudentKnecDetailSubmissionState> {
+  const session = await getStudentPortalSession();
+  if (!session) {
+    return { status: 'error', message: 'Your student session has expired. Please sign in again.' };
+  }
+
+  const idParsed = z.string().uuid().safeParse(params.submissionId);
+  if (!idParsed.success) {
+    return { status: 'error', message: 'Invalid submission reference.' };
+  }
+
+  const admin = createAdminClient() as unknown as SupabaseClient;
+  const { error } = await admin
+    .from('student_knec_detail_submissions')
+    .delete()
+    .eq('id', idParsed.data)
+    .eq('student_id', session.studentId)
+    .eq('approval_status', 'pending');
+
+  if (error) {
+    return { status: 'error', message: `Unable to withdraw submission: ${error.message}` };
+  }
+
+  revalidatePath('/student/knec');
+  revalidatePath('/assessment/knec');
+  return { status: 'success', message: 'Pending KNEC submission withdrawn.' };
 }

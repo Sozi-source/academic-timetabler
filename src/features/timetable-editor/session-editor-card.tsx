@@ -110,21 +110,12 @@ export function SessionEditorCard({
   const [isOpen, setIsOpen] = useState(false);
 
   const fullDayRange = resolveFullDaySlotRange(data.timeSlots);
-  const initialIsFullDay =
+  const defaultSlotChoice =
     Boolean(fullDayRange) &&
-    isFullDaySessionRange(session.startTimeSlotId, session.endTimeSlotId);
-  const [slotChoice, setSlotChoice] = useState<string>(
-    initialIsFullDay ? FULL_DAY_OPTION_VALUE : session.startTimeSlotId,
-  );
-
-  useEffect(() => {
-    setSlotChoice(
-      Boolean(fullDayRange) &&
-        isFullDaySessionRange(session.startTimeSlotId, session.endTimeSlotId)
-        ? FULL_DAY_OPTION_VALUE
-        : session.startTimeSlotId,
-    );
-  }, [fullDayRange, session.startTimeSlotId, session.endTimeSlotId, isOpen]);
+    isFullDaySessionRange(session.startTimeSlotId, session.endTimeSlotId)
+      ? FULL_DAY_OPTION_VALUE
+      : session.startTimeSlotId;
+  const [slotChoice, setSlotChoice] = useState<string>(defaultSlotChoice);
 
   const trainerUnassigned = !session.trainerId;
   const roomUnassigned = !session.roomId;
@@ -464,7 +455,12 @@ export function SessionEditorCard({
           <div className="min-w-0 overflow-hidden">
             <Dialog
               open={isOpen}
-              onOpenChange={setIsOpen}
+              onOpenChange={(nextOpen) => {
+                setIsOpen(nextOpen);
+                if (nextOpen) {
+                  setSlotChoice(defaultSlotChoice);
+                }
+              }}
             >
               <DialogTrigger asChild>
                 <Button

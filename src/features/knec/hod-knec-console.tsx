@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   Search,
+  ShieldCheck,
   Upload,
   X,
 } from 'lucide-react';
@@ -41,6 +42,7 @@ import {
   type HodKnecActionState,
 } from './actions';
 import { computeKnecDueCandidates, getUpcomingKnecSeriesSlots } from './due-forecast';
+import { HodKnecApprovalsPanel } from './hod-knec-approvals-panel';
 import type { HodKnecDashboardData } from './queries';
 import { calculateKnecBookingFee, formatKes } from './fee-calculator';
 import type {
@@ -218,7 +220,11 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     [data.series],
   );
 
-  const [activeTab, setActiveTab] = useState<'progress' | 'due' | 'bookings' | 'catalog'>('progress');
+  const [activeTab, setActiveTab] = useState<'progress' | 'due' | 'bookings' | 'approvals' | 'catalog'>('progress');
+  const pendingSubmissionsCount = useMemo(
+    () => data.submissions.filter((s) => s.approvalStatus === 'pending').length,
+    [data.submissions],
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [trackFilter, setTrackFilter] = useState<string>('all');
   const [deptStatusFilter, setDeptStatusFilter] = useState<string>('all');
@@ -556,6 +562,21 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
         </Card>
       </div>
 
+      {/* Pending Student Approvals Alert */}
+      {pendingSubmissionsCount > 0 && activeTab !== 'approvals' ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              <strong>{pendingSubmissionsCount}</strong> student KNEC detail update{pendingSubmissionsCount === 1 ? '' : 's'} awaiting your verification and approval.
+            </span>
+          </div>
+          <Button type="button" size="sm" onClick={() => setActiveTab('approvals')} className="h-7 px-3 text-[11px]">
+            Review Approvals
+          </Button>
+        </div>
+      ) : null}
+
       {/* Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-3 shadow-2xs">
         <div role="tablist" aria-label="KNEC management views" className="inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
@@ -594,6 +615,23 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
           >
             <ClipboardCheck className="size-3.5" aria-hidden="true" />
             <span>Series &amp; Bookings ({allBookings.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'approvals'}
+            onClick={() => setActiveTab('approvals')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+              activeTab === 'approvals' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-200/70'
+            }`}
+          >
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
+            <span>Student Approvals</span>
+            {pendingSubmissionsCount > 0 ? (
+              <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white">
+                {pendingSubmissionsCount}
+              </span>
+            ) : null}
           </button>
           <button
             type="button"
@@ -1447,6 +1485,14 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
         </div>
       ) : null}
 
+      {/* TAB 2B: STUDENT KNEC SUBMISSIONS & APPROVALS */}
+      {activeTab === 'approvals' ? (
+        <HodKnecApprovalsPanel
+          submissions={data.submissions}
+          onFeedback={(res) => setFeedback(res)}
+        />
+      ) : null}
+
       {/* TAB 3: HISTORICAL EXCEL IMPORT & CATALOG */}
       {activeTab === 'catalog' ? (
         <div className="space-y-5">
@@ -1599,7 +1645,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                             {m.module.moduleCode} · {m.module.title}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            Source: {m.completionSource.replace('_', ' ')}
+                            Source: {m.completionSource.replace(/_/g, ' ')}
                             {m.activeSeriesName ? ` · Booked: ${m.activeSeriesName}` : ''}
                             {m.completedSeriesName ? ` · Passed: ${m.completedSeriesName}` : ''}
                           </p>

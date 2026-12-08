@@ -1,3 +1,36 @@
+### 2026-12-09: Student KNEC Sitting & Referred-Paper Updates with HOD Verification Approval
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261209010000_student_knec_detail_submissions.sql`):**
+  - Added `public.student_knec_detail_submissions` to stage student-submitted KNEC module sitting updates (`March`, `July`, or `November` + year), KNEC index number, outcome (`passed`, `referred`, `awaiting_results`), checked `failed_paper_codes`, optional student notes, and HOD review status (`pending`, `approved`, `rejected`) with department-scoped RLS and a partial unique index preventing duplicate pending rows for the same `(student_id, module_id, series_year, series_month)`.
+  - Extended `public.student_knec_module_statuses` `completion_source` check constraint to accept `'student_verified'`.
+- **Submission Domain, Queries & Server Actions (`src/features/knec/`):**
+  - Added `src/features/knec/submissions.ts` (`studentKnecDetailSubmissionSchema`, `computeApprovedSubmissionEffects`, `compareKnecSeriesDesc`) and updated `types.ts`, `domain.ts`, `queries.ts`, `student-actions.ts`, and `actions.ts`.
+  - Sorted hydrated KNEC bookings chronologically descending (`November > July > March`) in `hydrateBookings`, and filtered `historical` sitting records out of default printable Clearance Form previews.
+  - Added `submitStudentKnecDetailsAction` and `withdrawStudentKnecSubmissionAction` for students, and `reviewStudentKnecSubmissionAction` for HOD verification/adjustment/approval (which updates `students.knec_index_number`, ensures the target `knec_exam_series`, syncs `student_knec_bookings`/`student_knec_booking_papers`, and sets `student_knec_module_statuses` to `resit` with `resit_paper_codes` so students must book referred papers before advancing).
+- **Student Portal & HOD Console UI:**
+  - Added `src/features/knec/student-knec-details-form.tsx` and wired a two-tab flow (`Book Exam` / `Update Details`) in `src/features/knec/student-knec-booking-client.tsx` and `src/app/student/knec/page.tsx`, letting students choose the module, sitting month (`March`, `July`, `November`) and year, enter their KNEC index number, select outcome, and check specific failed/referred units.
+  - Added `src/features/knec/hod-knec-approvals-panel.tsx` and a `Student Approvals` tab + pending-count alert banner in `src/features/knec/hod-knec-console.tsx` with quick approve and a review dialog to verify/adjust index number, sitting, outcome, and failed papers before approving or rejecting.
+- **Manual Follow-up:** Apply `supabase/migrations/20261209010000_student_knec_detail_submissions.sql` to the Supabase database (`supabase db push` / SQL editor) before using the workflow in production.
+
+**Added / Modified:**
+- `supabase/migrations/20261209010000_student_knec_detail_submissions.sql`
+- `src/features/knec/types.ts`
+- `src/features/knec/domain.ts`
+- `src/features/knec/submissions.ts`
+- `src/features/knec/queries.ts`
+- `src/features/knec/student-actions.ts`
+- `src/features/knec/actions.ts`
+- `src/features/knec/student-knec-details-form.tsx`
+- `src/features/knec/student-knec-booking-client.tsx`
+- `src/features/knec/hod-knec-approvals-panel.tsx`
+- `src/features/knec/hod-knec-console.tsx`
+- `src/app/student/knec/page.tsx`
+- `src/tests/knec-student-details-submissions.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-07: Fix Full-Day (`08:00–16:00`) Selection Across Teaching Allocations and Timetable Editor
 
 **Summary:**

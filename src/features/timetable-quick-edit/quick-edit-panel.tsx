@@ -105,32 +105,15 @@ export function QuickEditPanel({
   const fullDayRange = resolveFullDaySlotRange(
     data.timeSlots,
   );
-  const [slotChoice, setSlotChoice] = useState<string>(
+  const defaultSlotChoice =
     Boolean(fullDayRange) &&
-      isFullDaySessionRange(
-        session.startTimeSlotId,
-        session.endTimeSlotId,
-      )
+    isFullDaySessionRange(
+      session.startTimeSlotId,
+      session.endTimeSlotId,
+    )
       ? FULL_DAY_OPTION_VALUE
-      : session.startTimeSlotId,
-  );
-
-  useEffect(() => {
-    setSlotChoice(
-      Boolean(fullDayRange) &&
-        isFullDaySessionRange(
-          session.startTimeSlotId,
-          session.endTimeSlotId,
-        )
-        ? FULL_DAY_OPTION_VALUE
-        : session.startTimeSlotId,
-    );
-  }, [
-    fullDayRange,
-    session.startTimeSlotId,
-    session.endTimeSlotId,
-    isOpen,
-  ]);
+      : session.startTimeSlotId;
+  const [slotChoice, setSlotChoice] = useState<string>(defaultSlotChoice);
 
   /* ==============================================================
      ACTION STATES
@@ -244,7 +227,12 @@ export function QuickEditPanel({
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={setIsOpen}
+      onOpenChange={(nextOpen) => {
+        setIsOpen(nextOpen);
+        if (nextOpen) {
+          setSlotChoice(defaultSlotChoice);
+        }
+      }}
     >
       {/* ==========================================================
           CARD TRIGGER

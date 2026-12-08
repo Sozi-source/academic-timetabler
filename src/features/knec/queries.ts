@@ -11,6 +11,7 @@ import {
   deriveStudentKnecProgress,
   type StoredModuleStatusInput,
 } from './domain';
+import { compareKnecSeriesDesc, type KnecSittingMonth } from './submissions';
 import type {
   KnecBookingFormContext,
   KnecBookingPaperRecord,
@@ -18,10 +19,14 @@ import type {
   KnecBookingStatus,
   KnecExamSeriesItem,
   KnecExamSeriesStatus,
+  KnecModuleCompletionSource,
   KnecModuleItem,
   KnecModuleStatus,
   KnecPaperItem,
   KnecPaperResultStatus,
+  KnecSittingOutcome,
+  KnecSubmissionApprovalStatus,
+  StudentKnecDetailSubmission,
   StudentKnecSummary,
 } from './types';
 
@@ -89,11 +94,28 @@ interface StoredStatusRow {
   student_id: string;
   module_id: string;
   status: KnecModuleStatus;
-  completion_source: 'historical_import' | 'booking_results' | 'manual_override' | 'derived';
+  completion_source: KnecModuleCompletionSource;
   completed_series_id: string | null;
   knec_index_number: string | null;
   resit_paper_codes: string[] | null;
   notes: string | null;
+}
+
+interface DetailSubmissionRow {
+  id: string;
+  student_id: string;
+  module_id: string;
+  series_id: string | null;
+  series_month: KnecSittingMonth;
+  series_year: number;
+  knec_index_number: string;
+  sitting_outcome: KnecSittingOutcome;
+  failed_paper_codes: string[] | null;
+  student_notes: string | null;
+  approval_status: KnecSubmissionApprovalStatus;
+  review_notes: string | null;
+  reviewed_at: string | null;
+  submitted_at: string;
 }
 
 interface BookingRow {
@@ -280,7 +302,54 @@ function hydrateBookings(
         ),
       };
     })
-    .sort((a, b) => b.seriesYear - a.seriesYear || a.seriesName.localeCompare(b.seriesName));
+    .sort(compareKnecSeriesDesc);
+}
+
+function hydrateDetailSubmissions(
+  rows: DetailSubmissionRow[],
+  moduleById: Map<string, KnecModuleItem>,
+  studentMetaById: Map<
+    string,
+    {
+      fullName: string;
+      admissionNumber: string;
+      programmeCode: string;
+      cohortName: string | null;
+      knecIndexNumber: string | null;
+      moduleStatusById: Map<string, KnecModuleStatus>;
+    }
+  >,
+): StudentKnecDetailSubmission[] {
+  return rows.map((row) => {
+    const mod = moduleById.get(row.module_id);
+    const stu = studentMetaById.get(row.student_id);
+    return {
+      id: row.id,
+      studentId: row.student_id,
+      studentName: stu?.fullName ?? 'Student',
+      admissionNumber: stu?.admissionNumber ?? '',
+      programmeCode: stu?.programmeCode ?? '',
+      cohortName: stu?.cohortName ?? null,
+      currentIndexNumber: stu?.knecIndexNumber ?? null,
+      moduleId: row.module_id,
+      moduleCode: mod?.moduleCode ?? '',
+      moduleTitle: mod?.title ?? 'KNEC Module',
+      modulePapers: mod?.papers ?? [],
+      currentModuleStatus: stu?.moduleStatusById.get(row.module_id) ?? null,
+      seriesId: row.series_id,
+      seriesMonth: row.series_month,
+      seriesYear: row.series_year,
+      seriesName: `${row.series_month} ${row.series_year}`,
+      knecIndexNumber: row.knec_index_number,
+      sittingOutcome: row.sitting_outcome,
+      failedPaperCodes: row.failed_paper_codes ?? [],
+      studentNotes: row.student_notes,
+      approvalStatus: row.approval_status,
+      reviewNotes: row.review_notes,
+      reviewedAt: row.reviewed_at,
+      submittedAt: row.submitted_at,
+    };
+  });
 }
 
 export async function getStudentKnecPortalData(studentId: string): Promise<{
@@ -288,6 +357,7 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
   summary: StudentKnecSummary;
   series: KnecExamSeriesItem[];
   openSeries: KnecExamSeriesItem[];
+  submissions: StudentKnecDetailSubmission[];
 } | null> {
   const admin = createAdminClient() as unknown as SupabaseClient;
 
@@ -313,7 +383,7 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
   const departmentId = String(stuRow.department_id ?? dept?.id ?? '');
   if (!departmentId) return null;
 
-  const [catalog, storedRows, bookingRows, bookingPaperRows] = await Promise.all([
+  const [catalog, storedRows, bookingRows, bookingPaperRows, submissionRows] = await Promise.all([
     loadDepartmentKnecCatalog(admin, departmentId),
     fetchAll<StoredStatusRow>(
       () =>
@@ -341,6 +411,15 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
           .eq('student_id', studentId)
           .order('paper_code', { ascending: true }),
       'student KNEC papers',
+    ),
+    fetchAll<DetailSubmissionRow>(
+      () =>
+        admin
+          .from('student_knec_detail_submissions')
+          .select('id,student_id,module_id,series_id,series_month,series_year,knec_index_number,sitting_outcome,failed_paper_codes,student_notes,approval_status,review_notes,reviewed_at,submitted_at')
+          .eq('student_id', studentId)
+          .order('submitted_at', { ascending: false }),
+      'student KNEC detail submissions',
     ),
   ]);
 
@@ -397,11 +476,31 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
     overallStatus: progress.overallStatus,
   };
 
+  const moduleById = new Map(catalog.allModules.map((m) => [m.id, m]));
+  const submissions = hydrateDetailSubmissions(
+    submissionRows,
+    moduleById,
+    new Map([
+      [
+        summary.studentId,
+        {
+          fullName: summary.fullName,
+          admissionNumber: summary.admissionNumber,
+          programmeCode: summary.programmeCode,
+          cohortName: summary.cohortName,
+          knecIndexNumber: summary.knecIndexNumber,
+          moduleStatusById: new Map(summary.modules.map((m) => [m.module.id, m.status])),
+        },
+      ],
+    ]),
+  );
+
   return {
     departmentId,
     summary,
     series: catalog.series,
     openSeries: catalog.series.filter((s) => s.status === 'booking_open'),
+    submissions,
   };
 }
 
@@ -415,7 +514,7 @@ export async function getKnecBookingFormContext(params: {
   const activeBookings = portalData.summary.bookings.filter((b) => b.bookingStatus !== 'cancelled');
   const booking = params.bookingId
     ? activeBookings.find((b) => b.id === params.bookingId) ?? null
-    : activeBookings[0] ?? null;
+    : activeBookings.find((b) => b.bookingType !== 'historical') ?? null;
 
   if (!booking) return null;
 
@@ -480,6 +579,7 @@ export interface HodKnecDashboardData {
   series: KnecExamSeriesItem[];
   modules: KnecModuleItem[];
   students: StudentKnecSummary[];
+  submissions: StudentKnecDetailSubmission[];
 }
 
 export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | null> {
@@ -514,7 +614,7 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
     }>;
   }
 
-  const [catalog, studentRows, storedRows, bookingRows, bookingPaperRows] = await Promise.all([
+  const [catalog, studentRows, storedRows, bookingRows, bookingPaperRows, submissionRows] = await Promise.all([
     loadDepartmentKnecCatalog(admin, departmentId),
     fetchAll<StudentQueryRow>(
       () =>
@@ -557,6 +657,15 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
           .eq('department_id', departmentId)
           .order('paper_code', { ascending: true }),
       'department KNEC booking papers',
+    ),
+    fetchAll<DetailSubmissionRow>(
+      () =>
+        admin
+          .from('student_knec_detail_submissions')
+          .select('id,student_id,module_id,series_id,series_month,series_year,knec_index_number,sitting_outcome,failed_paper_codes,student_notes,approval_status,review_notes,reviewed_at,submitted_at')
+          .eq('department_id', departmentId)
+          .order('submitted_at', { ascending: false }),
+      'department KNEC detail submissions',
     ),
   ]);
 
@@ -635,11 +744,28 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
     };
   });
 
+  const moduleById = new Map(catalog.allModules.map((m) => [m.id, m]));
+  const studentMetaById = new Map(
+    students.map((s) => [
+      s.studentId,
+      {
+        fullName: s.fullName,
+        admissionNumber: s.admissionNumber,
+        programmeCode: s.programmeCode,
+        cohortName: s.cohortName,
+        knecIndexNumber: s.knecIndexNumber,
+        moduleStatusById: new Map(s.modules.map((m) => [m.module.id, m.status])),
+      },
+    ]),
+  );
+  const submissions = hydrateDetailSubmissions(submissionRows, moduleById, studentMetaById);
+
   return {
     departmentId,
     departmentName: profile.departmentName,
     series: catalog.series,
     modules: catalog.allModules,
     students,
+    submissions,
   };
 }

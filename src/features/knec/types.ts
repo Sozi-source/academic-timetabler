@@ -99,14 +99,52 @@ export interface KnecBookingRecord {
   papers: KnecBookingPaperRecord[];
 }
 
+export type KnecModuleCompletionSource =
+  | 'historical_import'
+  | 'booking_results'
+  | 'manual_override'
+  | 'derived'
+  | 'student_verified';
+
+export type KnecSittingOutcome = 'passed' | 'referred' | 'awaiting_results';
+
+export type KnecSubmissionApprovalStatus = 'pending' | 'approved' | 'rejected';
+
 export interface StudentKnecModuleProgressItem {
   module: KnecModuleItem;
   status: KnecModuleStatus;
-  completionSource: 'historical_import' | 'booking_results' | 'manual_override' | 'derived';
+  completionSource: KnecModuleCompletionSource;
   completedSeriesName: string | null;
   activeSeriesName: string | null;
   resitPaperCodes: string[];
   notes: string | null;
+}
+
+export interface StudentKnecDetailSubmission {
+  id: string;
+  studentId: string;
+  studentName: string;
+  admissionNumber: string;
+  programmeCode: string;
+  cohortName: string | null;
+  currentIndexNumber: string | null;
+  moduleId: string;
+  moduleCode: string;
+  moduleTitle: string;
+  modulePapers: KnecPaperItem[];
+  currentModuleStatus: KnecModuleStatus | null;
+  seriesId: string | null;
+  seriesMonth: 'March' | 'July' | 'November';
+  seriesYear: number;
+  seriesName: string;
+  knecIndexNumber: string;
+  sittingOutcome: KnecSittingOutcome;
+  failedPaperCodes: string[];
+  studentNotes: string | null;
+  approvalStatus: KnecSubmissionApprovalStatus;
+  reviewNotes: string | null;
+  reviewedAt: string | null;
+  submittedAt: string;
 }
 
 export interface StudentKnecSummary {

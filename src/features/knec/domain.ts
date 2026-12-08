@@ -1,5 +1,6 @@
 import type {
   KnecBookingRecord,
+  KnecModuleCompletionSource,
   KnecModuleItem,
   KnecModuleStatus,
   KnecOverallCompletionStatus,
@@ -110,7 +111,7 @@ export function parseHistoricalProgressSheetRow(cells: string[]): ParsedHistoric
 export interface StoredModuleStatusInput {
   moduleId: string;
   status: KnecModuleStatus;
-  completionSource: 'historical_import' | 'booking_results' | 'manual_override' | 'derived';
+  completionSource: KnecModuleCompletionSource;
   completedSeriesName: string | null;
   resitPaperCodes: string[];
   notes: string | null;

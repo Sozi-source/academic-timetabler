@@ -7,8 +7,10 @@ import {
   Award,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Download,
   FileCheck2,
+  FileEdit,
   Printer,
   RefreshCw,
 } from 'lucide-react';
@@ -24,13 +26,20 @@ import {
 } from './student-actions';
 import { getStudentNextBookableModules } from './domain';
 import { calculateKnecBookingFee, formatKes } from './fee-calculator';
-import type { KnecBookingFormContext, KnecExamSeriesItem, StudentKnecSummary } from './types';
+import { StudentKnecDetailsForm } from './student-knec-details-form';
+import type {
+  KnecBookingFormContext,
+  KnecExamSeriesItem,
+  StudentKnecDetailSubmission,
+  StudentKnecSummary,
+} from './types';
 import { KnecBookingFormPreview } from './booking-form-preview';
 
 interface StudentKnecBookingClientProps {
   summary: StudentKnecSummary;
   openSeries: KnecExamSeriesItem[];
   latestFormContext: KnecBookingFormContext | null;
+  submissions?: StudentKnecDetailSubmission[];
 }
 
 const initialActionState: StudentKnecBookingActionState = {
@@ -85,9 +94,20 @@ export function StudentKnecBookingClient({
   summary,
   openSeries,
   latestFormContext,
+  submissions = [],
 }: StudentKnecBookingClientProps) {
   const formHeadingId = useId();
   const seriesSelectId = useId();
+
+  const [leftTab, setLeftTab] = useState<'book' | 'update'>('book');
+  const pendingSubmissions = useMemo(
+    () => submissions.filter((s) => s.approvalStatus === 'pending'),
+    [submissions],
+  );
+  const pendingByModuleId = useMemo(
+    () => new Set(pendingSubmissions.map((s) => s.moduleId)),
+    [pendingSubmissions],
+  );
 
   const [state, formAction, isPending] = useActionState(
     submitStudentKnecBookingAction,
@@ -135,15 +155,25 @@ export function StudentKnecBookingClient({
     }
     return nextMod.module.papers.map((p) => p.paperCode);
   });
+  const printableBookings = useMemo(
+    () =>
+      summary.bookings.filter(
+        (b) => b.bookingStatus !== 'cancelled' && b.bookingType !== 'historical',
+      ),
+    [summary.bookings],
+  );
+
   const [previewBookingId, setPreviewBookingId] = useState<string>(
-    latestFormContext?.booking.id ?? summary.bookings[0]?.id ?? '',
+    latestFormContext?.booking.id ?? printableBookings[0]?.id ?? '',
   );
 
   const activePreviewContext = useMemo<KnecBookingFormContext | null>(() => {
-    const activeList = summary.bookings.filter((b) => b.bookingStatus !== 'cancelled');
+    const activeList = printableBookings;
     const chosen =
       activeList.find((b) => b.id === previewBookingId) ??
-      latestFormContext?.booking ??
+      (latestFormContext?.booking && latestFormContext.booking.bookingType !== 'historical'
+        ? latestFormContext.booking
+        : undefined) ??
       activeList[0];
     if (!chosen) return null;
 
@@ -202,7 +232,7 @@ export function StudentKnecBookingClient({
       booking: chosen,
       modulesSummary: Array.from(grouped.values()).sort((a, b) => a.order - b.order),
     };
-  }, [latestFormContext?.booking, previewBookingId, summary]);
+  }, [latestFormContext, previewBookingId, printableBookings, summary]);
 
   const isLockedSeriesBooking = Boolean(
     existingOpenBooking &&
@@ -308,6 +338,12 @@ export function StudentKnecBookingClient({
                 </Badge>
               </div>
               <div className="text-[11px] text-text-secondary">
+                {pendingByModuleId.has(item.module.id) ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 mb-0.5">
+                    <Clock className="size-3" aria-hidden="true" />
+                    <span>Update pending HOD approval</span>
+                  </span>
+                ) : null}
                 {item.module.requirementRole === 'prerequisite_cert' ? (
                   <span className="font-semibold text-amber-700 block">Certificate Prerequisite</span>
                 ) : item.module.requirementRole === 'transition_core' ? (
@@ -354,18 +390,75 @@ export function StudentKnecBookingClient({
         </Card>
       ) : null}
 
-      {/* Main Layout: Left Booking Form, Right History + Clearance PDF */}
+      {/* Main Layout: Left Booking / Update Panel, Right History + Clearance PDF */}
       <div className="xl:grid xl:grid-cols-12 xl:gap-6 space-y-6 xl:space-y-0">
-        {/* Booking Form */}
-        <div className="xl:col-span-5 print:hidden">
-          <Card className="p-4 sm:p-5 border-border shadow-2xs">
-            <h2 id={formHeadingId} className="text-sm font-bold text-text-primary flex items-center gap-2">
-              <ClipboardList className="size-4 text-primary" aria-hidden="true" />
-              <span>Book Exam Series</span>
-            </h2>
-            <p className="text-xs text-text-muted mt-0.5">
-              Select a series and papers.
-            </p>
+        {/* Booking & Update Details Panel */}
+        <div className="xl:col-span-5 print:hidden space-y-4">
+          <Card className="p-4 sm:p-5 border-border shadow-2xs space-y-4">
+            <div
+              role="tablist"
+              aria-label="KNEC student actions"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={leftTab === 'book'}
+                onClick={() => setLeftTab('book')}
+                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
+                  leftTab === 'book'
+                    ? 'bg-white text-text-primary shadow-2xs'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                <ClipboardList className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Book Exam</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={leftTab === 'update'}
+                onClick={() => setLeftTab('update')}
+                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
+                  leftTab === 'update'
+                    ? 'bg-white text-text-primary shadow-2xs'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                <FileEdit className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Update Details</span>
+                {pendingSubmissions.length > 0 ? (
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-extrabold text-white">
+                    {pendingSubmissions.length}
+                  </span>
+                ) : null}
+              </button>
+            </div>
+
+            {leftTab === 'update' ? (
+              <StudentKnecDetailsForm summary={summary} submissions={submissions} />
+            ) : (
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary-soft/40 px-3 py-2">
+                  <p className="text-[11px] text-text-secondary">
+                    Already sat a KNEC module or have referred papers?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('update')}
+                    className="text-[11px] font-bold text-primary hover:underline"
+                  >
+                    Update KNEC Details &rarr;
+                  </button>
+                </div>
+
+                <h2 id={formHeadingId} className="text-sm font-bold text-text-primary flex items-center gap-2">
+                  <ClipboardList className="size-4 text-primary" aria-hidden="true" />
+                  <span>Book Exam Series</span>
+                </h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Select a series and papers.
+                </p>
 
             {openSeries.length === 0 ? (
               <div className="mt-4">
@@ -577,6 +670,8 @@ export function StudentKnecBookingClient({
                 )}
               </form>
             )}
+              </div>
+            )}
           </Card>
         </div>
 
@@ -613,10 +708,9 @@ export function StudentKnecBookingClient({
                 </div>
               </div>
 
-              {summary.bookings.filter((b) => b.bookingStatus !== 'cancelled').length > 1 ? (
+              {printableBookings.length > 1 ? (
                 <div className="flex flex-wrap items-center gap-1.5 print:hidden">
-                  {summary.bookings
-                    .filter((b) => b.bookingStatus !== 'cancelled')
+                  {printableBookings
                     .map((booking) => {
                       const isActive = booking.id === activePreviewContext.booking.id;
                       return (

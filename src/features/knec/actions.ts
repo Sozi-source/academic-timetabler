@@ -13,7 +13,19 @@ import {
   applyBulkKnecIndexNumbers,
   parseKnecIndexImportDocument,
 } from './index-import';
-import type { KnecBookingStatus, KnecExamSeriesStatus, KnecModuleStatus, KnecPaperResultStatus } from './types';
+import {
+  computeApprovedSubmissionEffects,
+  type KnecSittingMonth,
+  studentKnecDetailSubmissionSchema,
+} from './submissions';
+import type {
+  KnecBookingStatus,
+  KnecExamSeriesStatus,
+  KnecModuleStatus,
+  KnecPaperItem,
+  KnecPaperResultStatus,
+  KnecSittingOutcome,
+} from './types';
 
 export interface HodKnecActionState {
   status: 'idle' | 'success' | 'error';
@@ -583,5 +595,365 @@ export async function generateAnnualKnecSeriesAction(input: {
   return {
     status: 'success',
     message: `Created ${missing.map((m) => `${m} ${year}`).join(', ')}.`,
+  };
+}
+
+export async function reviewStudentKnecSubmissionAction(params: {
+  submissionId: string;
+  decision: 'approve' | 'reject';
+  seriesMonth?: KnecSittingMonth;
+  seriesYear?: number;
+  knecIndexNumber?: string;
+  sittingOutcome?: KnecSittingOutcome;
+  failedPaperCodes?: string[];
+  reviewNotes?: string | null;
+}): Promise<HodKnecActionState> {
+  const profile = await requireHodAccess();
+  if (!profile.activeDepartmentId) return { status: 'error', message: 'No active department selected.' };
+
+  const departmentId = profile.activeDepartmentId;
+  const admin = createAdminClient() as unknown as SupabaseClient;
+
+  const { data: submission, error: subErr } = await admin
+    .from('student_knec_detail_submissions')
+    .select('*')
+    .eq('id', params.submissionId)
+    .eq('department_id', departmentId)
+    .maybeSingle();
+
+  if (subErr || !submission) {
+    return { status: 'error', message: 'Student KNEC submission record not found.' };
+  }
+
+  if (submission.approval_status !== 'pending') {
+    return { status: 'error', message: 'This submission has already been reviewed.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const trimmedReviewNotes = params.reviewNotes?.trim() || null;
+
+  if (params.decision === 'reject') {
+    const { error: rejErr } = await admin
+      .from('student_knec_detail_submissions')
+      .update({
+        approval_status: 'rejected',
+        review_notes: trimmedReviewNotes ?? 'Rejected by HOD — verify details and resubmit.',
+        reviewed_by: profile.id,
+        reviewed_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq('id', submission.id)
+      .eq('department_id', departmentId);
+
+    if (rejErr) {
+      return { status: 'error', message: `Failed rejecting submission: ${rejErr.message}` };
+    }
+
+    revalidatePath('/assessment/knec');
+    revalidatePath('/student/knec');
+    return { status: 'success', message: 'Student KNEC submission rejected.' };
+  }
+
+  // Approve flow: validate verified values (allowing HOD adjustments before approval)
+  const verifiedParsed = studentKnecDetailSubmissionSchema.safeParse({
+    moduleId: String(submission.module_id),
+    seriesMonth: params.seriesMonth ?? submission.series_month,
+    seriesYear: params.seriesYear ?? submission.series_year,
+    knecIndexNumber: params.knecIndexNumber ?? submission.knec_index_number,
+    sittingOutcome: params.sittingOutcome ?? submission.sitting_outcome,
+    failedPaperCodes:
+      params.failedPaperCodes ?? (submission.failed_paper_codes as string[] | null) ?? [],
+    studentNotes: submission.student_notes ?? undefined,
+  });
+
+  if (!verifiedParsed.success) {
+    return {
+      status: 'error',
+      message: verifiedParsed.error.issues[0]?.message ?? 'Invalid KNEC submission values.',
+    };
+  }
+
+  const {
+    moduleId,
+    seriesMonth,
+    seriesYear,
+    knecIndexNumber,
+    sittingOutcome,
+    failedPaperCodes,
+  } = verifiedParsed.data;
+
+  const [{ data: paperRows }, { data: stuRow }] = await Promise.all([
+    admin
+      .from('knec_papers')
+      .select('id,module_id,paper_code,paper_number,paper_name,paper_type,sort_order')
+      .eq('module_id', moduleId)
+      .eq('department_id', departmentId)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
+    admin
+      .from('students')
+      .select('id,admission_number')
+      .eq('id', submission.student_id)
+      .eq('department_id', departmentId)
+      .maybeSingle(),
+  ]);
+
+  if (!stuRow) {
+    return { status: 'error', message: 'Student record not found in active department.' };
+  }
+
+  const modulePapers: KnecPaperItem[] = (paperRows ?? []).map((p) => ({
+    id: String(p.id),
+    moduleId: String(p.module_id),
+    moduleCode: '',
+    paperCode: String(p.paper_code),
+    paperNumber: String(p.paper_number),
+    paperName: String(p.paper_name),
+    paperType: p.paper_type as KnecPaperItem['paperType'],
+    sortOrder: Number(p.sort_order ?? 1),
+  }));
+
+  const effects = computeApprovedSubmissionEffects({
+    modulePapers,
+    sittingOutcome,
+    failedPaperCodes,
+  });
+
+  if (sittingOutcome === 'referred' && effects.resitPaperCodes.length === 0) {
+    return {
+      status: 'error',
+      message: 'Select at least one valid referred/failed paper for this module.',
+    };
+  }
+
+  // 1. Ensure KNEC exam series exists for (departmentId, seriesYear, seriesMonth)
+  let seriesId: string | null = null;
+  const { data: existingSeries } = await admin
+    .from('knec_exam_series')
+    .select('id')
+    .eq('department_id', departmentId)
+    .eq('series_year', seriesYear)
+    .ilike('series_month', seriesMonth)
+    .maybeSingle();
+
+  if (existingSeries?.id) {
+    seriesId = String(existingSeries.id);
+  } else {
+    const seriesCode = normalizeKnecSeriesCode(seriesMonth, seriesYear);
+    const { data: createdSeries, error: serErr } = await admin
+      .from('knec_exam_series')
+      .insert({
+        department_id: departmentId,
+        series_code: seriesCode,
+        series_name: `${seriesMonth} ${seriesYear}`,
+        series_month: seriesMonth,
+        series_year: seriesYear,
+        status: effects.targetSeriesStatus,
+        notes: 'Created from verified student KNEC sitting submission',
+        updated_at: nowIso,
+      })
+      .select('id')
+      .single();
+
+    if (serErr || !createdSeries) {
+      return {
+        status: 'error',
+        message: `Unable to create KNEC series ${seriesMonth} ${seriesYear}: ${serErr?.message ?? 'Unknown error'}`,
+      };
+    }
+    seriesId = String(createdSeries.id);
+  }
+
+  // 2. Update student's authoritative KNEC index number
+  const { error: stuUpdateErr } = await admin
+    .from('students')
+    .update({ knec_index_number: knecIndexNumber })
+    .eq('id', submission.student_id)
+    .eq('department_id', departmentId);
+
+  if (stuUpdateErr) {
+    return { status: 'error', message: `Unable to update student KNEC index: ${stuUpdateErr.message}` };
+  }
+
+  // 3. Sync historical / series booking and paper results so progression + resits stay exact
+  const { data: existingBooking } = await admin
+    .from('student_knec_bookings')
+    .select('id,booking_type,booking_status')
+    .eq('student_id', submission.student_id)
+    .eq('series_id', seriesId)
+    .maybeSingle();
+
+  const admSuffix = String(stuRow.admission_number ?? '').replace(/[^a-zA-Z0-9]/g, '').slice(-6);
+  const seriesCode = normalizeKnecSeriesCode(seriesMonth, seriesYear);
+  let bookingId: string;
+
+  if (existingBooking?.id && existingBooking.booking_status !== 'cancelled') {
+    bookingId = String(existingBooking.id);
+    await admin
+      .from('student_knec_bookings')
+      .update({
+        knec_index_number: knecIndexNumber,
+        updated_at: nowIso,
+      })
+      .eq('id', bookingId);
+
+    const { data: existingModPapers } = await admin
+      .from('student_knec_booking_papers')
+      .select('id,paper_code')
+      .eq('booking_id', bookingId)
+      .eq('module_id', moduleId);
+
+    const statusByCode = new Map(effects.paperUpdates.map((p) => [p.paperCode, p.paperStatus]));
+
+    if ((existingModPapers ?? []).length > 0) {
+      for (const ep of existingModPapers ?? []) {
+        const nextPaperStatus = statusByCode.get(String(ep.paper_code));
+        if (nextPaperStatus) {
+          await admin
+            .from('student_knec_booking_papers')
+            .update({ paper_status: nextPaperStatus, updated_at: nowIso })
+            .eq('id', ep.id);
+        }
+      }
+    } else if (effects.paperUpdates.length > 0) {
+      await admin.from('student_knec_booking_papers').upsert(
+        effects.paperUpdates.map((p) => ({
+          booking_id: bookingId,
+          department_id: departmentId,
+          student_id: submission.student_id,
+          series_id: seriesId,
+          module_id: moduleId,
+          paper_id: p.paperId,
+          paper_code: p.paperCode,
+          paper_name: p.paperName,
+          is_resit: p.isResit,
+          paper_status: p.paperStatus,
+        })),
+        { onConflict: 'booking_id,paper_code' },
+      );
+    }
+
+    const { data: allBookingPapers } = await admin
+      .from('student_knec_booking_papers')
+      .select('paper_status')
+      .eq('booking_id', bookingId);
+
+    const allRecorded = (allBookingPapers ?? []).every((bp) =>
+      ['passed', 'referred', 'absent', 'cancelled'].includes(String(bp.paper_status)),
+    );
+    if (allRecorded) {
+      await admin
+        .from('student_knec_bookings')
+        .update({ booking_status: 'results_recorded', updated_at: nowIso })
+        .eq('id', bookingId);
+    } else if (effects.bookingStatus === 'sat') {
+      await admin
+        .from('student_knec_bookings')
+        .update({ booking_status: 'sat', updated_at: nowIso })
+        .eq('id', bookingId);
+    }
+  } else {
+    const { data: upsertedBooking, error: bookErr } = await admin
+      .from('student_knec_bookings')
+      .upsert(
+        {
+          department_id: departmentId,
+          student_id: submission.student_id,
+          series_id: seriesId,
+          knec_index_number: knecIndexNumber,
+          booking_type: 'historical',
+          booking_status: effects.bookingStatus,
+          clearance_ref: `ICMHS/KNEC/${seriesCode}/${admSuffix}`,
+          hod_cleared_at: nowIso,
+          hod_cleared_by: profile.id,
+          notes: trimmedReviewNotes ?? submission.student_notes ?? 'Verified student KNEC sitting',
+          updated_at: nowIso,
+        },
+        { onConflict: 'student_id,series_id' },
+      )
+      .select('id')
+      .single();
+
+    if (bookErr || !upsertedBooking) {
+      return { status: 'error', message: `Failed recording verified sitting: ${bookErr?.message ?? 'Unknown error'}` };
+    }
+    bookingId = String(upsertedBooking.id);
+
+    if (existingBooking?.id) {
+      await admin.from('student_knec_booking_papers').delete().eq('booking_id', bookingId);
+    }
+
+    if (effects.paperUpdates.length > 0) {
+      const { error: paperInsErr } = await admin.from('student_knec_booking_papers').upsert(
+        effects.paperUpdates.map((p) => ({
+          booking_id: bookingId,
+          department_id: departmentId,
+          student_id: submission.student_id,
+          series_id: seriesId,
+          module_id: moduleId,
+          paper_id: p.paperId,
+          paper_code: p.paperCode,
+          paper_name: p.paperName,
+          is_resit: p.isResit,
+          paper_status: p.paperStatus,
+        })),
+        { onConflict: 'booking_id,paper_code' },
+      );
+      if (paperInsErr) {
+        return { status: 'error', message: `Failed saving verified papers: ${paperInsErr.message}` };
+      }
+    }
+  }
+
+  // 4. Upsert student_knec_module_statuses
+  const { error: modStatusErr } = await admin.from('student_knec_module_statuses').upsert(
+    {
+      student_id: submission.student_id,
+      module_id: moduleId,
+      department_id: departmentId,
+      status: effects.moduleStatus,
+      completion_source: 'student_verified',
+      completed_series_id: effects.moduleStatus === 'completed' ? seriesId : null,
+      knec_index_number: knecIndexNumber,
+      resit_paper_codes: effects.resitPaperCodes,
+      notes: trimmedReviewNotes ?? submission.student_notes ?? null,
+      updated_by: profile.id,
+      updated_at: nowIso,
+    },
+    { onConflict: 'student_id,module_id' },
+  );
+
+  if (modStatusErr) {
+    return { status: 'error', message: `Failed updating module status: ${modStatusErr.message}` };
+  }
+
+  // 5. Mark submission approved with final verified values
+  const { error: approveErr } = await admin
+    .from('student_knec_detail_submissions')
+    .update({
+      series_id: seriesId,
+      series_month: seriesMonth,
+      series_year: seriesYear,
+      knec_index_number: knecIndexNumber,
+      sitting_outcome: sittingOutcome,
+      failed_paper_codes: effects.resitPaperCodes,
+      approval_status: 'approved',
+      review_notes: trimmedReviewNotes,
+      reviewed_by: profile.id,
+      reviewed_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('id', submission.id)
+    .eq('department_id', departmentId);
+
+  if (approveErr) {
+    return { status: 'error', message: `Applied updates, but failed closing submission: ${approveErr.message}` };
+  }
+
+  revalidatePath('/assessment/knec');
+  revalidatePath('/student/knec');
+  return {
+    status: 'success',
+    message: `Verified & approved KNEC sitting (${seriesMonth} ${seriesYear}) for index ${knecIndexNumber}.`,
   };
 }

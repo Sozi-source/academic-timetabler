@@ -564,15 +564,13 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
 
       {/* Pending Student Approvals Alert */}
       {pendingSubmissionsCount > 0 && activeTab !== 'approvals' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
-            <span>
-              <strong>{pendingSubmissionsCount}</strong> student KNEC detail update{pendingSubmissionsCount === 1 ? '' : 's'} awaiting your verification and approval.
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3 py-2 text-[11px] text-amber-950">
+          <div className="flex items-center gap-1.5 font-semibold">
+            <ShieldCheck className="size-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>{pendingSubmissionsCount} student KNEC update{pendingSubmissionsCount === 1 ? '' : 's'} pending approval</span>
           </div>
-          <Button type="button" size="sm" onClick={() => setActiveTab('approvals')} className="h-7 px-3 text-[11px]">
-            Review Approvals
+          <Button type="button" size="sm" onClick={() => setActiveTab('approvals')} className="h-7 px-2.5 text-[11px]">
+            Review
           </Button>
         </div>
       ) : null}

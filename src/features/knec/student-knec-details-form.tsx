@@ -4,7 +4,6 @@ import { useActionState, useId, useMemo, useRef, useState, useTransition } from 
 import {
   CheckCircle2,
   Clock,
-  FileEdit,
   RefreshCw,
   Trash2,
   XCircle,
@@ -42,15 +41,15 @@ function approvalBadgeVariant(status: StudentKnecDetailSubmission['approvalStatu
 }
 
 function approvalLabel(status: StudentKnecDetailSubmission['approvalStatus']) {
-  if (status === 'approved') return 'Approved by HOD';
+  if (status === 'approved') return 'Approved';
   if (status === 'rejected') return 'Rejected';
-  return 'Pending HOD Verification';
+  return 'Pending';
 }
 
 function outcomeLabel(outcome: KnecSittingOutcome) {
-  if (outcome === 'passed') return 'Passed all units';
-  if (outcome === 'referred') return 'Referred / Failed units';
-  return 'Sat · Awaiting results';
+  if (outcome === 'passed') return 'Passed All';
+  if (outcome === 'referred') return 'Referred';
+  return 'Awaiting Results';
 }
 
 export function StudentKnecDetailsForm({
@@ -137,7 +136,7 @@ export function StudentKnecDetailsForm({
   function handleClientValidation(e: React.FormEvent<HTMLFormElement>) {
     if (sittingOutcome === 'referred' && checkedFailedCodes.length === 0) {
       e.preventDefault();
-      setClientError('Please check at least one unit/paper you were referred or failed in.');
+      setClientError('Select at least one failed unit.');
       firstPaperCheckboxRef.current?.focus();
       return;
     }
@@ -145,32 +144,30 @@ export function StudentKnecDetailsForm({
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 id={headingId} className="text-sm font-bold text-text-primary flex items-center gap-2">
-          <FileEdit className="size-4 text-primary" aria-hidden="true" />
-          <span>Update KNEC Sitting &amp; Failed Papers</span>
+    <div className="space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={headingId} className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+          KNEC Sitting Record
         </h2>
-        <p className="text-xs text-text-muted mt-0.5">
-          Record when you sat a KNEC module (March, July, or November), your exam index number, and any referred/failed units. Your HOD will verify and approve before records update.
-        </p>
+        <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+          HOD Verified
+        </span>
       </div>
 
       {summary.modules.length === 0 ? (
-        <p className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-text-muted">
-          No KNEC modules are configured for your programme track yet. Contact your HOD.
+        <p className="rounded-lg border border-border bg-surface-subtle p-2.5 text-[11px] text-text-muted">
+          No KNEC modules configured for your track.
         </p>
       ) : (
         <form
           action={formAction}
           onSubmit={handleClientValidation}
           aria-labelledby={headingId}
-          className="space-y-4"
+          className="space-y-3"
         >
-          {/* Module selector */}
           <div className="space-y-1">
-            <label htmlFor={moduleSelectId} className="block text-xs font-bold text-text-primary">
-              KNEC Module <span aria-hidden="true">*</span>
+            <label htmlFor={moduleSelectId} className="block text-[11px] font-semibold text-text-secondary">
+              Module <span aria-hidden="true">*</span>
             </label>
             <select
               id={moduleSelectId}
@@ -178,7 +175,7 @@ export function StudentKnecDetailsForm({
               required
               value={selectedModule?.module.id ?? ''}
               onChange={(e) => handleModuleChange(e.target.value)}
-              className="h-11 w-full rounded-lg border border-border bg-white px-3 text-xs font-semibold text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="h-9 w-full rounded-lg border border-border bg-white px-2.5 text-xs font-medium text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               {summary.modules.map((item) => (
                 <option key={item.module.id} value={item.module.id}>
@@ -188,13 +185,12 @@ export function StudentKnecDetailsForm({
             </select>
           </div>
 
-          {/* Sitting Month (Radio buttons: 3 options) + Year */}
-          <div className="grid gap-3 sm:grid-cols-12 items-start">
-            <fieldset className="sm:col-span-8 space-y-1.5">
-              <legend className="text-xs font-bold text-text-primary">
-                Exam Sitting Month <span aria-hidden="true">*</span>
+          <div className="grid gap-2.5 sm:grid-cols-12 items-end">
+            <fieldset className="sm:col-span-8 space-y-1">
+              <legend className="text-[11px] font-semibold text-text-secondary">
+                Sitting Month <span aria-hidden="true">*</span>
               </legend>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 {KNEC_SITTING_MONTHS.map((month) => {
                   const id = `knec-month-${month.toLowerCase()}`;
                   const checked = seriesMonth === month;
@@ -202,7 +198,7 @@ export function StudentKnecDetailsForm({
                     <label
                       key={month}
                       htmlFor={id}
-                      className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition ${
+                      className={`flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition ${
                         checked
                           ? 'border-primary bg-primary-soft text-primary-deep'
                           : 'border-border bg-white text-text-primary hover:bg-surface-subtle'
@@ -215,17 +211,17 @@ export function StudentKnecDetailsForm({
                         value={month}
                         checked={checked}
                         onChange={() => setSeriesMonth(month)}
-                        className="size-3.5 accent-[#0b4f4a]"
+                        className="size-3 accent-[#0b4f4a]"
                       />
-                      <span>{month}</span>
+                      <span>{month.slice(0, 3)}</span>
                     </label>
                   );
                 })}
               </div>
             </fieldset>
 
-            <div className="sm:col-span-4 space-y-1.5">
-              <label htmlFor={yearSelectId} className="block text-xs font-bold text-text-primary">
+            <div className="sm:col-span-4 space-y-1">
+              <label htmlFor={yearSelectId} className="block text-[11px] font-semibold text-text-secondary">
                 Year <span aria-hidden="true">*</span>
               </label>
               <select
@@ -234,7 +230,7 @@ export function StudentKnecDetailsForm({
                 required
                 value={seriesYear}
                 onChange={(e) => setSeriesYear(Number(e.target.value))}
-                className="h-11 w-full rounded-lg border border-border bg-white px-2.5 text-xs font-mono font-bold text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="h-9 w-full rounded-lg border border-border bg-white px-2 text-xs font-mono font-semibold text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {yearOptions.map((year) => (
                   <option key={year} value={year}>
@@ -245,10 +241,9 @@ export function StudentKnecDetailsForm({
             </div>
           </div>
 
-          {/* KNEC Index Number */}
           <div className="space-y-1">
-            <label htmlFor={indexInputId} className="block text-xs font-bold text-text-primary">
-              KNEC Index Number for that Exam <span aria-hidden="true">*</span>
+            <label htmlFor={indexInputId} className="block text-[11px] font-semibold text-text-secondary">
+              KNEC Index No. <span aria-hidden="true">*</span>
             </label>
             <input
               id={indexInputId}
@@ -263,33 +258,20 @@ export function StudentKnecDetailsForm({
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              className="h-11 w-full rounded-lg border border-border bg-white px-3 text-sm font-mono text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="h-9 w-full rounded-lg border border-border bg-white px-2.5 text-xs font-mono text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
-          {/* Sitting Outcome */}
-          <fieldset className="space-y-2 rounded-xl border border-border bg-surface-subtle/40 p-3">
-            <legend className="px-1 text-xs font-bold text-text-primary">
-              Exam Result Status <span aria-hidden="true">*</span>
+          <fieldset className="space-y-1.5">
+            <legend className="text-[11px] font-semibold text-text-secondary">
+              Result <span aria-hidden="true">*</span>
             </legend>
-            <div className="space-y-1.5">
+            <div className="grid gap-1.5 sm:grid-cols-3">
               {(
                 [
-                  {
-                    value: 'passed' as const,
-                    label: 'Passed all units in this module',
-                    hint: 'You cleared all papers and are ready for the next module.',
-                  },
-                  {
-                    value: 'referred' as const,
-                    label: 'Referred / Failed some units',
-                    hint: 'Mark the failed units below so you can book those resit papers first.',
-                  },
-                  {
-                    value: 'awaiting_results' as const,
-                    label: 'Sat examination · Awaiting results',
-                    hint: 'Results for this sitting have not been released yet.',
-                  },
+                  { value: 'passed' as const, label: 'Passed All' },
+                  { value: 'referred' as const, label: 'Referred / Fail' },
+                  { value: 'awaiting_results' as const, label: 'Awaiting Results' },
                 ] as const
               ).map((opt) => {
                 const radioId = `outcome-${opt.value}`;
@@ -298,10 +280,10 @@ export function StudentKnecDetailsForm({
                   <label
                     key={opt.value}
                     htmlFor={radioId}
-                    className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 transition ${
+                    className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
                       checked
-                        ? 'border-primary bg-primary-soft/60'
-                        : 'border-border bg-white hover:bg-surface-subtle'
+                        ? 'border-primary bg-primary-soft/70 text-primary-deep'
+                        : 'border-border bg-white text-text-primary hover:bg-surface-subtle'
                     }`}
                   >
                     <input
@@ -314,42 +296,37 @@ export function StudentKnecDetailsForm({
                         setSittingOutcome(opt.value);
                         setClientError(null);
                       }}
-                      className="mt-0.5 size-4 shrink-0 accent-[#0b4f4a]"
+                      className="size-3.5 shrink-0 accent-[#0b4f4a]"
                     />
-                    <span className="block">
-                      <span className="block text-xs font-bold text-text-primary">{opt.label}</span>
-                      <span className="block text-[11px] text-text-muted">{opt.hint}</span>
-                    </span>
+                    <span className="truncate">{opt.label}</span>
                   </label>
                 );
               })}
             </div>
           </fieldset>
 
-          {/* Referred / Failed Units Checkboxes */}
           {sittingOutcome === 'referred' ? (
             <fieldset
               aria-describedby={clientError ? failedErrorId : undefined}
-              className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/50 p-3"
+              className="space-y-1.5 rounded-lg border border-amber-300 bg-amber-50/40 p-2.5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <legend className="text-xs font-bold text-amber-950">
-                  Mark Failed / Referred Units ({checkedFailedCodes.length} of {modulePapers.length} selected){' '}
-                  <span aria-hidden="true">*</span>
+              <div className="flex items-center justify-between gap-2">
+                <legend className="text-[11px] font-bold text-amber-950">
+                  Failed Units ({checkedFailedCodes.length}/{modulePapers.length}) <span aria-hidden="true">*</span>
                 </legend>
                 <button
                   type="button"
                   onClick={toggleAllModulePapers}
-                  className="inline-flex h-7 items-center rounded-md border border-amber-300 bg-white px-2 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                  className="inline-flex h-6 items-center rounded border border-amber-300 bg-white px-2 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
                 >
                   {modulePapers.length > 0 &&
                   modulePapers.every((p) => checkedFailedCodes.includes(p.paperCode))
-                    ? 'Clear All'
-                    : 'Select All'}
+                    ? 'Clear'
+                    : 'All'}
                 </button>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="divide-y divide-border-soft rounded-md border border-border bg-white">
                 {modulePapers.map((paper, idx) => {
                   const cbId = `refer-${paper.paperCode.replace(/[^a-zA-Z0-9]/g, '-')}`;
                   const isChecked = checkedFailedCodes.includes(paper.paperCode);
@@ -357,10 +334,8 @@ export function StudentKnecDetailsForm({
                     <label
                       key={paper.id}
                       htmlFor={cbId}
-                      className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 transition ${
-                        isChecked
-                          ? 'border-amber-500 bg-white'
-                          : 'border-border bg-white/90 hover:bg-white'
+                      className={`flex min-h-9 cursor-pointer items-start gap-2 px-2.5 py-1.5 transition ${
+                        isChecked ? 'bg-amber-50/70' : 'hover:bg-surface-subtle'
                       }`}
                     >
                       <input
@@ -372,11 +347,11 @@ export function StudentKnecDetailsForm({
                         checked={isChecked}
                         aria-invalid={clientError ? 'true' : undefined}
                         onChange={() => toggleFailedPaper(paper.paperCode)}
-                        className="mt-0.5 size-4 shrink-0 rounded border-slate-400 accent-[#0b4f4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00756a]"
+                        className="mt-0.5 size-3.5 shrink-0 rounded border-slate-400 accent-[#0b4f4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00756a]"
                       />
-                      <span className="text-xs text-text-primary leading-snug">
+                      <span className="text-[11px] text-text-primary leading-snug">
                         <span className="font-mono font-bold">{paper.paperCode}</span>{' '}
-                        <span>{paper.paperName}</span>
+                        <span className="text-text-secondary">{paper.paperName}</span>
                       </span>
                     </label>
                   );
@@ -384,32 +359,31 @@ export function StudentKnecDetailsForm({
               </div>
 
               {clientError ? (
-                <p id={failedErrorId} className="text-xs font-semibold text-rose-700" role="alert">
+                <p id={failedErrorId} className="text-[11px] font-semibold text-rose-700" role="alert">
                   {clientError}
                 </p>
               ) : null}
             </fieldset>
           ) : null}
 
-          {/* Optional notes */}
           <div className="space-y-1">
-            <label htmlFor={notesInputId} className="block text-xs font-bold text-text-primary">
-              Additional Remarks (Optional)
+            <label htmlFor={notesInputId} className="block text-[11px] font-semibold text-text-secondary">
+              Notes (Optional)
             </label>
-            <textarea
+            <input
               id={notesInputId}
               name="studentNotes"
-              rows={2}
+              type="text"
               maxLength={400}
-              placeholder="e.g. Sat at main centre, slip reference, or any note for HOD..."
-              className="w-full rounded-lg border border-border bg-white px-3 py-2 text-xs text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="Optional note"
+              className="h-9 w-full rounded-lg border border-border bg-white px-2.5 text-xs text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
           <div aria-live="polite">
             {state.status !== 'idle' && state.message ? (
               <div
-                className={`rounded-lg border px-3 py-2.5 text-xs font-semibold ${
+                className={`rounded-lg border px-2.5 py-2 text-[11px] font-semibold ${
                   state.status === 'success'
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                     : 'border-rose-200 bg-rose-50 text-rose-900'
@@ -419,47 +393,43 @@ export function StudentKnecDetailsForm({
               </div>
             ) : null}
             {withdrawFeedback ? (
-              <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800">
+              <div className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800">
                 {withdrawFeedback}
               </div>
             ) : null}
           </div>
 
-          <Button type="submit" disabled={isPending} className="w-full h-11 font-bold">
+          <Button type="submit" disabled={isPending} className="w-full h-9 text-xs font-bold">
             {isPending ? (
               <>
-                <RefreshCw className="size-4 animate-spin" aria-hidden="true" />
-                <span>Submitting for Verification...</span>
+                <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
+                <span>Submitting...</span>
               </>
             ) : (
-              'Submit KNEC Details for HOD Approval'
+              'Submit for Approval'
             )}
           </Button>
         </form>
       )}
 
-      {/* Submission History */}
       {submissions.length > 0 ? (
-        <div className="border-t border-border pt-4 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-            My Submitted KNEC Updates ({submissions.length})
+        <div className="border-t border-border pt-3 space-y-2">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Submitted ({submissions.length})
           </h3>
-          <div className="space-y-2">
+          <div className="divide-y divide-border-soft rounded-lg border border-border bg-white">
             {submissions.map((sub) => (
-              <div
-                key={sub.id}
-                className="rounded-xl border border-border bg-surface-subtle/50 p-3 space-y-1.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
+              <div key={sub.id} className="px-2.5 py-2 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     {sub.approvalStatus === 'approved' ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                      <CheckCircle2 className="size-3 text-emerald-700 shrink-0" aria-hidden="true" />
                     ) : sub.approvalStatus === 'rejected' ? (
-                      <XCircle className="size-3.5 text-rose-700 shrink-0" aria-hidden="true" />
+                      <XCircle className="size-3 text-rose-700 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Clock className="size-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                      <Clock className="size-3 text-amber-700 shrink-0" aria-hidden="true" />
                     )}
-                    <span className="text-xs font-extrabold text-text-primary">
+                    <span className="truncate text-[11px] font-bold text-text-primary">
                       {sub.moduleCode} · {sub.seriesName}
                     </span>
                   </div>
@@ -468,25 +438,18 @@ export function StudentKnecDetailsForm({
                   </Badge>
                 </div>
 
-                <div className="text-[11px] text-text-secondary space-y-0.5">
-                  <p>
-                    Index No.: <span className="font-mono font-bold text-text-primary">{sub.knecIndexNumber}</span> ·{' '}
-                    <span>{outcomeLabel(sub.sittingOutcome)}</span>
-                  </p>
-                  {sub.failedPaperCodes.length > 0 ? (
-                    <p className="font-semibold text-amber-900">
-                      Referred units: <span className="font-mono">{sub.failedPaperCodes.join(', ')}</span>
-                    </p>
-                  ) : null}
-                  {sub.reviewNotes ? (
-                    <p className="text-text-muted">
-                      HOD note: <em>{sub.reviewNotes}</em>
-                    </p>
-                  ) : null}
-                </div>
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-text-secondary">
+                  <span>
+                    <span className="font-mono font-semibold text-text-primary">{sub.knecIndexNumber}</span> ·{' '}
+                    {outcomeLabel(sub.sittingOutcome)}
+                    {sub.failedPaperCodes.length > 0 ? (
+                      <span className="font-mono font-semibold text-amber-900">
+                        {' '}({sub.failedPaperCodes.join(', ')})
+                      </span>
+                    ) : null}
+                  </span>
 
-                {sub.approvalStatus === 'pending' ? (
-                  <div className="pt-1 flex justify-end">
+                  {sub.approvalStatus === 'pending' ? (
                     <button
                       type="button"
                       disabled={isWithdrawing}
@@ -496,12 +459,16 @@ export function StudentKnecDetailsForm({
                           setWithdrawFeedback(res.message);
                         });
                       }}
-                      className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 hover:border-rose-200 disabled:opacity-50"
+                      className="inline-flex h-6 items-center gap-1 rounded border border-border bg-surface-subtle px-1.5 text-[10px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 hover:border-rose-200 disabled:opacity-50"
                     >
-                      <Trash2 className="size-3" aria-hidden="true" />
+                      <Trash2 className="size-2.5" aria-hidden="true" />
                       <span>Withdraw</span>
                     </button>
-                  </div>
+                  ) : null}
+                </div>
+
+                {sub.reviewNotes ? (
+                  <p className="text-[10px] text-text-muted">Note: {sub.reviewNotes}</p>
                 ) : null}
               </div>
             ))}

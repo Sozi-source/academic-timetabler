@@ -297,68 +297,68 @@ export function StudentKnecBookingClient({
   return (
     <div className="space-y-6">
       {/* Header Overview */}
-      <Card className="p-4 sm:p-5 border-border shadow-2xs print:hidden">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
-          <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-              <Award className="size-5" aria-hidden="true" />
+      <Card className="p-3.5 sm:p-4 border-border shadow-2xs print:hidden">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <Award className="size-4" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-base font-extrabold text-text-primary">
+              <h1 className="text-sm font-extrabold text-text-primary">
                 KNEC Examination Booking &amp; Progress
               </h1>
-              <p className="text-xs text-text-muted mt-0.5">{summary.equivalentTrackLabel}</p>
+              <p className="text-[11px] text-text-muted">{summary.equivalentTrackLabel}</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={summary.overallStatus === 'completed' ? 'success' : 'institutional'}>
-              {summary.completedCount} / {summary.requiredCount} Modules Completed ({summary.completionPercent}%)
+              {summary.completedCount}/{summary.requiredCount} Modules ({summary.completionPercent}%)
             </Badge>
             {summary.knecIndexNumber ? (
-              <Badge variant="neutral">KNEC Index: {summary.knecIndexNumber}</Badge>
+              <Badge variant="neutral">Index: {summary.knecIndexNumber}</Badge>
             ) : null}
           </div>
         </div>
 
         {/* Module Roadmap Strip */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {summary.modules.map((item) => (
             <div
               key={item.module.id}
-              className="rounded-xl border border-border bg-surface-subtle/60 p-3 flex flex-col justify-between gap-2"
+              className="rounded-lg border border-border bg-surface-subtle/60 p-2.5 flex flex-col justify-between gap-1.5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-extrabold text-text-primary">{item.module.moduleCode}</p>
-                  <p className="text-[11px] text-text-muted line-clamp-2 mt-0.5">{item.module.title}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-text-primary font-mono">{item.module.moduleCode}</p>
+                  <p className="text-[11px] text-text-muted line-clamp-1 mt-0.5">{item.module.title}</p>
                 </div>
                 <Badge variant={moduleBadgeVariant(item.status)}>
                   {moduleStatusLabel(item.status)}
                 </Badge>
               </div>
-              <div className="text-[11px] text-text-secondary">
+              <div className="text-[10px] text-text-secondary">
                 {pendingByModuleId.has(item.module.id) ? (
-                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 mb-0.5">
-                    <Clock className="size-3" aria-hidden="true" />
-                    <span>Update pending HOD approval</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 mr-1.5">
+                    <Clock className="size-2.5" aria-hidden="true" />
+                    <span>Pending Approval</span>
                   </span>
                 ) : null}
                 {item.module.requirementRole === 'prerequisite_cert' ? (
-                  <span className="font-semibold text-amber-700 block">Certificate Prerequisite</span>
+                  <span className="font-semibold text-amber-700 block">Cert Prerequisite</span>
                 ) : item.module.requirementRole === 'transition_core' ? (
-                  <span className="font-semibold text-primary block">Diploma Transition Core</span>
+                  <span className="font-semibold text-primary block">Transition Core</span>
                 ) : null}
                 {item.status === 'resit' && item.resitPaperCodes.length > 0 ? (
-                  <span className="font-semibold text-amber-800">
-                    Resit papers: {item.resitPaperCodes.join(', ')}
+                  <span className="font-semibold font-mono text-amber-800">
+                    Resit: {item.resitPaperCodes.join(', ')}
                   </span>
                 ) : item.activeSeriesName ? (
-                  <span>Booked for {item.activeSeriesName}</span>
+                  <span>Booked · {item.activeSeriesName}</span>
                 ) : item.completedSeriesName ? (
-                  <span>Passed in {item.completedSeriesName}</span>
+                  <span>Passed · {item.completedSeriesName}</span>
                 ) : (
-                  <span>{item.module.papers.length} examination papers</span>
+                  <span>{item.module.papers.length} papers</span>
                 )}
               </div>
             </div>
@@ -391,21 +391,21 @@ export function StudentKnecBookingClient({
       ) : null}
 
       {/* Main Layout: Left Booking / Update Panel, Right History + Clearance PDF */}
-      <div className="xl:grid xl:grid-cols-12 xl:gap-6 space-y-6 xl:space-y-0">
+      <div className="xl:grid xl:grid-cols-12 xl:gap-5 space-y-5 xl:space-y-0">
         {/* Booking & Update Details Panel */}
-        <div className="xl:col-span-5 print:hidden space-y-4">
-          <Card className="p-4 sm:p-5 border-border shadow-2xs space-y-4">
+        <div className="xl:col-span-5 print:hidden space-y-3">
+          <Card className="p-3.5 sm:p-4 border-border shadow-2xs space-y-3.5">
             <div
               role="tablist"
               aria-label="KNEC student actions"
-              className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"
+              className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={leftTab === 'book'}
                 onClick={() => setLeftTab('book')}
-                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-bold transition ${
                   leftTab === 'book'
                     ? 'bg-white text-text-primary shadow-2xs'
                     : 'text-text-muted hover:text-text-primary'
@@ -419,7 +419,7 @@ export function StudentKnecBookingClient({
                 role="tab"
                 aria-selected={leftTab === 'update'}
                 onClick={() => setLeftTab('update')}
-                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-bold transition ${
                   leftTab === 'update'
                     ? 'bg-white text-text-primary shadow-2xs'
                     : 'text-text-muted hover:text-text-primary'
@@ -439,26 +439,10 @@ export function StudentKnecBookingClient({
               <StudentKnecDetailsForm summary={summary} submissions={submissions} />
             ) : (
               <div>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary-soft/40 px-3 py-2">
-                  <p className="text-[11px] text-text-secondary">
-                    Already sat a KNEC module or have referred papers?
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setLeftTab('update')}
-                    className="text-[11px] font-bold text-primary hover:underline"
-                  >
-                    Update KNEC Details &rarr;
-                  </button>
-                </div>
-
-                <h2 id={formHeadingId} className="text-sm font-bold text-text-primary flex items-center gap-2">
-                  <ClipboardList className="size-4 text-primary" aria-hidden="true" />
+                <h2 id={formHeadingId} className="text-xs font-bold uppercase tracking-wider text-text-secondary flex items-center gap-1.5">
+                  <ClipboardList className="size-3.5 text-primary" aria-hidden="true" />
                   <span>Book Exam Series</span>
                 </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  Select a series and papers.
-                </p>
 
             {openSeries.length === 0 ? (
               <div className="mt-4">

@@ -1,3 +1,37 @@
+### 2026-12-10: Unified KNEC Student Progress & Records Across CHN/CND -> DHNT/DNDT Transitions
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261210010000_unify_knec_transition_records.sql`):**
+  - Added nullable `previous_student_id` (`uuid references public.students(id) on delete set null`) with an index on `public.students` to explicitly link `DHNT`/`DNDT` transition records to their prior `CHN`/`CND` certificate records while preserving both rows in `students`.
+  - Deterministically backfilled `previous_student_id` across matched `CHN`/`CND` -> `DHNT`/`DNDT` pairs in `HND` (including middle-name/spelling variations such as `DNDT/J-7086/IC/26` `MAGHANGA, JOSTINAH` <-> `CHN/J-2964/IC/24` `MAGHANGA, WARIGHE JOSTINAH`, `DNDT/J-7021/IC/26` <-> `CHN/M-1847/IC/23`, and `DHNT/M-3737/IC/24` <-> `CHN/M-003/IC/21`).
+  - Repaired Jostinah (`CHN/J-2964/IC/24` & `DNDT/J-7086/IC/26`) so `1905/1` and `1905/2` are `completed` (`2/2 completed` on CHN, and DNDT picks up at `2916/2` and `2916/3`), reconciled stale omitted-baseline `"Baseline completed"` rows on `CHN`/`CND` records whose linked `DHNT`/`DNDT` record has explicit pending/booked/resit `1905` statuses, and synced `manual_override` / `knec_index_number` values across linked pairs.
+- **KNEC Transition Unification Engine & Sync (`src/features/knec/`):**
+  - Added `src/features/knec/unification.ts` (`buildUnifiedTransitionGroups`, `mergeUnifiedStoredStatuses`, `mergeUnifiedBookings`, `mergeUnifiedKnecIndexNumber`, `mergeUnifiedBiodataFields`) and `src/features/knec/transition-sync.ts` (with graceful `previous_student_id` fallback if queried before migration push).
+  - Updated `src/features/knec/domain.ts`, `src/features/knec/types.ts`, `src/features/knec/queries.ts`, and `src/features/knec/due-forecast.ts` so `getStudentKnecPortalData` and `getHodKnecDashboardData` unify shared `1905/1` & `1905/2` statuses, KNEC bookings, index numbers, and biodata across linked records, prevent stale submitted bookings for completed modules from trapping students, and avoid double-forecasting superseded `CHN`/`CND` rows in `computeKnecDueCandidates`.
+  - Updated `src/features/knec/actions.ts`, `src/features/knec/student-actions.ts`, `src/features/knec/historical-import.ts`, and `src/features/knec/index-import.ts` to keep shared `1905` statuses and KNEC index numbers synchronized across linked `CHN`/`CND` <-> `DHNT`/`DNDT` rows on HOD edits, booking results, student submissions, historical workbook imports (preventing false omitted-baseline completion on `CHN` when the student appeared under `DHNT`/`DNDT`), and bulk index uploads.
+- **HOD Console & Student Portal UI:**
+  - Updated `src/features/knec/hod-knec-console.tsx` and `src/features/knec/student-knec-booking-client.tsx` to display the unified transition link banner, `Unified from <admissionNumber>` module source attribution, and avoid duplicate cross-row booking entries in `Series & Bookings` and Clearance Form previews.
+- **Manual Follow-up:** Apply `supabase/migrations/20261210010000_unify_knec_transition_records.sql` to the Supabase database (`supabase db push` / SQL editor).
+
+**Added / Modified:**
+- `supabase/migrations/20261210010000_unify_knec_transition_records.sql`
+- `src/features/knec/unification.ts`
+- `src/features/knec/transition-sync.ts`
+- `src/features/knec/types.ts`
+- `src/features/knec/domain.ts`
+- `src/features/knec/due-forecast.ts`
+- `src/features/knec/queries.ts`
+- `src/features/knec/actions.ts`
+- `src/features/knec/student-actions.ts`
+- `src/features/knec/historical-import.ts`
+- `src/features/knec/index-import.ts`
+- `src/features/knec/hod-knec-console.tsx`
+- `src/features/knec/student-knec-booking-client.tsx`
+- `src/tests/knec-transition-unification.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-09: Student KNEC Sitting & Referred-Paper Updates with HOD Verification Approval
 
 **Summary:**

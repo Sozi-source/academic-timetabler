@@ -12,6 +12,20 @@ import {
   type StoredModuleStatusInput,
 } from './domain';
 import { compareKnecSeriesDesc, type KnecSittingMonth } from './submissions';
+import {
+  fetchDepartmentStudentsForKnec,
+  resolveUnifiedPeerForStudent,
+  toTransitionMatchInputs,
+} from './transition-sync';
+import {
+  buildUnifiedTransitionGroups,
+  isSharedTransitionModuleCode,
+  mergeUnifiedBiodataFields,
+  mergeUnifiedBookings,
+  mergeUnifiedKnecIndexNumber,
+  mergeUnifiedStoredStatuses,
+  type StoredStatusWithMeta,
+} from './unification';
 import type {
   KnecBookingFormContext,
   KnecBookingPaperRecord,
@@ -26,6 +40,7 @@ import type {
   KnecPaperResultStatus,
   KnecSittingOutcome,
   KnecSubmissionApprovalStatus,
+  LinkedKnecTransitionRecord,
   StudentKnecDetailSubmission,
   StudentKnecSummary,
 } from './types';
@@ -99,6 +114,7 @@ interface StoredStatusRow {
   knec_index_number: string | null;
   resit_paper_codes: string[] | null;
   notes: string | null;
+  updated_at?: string | null;
 }
 
 interface DetailSubmissionRow {
@@ -383,14 +399,21 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
   const departmentId = String(stuRow.department_id ?? dept?.id ?? '');
   if (!departmentId) return null;
 
+  const { link, peerRow, sharedModuleIds } = await resolveUnifiedPeerForStudent(
+    admin,
+    departmentId,
+    studentId,
+  );
+  const unifiedStudentIds = peerRow ? [studentId, peerRow.id] : [studentId];
+
   const [catalog, storedRows, bookingRows, bookingPaperRows, submissionRows] = await Promise.all([
     loadDepartmentKnecCatalog(admin, departmentId),
     fetchAll<StoredStatusRow>(
       () =>
         admin
           .from('student_knec_module_statuses')
-          .select('student_id,module_id,status,completion_source,completed_series_id,knec_index_number,resit_paper_codes,notes')
-          .eq('student_id', studentId)
+          .select('student_id,module_id,status,completion_source,completed_series_id,knec_index_number,resit_paper_codes,notes,updated_at')
+          .in('student_id', unifiedStudentIds)
           .order('module_id', { ascending: true }),
       'student KNEC statuses',
     ),
@@ -399,7 +422,7 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
         admin
           .from('student_knec_bookings')
           .select('id,student_id,series_id,knec_index_number,booking_type,booking_status,clearance_ref,submitted_at,hod_cleared_at,notes,created_at')
-          .eq('student_id', studentId)
+          .in('student_id', unifiedStudentIds)
           .order('created_at', { ascending: false }),
       'student KNEC bookings',
     ),
@@ -408,7 +431,7 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
         admin
           .from('student_knec_booking_papers')
           .select('id,booking_id,student_id,series_id,module_id,paper_id,paper_code,paper_name,is_resit,paper_status,grade,remarks')
-          .eq('student_id', studentId)
+          .in('student_id', unifiedStudentIds)
           .order('paper_code', { ascending: true }),
       'student KNEC papers',
     ),
@@ -417,7 +440,7 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
         admin
           .from('student_knec_detail_submissions')
           .select('id,student_id,module_id,series_id,series_month,series_year,knec_index_number,sitting_outcome,failed_paper_codes,student_notes,approval_status,review_notes,reviewed_at,submitted_at')
-          .eq('student_id', studentId)
+          .in('student_id', unifiedStudentIds)
           .order('submitted_at', { ascending: false }),
       'student KNEC detail submissions',
     ),
@@ -425,17 +448,43 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
 
   const progCode = (prog?.code ?? '').trim().toUpperCase();
   const seriesMap = new Map(catalog.series.map((s) => [s.id, s]));
-  const bookings = hydrateBookings(bookingRows, bookingPaperRows, seriesMap, catalog.moduleCodeById);
+  const allUnifiedBookings = hydrateBookings(
+    bookingRows,
+    bookingPaperRows,
+    seriesMap,
+    catalog.moduleCodeById,
+  );
+  const primaryBookings = allUnifiedBookings.filter((b) => b.studentId === studentId);
+  const peerBookings = peerRow
+    ? allUnifiedBookings.filter((b) => b.studentId === peerRow.id)
+    : [];
+  const bookings = mergeUnifiedBookings(primaryBookings, peerBookings);
   const modulesForProg = catalog.modulesByProgCode.get(progCode) ?? [];
 
-  const storedInputs: StoredModuleStatusInput[] = storedRows.map((row) => ({
+  const toStoredMeta = (row: StoredStatusRow): StoredStatusWithMeta => ({
+    studentId: row.student_id,
     moduleId: row.module_id,
     status: row.status,
     completionSource: row.completion_source,
-    completedSeriesName: row.completed_series_id ? seriesMap.get(row.completed_series_id)?.seriesName ?? null : null,
+    completedSeriesName: row.completed_series_id
+      ? seriesMap.get(row.completed_series_id)?.seriesName ?? null
+      : null,
     resitPaperCodes: row.resit_paper_codes ?? [],
     notes: row.notes,
-  }));
+    updatedAt: row.updated_at ?? null,
+  });
+
+  const primaryStored = storedRows.filter((r) => r.student_id === studentId).map(toStoredMeta);
+  const peerStored = peerRow
+    ? storedRows.filter((r) => r.student_id === peerRow.id).map(toStoredMeta)
+    : [];
+
+  const storedInputs = mergeUnifiedStoredStatuses({
+    primaryStatuses: primaryStored,
+    peerStatuses: peerStored,
+    peerAdmissionNumber: peerRow?.admission_number ?? null,
+    sharedModuleIds,
+  });
 
   const progress = deriveStudentKnecProgress({
     modules: modulesForProg,
@@ -443,13 +492,40 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
     bookings,
   });
 
-  const latestBookingIndex = bookings.find((b) => Boolean(b.knecIndexNumber))?.knecIndexNumber ?? null;
-  const missingProfileFields = getMissingKnecBiodataFields({
-    kcseIndexNumber: stuRow.kcse_index_number as string | null,
-    nationalIdNumber: stuRow.national_id_number as string | null,
-    phoneNumber: stuRow.phone_number as string | null,
-    birthCertificateEntryNumber: stuRow.birth_certificate_entry_number as string | null,
-  });
+  const effectiveIndex = mergeUnifiedKnecIndexNumber(
+    stuRow.knec_index_number as string | null,
+    peerRow?.knec_index_number,
+    bookings,
+  );
+  const unifiedBiodata = mergeUnifiedBiodataFields(
+    {
+      kcseIndexNumber: stuRow.kcse_index_number as string | null,
+      nationalIdNumber: stuRow.national_id_number as string | null,
+      phoneNumber: stuRow.phone_number as string | null,
+      birthCertificateEntryNumber: stuRow.birth_certificate_entry_number as string | null,
+    },
+    peerRow
+      ? {
+          kcseIndexNumber: peerRow.kcse_index_number,
+          nationalIdNumber: peerRow.national_id_number,
+          phoneNumber: peerRow.phone_number,
+          birthCertificateEntryNumber: peerRow.birth_certificate_entry_number,
+        }
+      : null,
+  );
+  const missingProfileFields = getMissingKnecBiodataFields(unifiedBiodata);
+
+  const peerProg = peerRow ? one(peerRow.programme) : null;
+  const linkedTransitionRecord: LinkedKnecTransitionRecord | null =
+    link && peerRow
+      ? {
+          studentId: peerRow.id,
+          admissionNumber: peerRow.admission_number,
+          programmeCode: (peerProg?.code ?? '').trim().toUpperCase(),
+          fullName: peerRow.full_name,
+          relationship: link.relationship,
+        }
+      : null;
 
   const summary: StudentKnecSummary = {
     studentId: String(stuRow.id),
@@ -463,8 +539,15 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
     cohortName: currentCohort?.name ?? admissionCohort?.name ?? null,
     lifecycleStatus: String(stuRow.lifecycle_status ?? ''),
     academicPhase: String(stuRow.academic_phase ?? ''),
-    knecIndexNumber: (stuRow.knec_index_number as string | null) ?? latestBookingIndex,
+    knecIndexNumber: effectiveIndex,
     missingProfileFields,
+    linkedTransitionRecord,
+    supersededByTransitionStudentId:
+      link?.relationship === 'transition_diploma' &&
+      peerRow &&
+      !['dropped_out', 'withdrawn', 'suspended'].includes(peerRow.lifecycle_status)
+        ? peerRow.id
+        : null,
     modules: progress.items,
     bookings,
     requiredCount: progress.requiredCount,
@@ -477,23 +560,41 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
   };
 
   const moduleById = new Map(catalog.allModules.map((m) => [m.id, m]));
-  const submissions = hydrateDetailSubmissions(
-    submissionRows,
-    moduleById,
-    new Map([
-      [
-        summary.studentId,
-        {
-          fullName: summary.fullName,
-          admissionNumber: summary.admissionNumber,
-          programmeCode: summary.programmeCode,
-          cohortName: summary.cohortName,
-          knecIndexNumber: summary.knecIndexNumber,
-          moduleStatusById: new Map(summary.modules.map((m) => [m.module.id, m.status])),
-        },
-      ],
-    ]),
-  );
+  const moduleStatusById = new Map(summary.modules.map((m) => [m.module.id, m.status]));
+  const studentMetaMap = new Map<
+    string,
+    {
+      fullName: string;
+      admissionNumber: string;
+      programmeCode: string;
+      cohortName: string | null;
+      knecIndexNumber: string | null;
+      moduleStatusById: Map<string, KnecModuleStatus>;
+    }
+  >([
+    [
+      summary.studentId,
+      {
+        fullName: summary.fullName,
+        admissionNumber: summary.admissionNumber,
+        programmeCode: summary.programmeCode,
+        cohortName: summary.cohortName,
+        knecIndexNumber: summary.knecIndexNumber,
+        moduleStatusById,
+      },
+    ],
+  ]);
+  if (peerRow && linkedTransitionRecord) {
+    studentMetaMap.set(peerRow.id, {
+      fullName: peerRow.full_name,
+      admissionNumber: peerRow.admission_number,
+      programmeCode: linkedTransitionRecord.programmeCode,
+      cohortName: summary.cohortName,
+      knecIndexNumber: summary.knecIndexNumber,
+      moduleStatusById,
+    });
+  }
+  const submissions = hydrateDetailSubmissions(submissionRows, moduleById, studentMetaMap);
 
   return {
     departmentId,
@@ -588,54 +689,14 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
   const admin = createAdminClient() as unknown as SupabaseClient;
   const departmentId = profile.activeDepartmentId;
 
-  interface StudentQueryRow {
-    id: string;
-    admission_number: string;
-    full_name: string;
-    lifecycle_status: string;
-    academic_phase: string;
-    knec_index_number: string | null;
-    kcse_index_number: string | null;
-    national_id_number: string | null;
-    phone_number: string | null;
-    birth_certificate_entry_number: string | null;
-    programme: Relation<{ id: string; code: string; name: string }>;
-    current_cohort: Relation<{
-      id: string;
-      name: string;
-      intake_date: string | null;
-      current_academic_period_number: number | null;
-    }>;
-    admission_cohort: Relation<{
-      id: string;
-      name: string;
-      intake_date: string | null;
-      current_academic_period_number: number | null;
-    }>;
-  }
-
   const [catalog, studentRows, storedRows, bookingRows, bookingPaperRows, submissionRows] = await Promise.all([
     loadDepartmentKnecCatalog(admin, departmentId),
-    fetchAll<StudentQueryRow>(
-      () =>
-        admin
-          .from('students')
-          .select(`
-            id,admission_number,full_name,lifecycle_status,academic_phase,knec_index_number,
-            kcse_index_number,national_id_number,phone_number,birth_certificate_entry_number,
-            programme:programmes(id,code,name),
-            current_cohort:cohorts!students_current_cohort_id_fkey(id,name,intake_date,current_academic_period_number),
-            admission_cohort:cohorts!students_admission_cohort_id_fkey(id,name,intake_date,current_academic_period_number)
-          `)
-          .eq('department_id', departmentId)
-          .order('full_name', { ascending: true }),
-      'department students',
-    ),
+    fetchDepartmentStudentsForKnec(admin, departmentId),
     fetchAll<StoredStatusRow>(
       () =>
         admin
           .from('student_knec_module_statuses')
-          .select('student_id,module_id,status,completion_source,completed_series_id,knec_index_number,resit_paper_codes,notes')
+          .select('student_id,module_id,status,completion_source,completed_series_id,knec_index_number,resit_paper_codes,notes,updated_at')
           .eq('department_id', departmentId)
           .order('student_id', { ascending: true }),
       'department KNEC statuses',
@@ -677,41 +738,97 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
     bookingsByStudent.set(b.studentId, [...(bookingsByStudent.get(b.studentId) ?? []), b]);
   }
 
-  const statusesByStudent = new Map<string, StoredModuleStatusInput[]>();
+  const statusesByStudent = new Map<string, StoredStatusWithMeta[]>();
   for (const s of storedRows) {
     const list = statusesByStudent.get(s.student_id) ?? [];
     list.push({
+      studentId: s.student_id,
       moduleId: s.module_id,
       status: s.status,
       completionSource: s.completion_source,
       completedSeriesName: s.completed_series_id ? seriesMap.get(s.completed_series_id)?.seriesName ?? null : null,
       resitPaperCodes: s.resit_paper_codes ?? [],
       notes: s.notes,
+      updatedAt: s.updated_at ?? null,
     });
     statusesByStudent.set(s.student_id, list);
   }
+
+  const studentRowById = new Map(studentRows.map((r) => [r.id, r]));
+  const transitionGroups = buildUnifiedTransitionGroups(toTransitionMatchInputs(studentRows));
+  const sharedModuleIds = new Set(
+    catalog.allModules
+      .filter((m) => isSharedTransitionModuleCode(m.moduleCode))
+      .map((m) => m.id),
+  );
 
   const students: StudentKnecSummary[] = studentRows.map((row) => {
     const prog = one(row.programme);
     const currentCohort = one(row.current_cohort);
     const admissionCohort = one(row.admission_cohort);
     const progCode = (prog?.code ?? '').trim().toUpperCase();
-    const stuBookings = bookingsByStudent.get(row.id) ?? [];
     const stuModules = catalog.modulesByProgCode.get(progCode) ?? [];
+
+    const link = transitionGroups.peerByStudentId.get(row.id) ?? null;
+    const peerRow = link ? studentRowById.get(link.peerId) ?? null : null;
+
+    const primaryBookings = bookingsByStudent.get(row.id) ?? [];
+    const peerBookings = peerRow ? bookingsByStudent.get(peerRow.id) ?? [] : [];
+    const unifiedBookings = peerRow
+      ? mergeUnifiedBookings(primaryBookings, peerBookings)
+      : primaryBookings;
+
+    const primaryStored = statusesByStudent.get(row.id) ?? [];
+    const peerStored = peerRow ? statusesByStudent.get(peerRow.id) ?? [] : [];
+    const storedStatuses: StoredModuleStatusInput[] = peerRow
+      ? mergeUnifiedStoredStatuses({
+          primaryStatuses: primaryStored,
+          peerStatuses: peerStored,
+          peerAdmissionNumber: peerRow.admission_number,
+          sharedModuleIds,
+        })
+      : primaryStored;
 
     const progress = deriveStudentKnecProgress({
       modules: stuModules,
-      storedStatuses: statusesByStudent.get(row.id) ?? [],
-      bookings: stuBookings,
+      storedStatuses,
+      bookings: unifiedBookings,
     });
 
-    const latestBookingIndex = stuBookings.find((b) => Boolean(b.knecIndexNumber))?.knecIndexNumber ?? null;
-    const missingProfileFields = getMissingKnecBiodataFields({
-      kcseIndexNumber: row.kcse_index_number,
-      nationalIdNumber: row.national_id_number,
-      phoneNumber: row.phone_number,
-      birthCertificateEntryNumber: row.birth_certificate_entry_number,
-    });
+    const effectiveIndex = mergeUnifiedKnecIndexNumber(
+      row.knec_index_number,
+      peerRow?.knec_index_number,
+      unifiedBookings,
+    );
+    const unifiedBiodata = mergeUnifiedBiodataFields(
+      {
+        kcseIndexNumber: row.kcse_index_number,
+        nationalIdNumber: row.national_id_number,
+        phoneNumber: row.phone_number,
+        birthCertificateEntryNumber: row.birth_certificate_entry_number,
+      },
+      peerRow
+        ? {
+            kcseIndexNumber: peerRow.kcse_index_number,
+            nationalIdNumber: peerRow.national_id_number,
+            phoneNumber: peerRow.phone_number,
+            birthCertificateEntryNumber: peerRow.birth_certificate_entry_number,
+          }
+        : null,
+    );
+    const missingProfileFields = getMissingKnecBiodataFields(unifiedBiodata);
+
+    const peerProg = peerRow ? one(peerRow.programme) : null;
+    const linkedTransitionRecord: LinkedKnecTransitionRecord | null =
+      link && peerRow
+        ? {
+            studentId: peerRow.id,
+            admissionNumber: peerRow.admission_number,
+            programmeCode: (peerProg?.code ?? '').trim().toUpperCase(),
+            fullName: peerRow.full_name,
+            relationship: link.relationship,
+          }
+        : null;
 
     return {
       studentId: row.id,
@@ -730,10 +847,17 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
         null,
       lifecycleStatus: row.lifecycle_status,
       academicPhase: row.academic_phase,
-      knecIndexNumber: row.knec_index_number ?? latestBookingIndex,
+      knecIndexNumber: effectiveIndex,
       missingProfileFields,
+      linkedTransitionRecord,
+      supersededByTransitionStudentId:
+        link?.relationship === 'transition_diploma' &&
+        peerRow &&
+        !['dropped_out', 'withdrawn', 'suspended'].includes(peerRow.lifecycle_status)
+          ? peerRow.id
+          : null,
       modules: progress.items,
-      bookings: stuBookings,
+      bookings: unifiedBookings,
       requiredCount: progress.requiredCount,
       completedCount: progress.completedCount,
       resitCount: progress.resitCount,

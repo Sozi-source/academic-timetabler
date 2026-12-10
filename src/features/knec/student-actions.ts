@@ -10,6 +10,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getStudentNextBookableModules } from './domain';
 import { getStudentKnecPortalData } from './queries';
 import { studentKnecDetailSubmissionSchema } from './submissions';
+import { syncSharedTransitionUpdatesToPeer } from './transition-sync';
 
 export interface StudentKnecBookingActionState {
   status: 'idle' | 'success' | 'error';
@@ -83,7 +84,10 @@ export async function submitStudentKnecBookingAction(
   const { summary, departmentId } = portalData;
 
   const existingOpenBooking = summary.bookings.find(
-    (b) => b.seriesId === targetSeries.id && b.bookingStatus !== 'cancelled',
+    (b) =>
+      b.studentId === session.studentId &&
+      b.seriesId === targetSeries.id &&
+      b.bookingStatus !== 'cancelled',
   );
   const currentSeriesModuleIds = new Set(
     (existingOpenBooking?.papers ?? [])
@@ -164,7 +168,9 @@ export async function submitStudentKnecBookingAction(
     return { ...item, isResit };
   });
 
-  const existingBooking = summary.bookings.find((b) => b.seriesId === targetSeries.id);
+  const existingBooking = summary.bookings.find(
+    (b) => b.studentId === session.studentId && b.seriesId === targetSeries.id,
+  );
   if (
     existingBooking &&
     ['hod_cleared', 'registered_knec', 'sat', 'results_recorded'].includes(existingBooking.bookingStatus)
@@ -249,6 +255,19 @@ export async function submitStudentKnecBookingAction(
   await admin
     .from('student_knec_module_statuses')
     .upsert(statusRows, { onConflict: 'student_id,module_id' });
+
+  await syncSharedTransitionUpdatesToPeer({
+    admin,
+    departmentId,
+    studentId: session.studentId,
+    knecIndexNumber: effectiveIndexNumber,
+    syncKnecIndex: Boolean(effectiveIndexNumber),
+    moduleUpdates: bookedModuleIds.map((moduleId) => ({
+      moduleId,
+      status: 'booked',
+      completionSource: 'derived',
+    })),
+  });
 
   revalidatePath('/student/knec');
   revalidatePath('/assessment/knec');

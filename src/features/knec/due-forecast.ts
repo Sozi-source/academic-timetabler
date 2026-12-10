@@ -268,6 +268,7 @@ export function computeKnecDueCandidates(params: {
 
   for (const stu of params.students) {
     if (stu.overallStatus === 'completed') continue;
+    if (stu.supersededByTransitionStudentId) continue;
     if (excludeInactive && INACTIVE_LIFECYCLE_STATUSES.has(stu.lifecycleStatus)) continue;
     if (!matchesKnecTrackFilter(stu.programmeCode, trackFilter)) continue;
 

@@ -158,9 +158,12 @@ export function StudentKnecBookingClient({
   const printableBookings = useMemo(
     () =>
       summary.bookings.filter(
-        (b) => b.bookingStatus !== 'cancelled' && b.bookingType !== 'historical',
+        (b) =>
+          b.studentId === summary.studentId &&
+          b.bookingStatus !== 'cancelled' &&
+          b.bookingType !== 'historical',
       ),
-    [summary.bookings],
+    [summary.bookings, summary.studentId],
   );
 
   const [previewBookingId, setPreviewBookingId] = useState<string>(
@@ -315,6 +318,11 @@ export function StudentKnecBookingClient({
             <Badge variant={summary.overallStatus === 'completed' ? 'success' : 'institutional'}>
               {summary.completedCount}/{summary.requiredCount} Modules ({summary.completionPercent}%)
             </Badge>
+            {summary.linkedTransitionRecord ? (
+              <Badge variant="neutral">
+                Unified w/ {summary.linkedTransitionRecord.admissionNumber}
+              </Badge>
+            ) : null}
             {summary.knecIndexNumber ? (
               <Badge variant="neutral">Index: {summary.knecIndexNumber}</Badge>
             ) : null}
@@ -357,6 +365,8 @@ export function StudentKnecBookingClient({
                   <span>Booked · {item.activeSeriesName}</span>
                 ) : item.completedSeriesName ? (
                   <span>Passed · {item.completedSeriesName}</span>
+                ) : item.inheritedFromAdmissionNumber ? (
+                  <span>Unified · {item.inheritedFromAdmissionNumber}</span>
                 ) : (
                   <span>{item.module.papers.length} papers</span>
                 )}

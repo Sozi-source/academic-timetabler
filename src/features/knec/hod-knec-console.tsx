@@ -273,7 +273,9 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     const out: Array<KnecBookingRecord & { student: StudentKnecSummary }> = [];
     for (const s of data.students) {
       for (const b of s.bookings) {
-        out.push({ ...b, student: s });
+        if (b.studentId === s.studentId) {
+          out.push({ ...b, student: s });
+        }
       }
     }
     return out.sort((a, b) => b.seriesYear - a.seriesYear || a.student.fullName.localeCompare(b.student.fullName));
@@ -1610,6 +1612,28 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             </div>
 
             <div className="space-y-3">
+              {editingStudent.linkedTransitionRecord ? (
+                <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">
+                  {editingStudent.linkedTransitionRecord.relationship === 'previous_cert' ? (
+                    <>
+                      <strong>Unified with Certificate record:</strong>{' '}
+                      <span className="font-mono font-bold">
+                        {editingStudent.linkedTransitionRecord.admissionNumber}
+                      </span>{' '}
+                      ({editingStudent.linkedTransitionRecord.fullName}) · Shared 1905/1 &amp; 1905/2 progress and KNEC index sync automatically.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Transitioned to Diploma record:</strong>{' '}
+                      <span className="font-mono font-bold">
+                        {editingStudent.linkedTransitionRecord.admissionNumber}
+                      </span>{' '}
+                      ({editingStudent.linkedTransitionRecord.fullName}) · Shared 1905/1 &amp; 1905/2 progress and KNEC index sync automatically.
+                    </>
+                  )}
+                </div>
+              ) : null}
+
               {(editingStudent.missingProfileFields?.length ?? 0) > 0 ? (
                 <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                   <strong>Missing Module I biodata:</strong> {editingStudent.missingProfileFields?.join(', ')}
@@ -1644,6 +1668,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                           </p>
                           <p className="text-[11px] text-slate-500">
                             Source: {m.completionSource.replace(/_/g, ' ')}
+                            {m.inheritedFromAdmissionNumber ? ` · Unified from ${m.inheritedFromAdmissionNumber}` : ''}
                             {m.activeSeriesName ? ` · Booked: ${m.activeSeriesName}` : ''}
                             {m.completedSeriesName ? ` · Passed: ${m.completedSeriesName}` : ''}
                           </p>

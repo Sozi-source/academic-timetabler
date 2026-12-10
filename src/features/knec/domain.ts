@@ -115,6 +115,7 @@ export interface StoredModuleStatusInput {
   completedSeriesName: string | null;
   resitPaperCodes: string[];
   notes: string | null;
+  inheritedFromAdmissionNumber?: string | null;
 }
 
 export function deriveStudentKnecProgress(params: {
@@ -175,9 +176,13 @@ export function deriveStudentKnecProgress(params: {
       const allExpectedPassed =
         expectedPaperCodes.length > 0 && expectedPaperCodes.every((code) => passedSet.has(code));
 
-      if (stored?.completionSource === 'manual_override' && stored.status === 'completed') {
+      const isAuthoritativeOverride =
+        stored?.completionSource === 'manual_override' ||
+        stored?.completionSource === 'student_verified';
+
+      if (isAuthoritativeOverride && stored.status === 'completed') {
         status = 'completed';
-      } else if (stored?.completionSource === 'manual_override' && stored.status === 'exempt') {
+      } else if (isAuthoritativeOverride && stored.status === 'exempt') {
         status = 'exempt';
       } else if (allExpectedPassed && status !== 'completed') {
         status = 'completed';
@@ -207,6 +212,7 @@ export function deriveStudentKnecProgress(params: {
       activeSeriesName,
       resitPaperCodes,
       notes: stored?.notes ?? null,
+      inheritedFromAdmissionNumber: stored?.inheritedFromAdmissionNumber ?? null,
     };
   });
 
@@ -253,8 +259,11 @@ export function getStudentNextBookableModules(
   const withPapers = modules.filter((m) => m.module.papers.length > 0);
 
   if (currentSeriesBookedModuleIds && currentSeriesBookedModuleIds.size > 0) {
-    const existingInSeries = withPapers.filter((m) =>
-      currentSeriesBookedModuleIds.has(m.module.id),
+    const existingInSeries = withPapers.filter(
+      (m) =>
+        currentSeriesBookedModuleIds.has(m.module.id) &&
+        m.status !== 'completed' &&
+        m.status !== 'exempt',
     );
     if (existingInSeries.length > 0) {
       return existingInSeries;

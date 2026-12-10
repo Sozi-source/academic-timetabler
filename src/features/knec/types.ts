@@ -118,6 +118,15 @@ export interface StudentKnecModuleProgressItem {
   activeSeriesName: string | null;
   resitPaperCodes: string[];
   notes: string | null;
+  inheritedFromAdmissionNumber?: string | null;
+}
+
+export interface LinkedKnecTransitionRecord {
+  studentId: string;
+  admissionNumber: string;
+  programmeCode: string;
+  fullName: string;
+  relationship: 'previous_cert' | 'transition_diploma';
 }
 
 export interface StudentKnecDetailSubmission {
@@ -163,6 +172,8 @@ export interface StudentKnecSummary {
   academicPhase: string;
   knecIndexNumber: string | null;
   missingProfileFields?: string[];
+  linkedTransitionRecord?: LinkedKnecTransitionRecord | null;
+  supersededByTransitionStudentId?: string | null;
   modules: StudentKnecModuleProgressItem[];
   bookings: KnecBookingRecord[];
   requiredCount: number;

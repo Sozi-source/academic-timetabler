@@ -2,6 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import ExcelJS from 'exceljs';
 
 import { parseHistoricalProgressSheetRow, type ParsedHistoricalKnecRow } from './domain';
+import {
+  fetchDepartmentStudentsForKnec,
+  toTransitionMatchInputs,
+} from './transition-sync';
+import {
+  buildUnifiedTransitionGroups,
+  isSharedTransitionModuleCode,
+} from './unification';
 
 function cellToString(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return '';
@@ -55,12 +63,9 @@ export async function applyHistoricalKnecProgressImport(params: {
 }): Promise<KnecHistoricalImportSummary> {
   const { admin, departmentId, rows, initializeOmittedCompletedStudents = true, actorId = null } = params;
 
-  const [{ data: students }, { data: modules }, { data: papers }, { data: rules }, { data: seriesRows }] =
+  const [studentRows, { data: modules }, { data: papers }, { data: rules }, { data: seriesRows }] =
     await Promise.all([
-      admin
-        .from('students')
-        .select('id, admission_number, lifecycle_status, academic_phase, programme:programmes(id, code)')
-        .eq('department_id', departmentId),
+      fetchDepartmentStudentsForKnec(admin, departmentId),
       admin
         .from('knec_modules')
         .select('id, module_code, title')
@@ -83,7 +88,7 @@ export async function applyHistoricalKnecProgressImport(params: {
     string,
     { id: string; admissionNumber: string; lifecycleStatus: string; academicPhase: string; programmeCode: string }
   >();
-  for (const s of students ?? []) {
+  for (const s of studentRows) {
     const prog = Array.isArray(s.programme) ? s.programme[0] : s.programme;
     studentByAdm.set(String(s.admission_number).trim().toLowerCase(), {
       id: String(s.id),
@@ -93,6 +98,7 @@ export async function applyHistoricalKnecProgressImport(params: {
       programmeCode: String((prog as { code?: string } | null)?.code ?? '').toUpperCase(),
     });
   }
+  const transitionGroups = buildUnifiedTransitionGroups(toTransitionMatchInputs(studentRows));
 
   const moduleIdByCode = new Map<string, string>();
   const moduleCodeById = new Map<string, string>();
@@ -135,6 +141,7 @@ export async function applyHistoricalKnecProgressImport(params: {
 
   const matchedStudentIds = new Set<string>();
   const unmatchedAdmissionNumbers: string[] = [];
+  const explicitSharedStatusByPeerKey = new Map<string, Record<string, unknown>>();
 
   for (const row of rows) {
     const stu = studentByAdm.get(row.admissionNumber.trim().toLowerCase());
@@ -152,6 +159,8 @@ export async function applyHistoricalKnecProgressImport(params: {
         : (ruleModuleIdsByProg.get(row.programmeCode || stu.programmeCode) ?? [])
             .map((id) => moduleCodeById.get(id))
             .filter((code): code is string => Boolean(code));
+
+    const peerLink = transitionGroups.peerByStudentId.get(stu.id) ?? null;
 
     for (const moduleCode of requiredCodes) {
       const moduleId = moduleIdByCode.get(moduleCode);
@@ -171,7 +180,7 @@ export async function applyHistoricalKnecProgressImport(params: {
 
       const resitPaperCodes = isResit ? (row.nov2026PapersByModule[moduleCode] ?? []) : [];
 
-      moduleStatusesToUpsert.push({
+      const record = {
         student_id: stu.id,
         module_id: moduleId,
         department_id: departmentId,
@@ -181,7 +190,16 @@ export async function applyHistoricalKnecProgressImport(params: {
         notes: row.actionLabel || null,
         updated_by: actorId,
         updated_at: new Date().toISOString(),
-      });
+      };
+      moduleStatusesToUpsert.push(record);
+
+      if (peerLink && isSharedTransitionModuleCode(moduleCode)) {
+        explicitSharedStatusByPeerKey.set(`${peerLink.peerId}:${moduleId}`, {
+          ...record,
+          student_id: peerLink.peerId,
+          notes: row.actionLabel || `Unified from ${stu.admissionNumber}`,
+        });
+      }
     }
 
     if (row.registeredNov2026Modules.length > 0 && nov2026Series) {
@@ -201,6 +219,19 @@ export async function applyHistoricalKnecProgressImport(params: {
   if (initializeOmittedCompletedStudents) {
     for (const stu of studentByAdm.values()) {
       if (matchedStudentIds.has(stu.id)) continue;
+      const peerLink = transitionGroups.peerByStudentId.get(stu.id) ?? null;
+      // Do not falsely mark a CHN/CND student as KNEC-completed when they appeared in
+      // the workbook under their linked DHNT/DNDT transition admission number.
+      if (peerLink && matchedStudentIds.has(peerLink.peerId)) {
+        const modIds = ruleModuleIdsByProg.get(stu.programmeCode) ?? [];
+        for (const moduleId of modIds) {
+          const mirrored = explicitSharedStatusByPeerKey.get(`${stu.id}:${moduleId}`);
+          if (mirrored) {
+            moduleStatusesToUpsert.push(mirrored);
+          }
+        }
+        continue;
+      }
       if (!['graduated', 'completed'].includes(stu.lifecycleStatus)) continue;
       const modIds = ruleModuleIdsByProg.get(stu.programmeCode) ?? [];
       for (const moduleId of modIds) {

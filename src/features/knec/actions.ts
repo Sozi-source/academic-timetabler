@@ -18,6 +18,7 @@ import {
   type KnecSittingMonth,
   studentKnecDetailSubmissionSchema,
 } from './submissions';
+import { syncSharedTransitionUpdatesToPeer } from './transition-sync';
 import type {
   KnecBookingStatus,
   KnecExamSeriesStatus,
@@ -160,6 +161,22 @@ export async function updateStudentKnecDetailsAction(params: {
     }
   }
 
+  await syncSharedTransitionUpdatesToPeer({
+    admin,
+    departmentId: profile.activeDepartmentId,
+    studentId: params.studentId,
+    knecIndexNumber: trimmedIndex,
+    syncKnecIndex: trimmedIndex !== null,
+    moduleUpdates: params.moduleUpdates.map((item) => ({
+      moduleId: item.moduleId,
+      status: item.status,
+      completionSource: 'manual_override',
+      resitPaperCodes: item.resitPaperCodes ?? [],
+      notes: item.notes ?? null,
+      updatedBy: profile.id,
+    })),
+  });
+
   revalidatePath('/assessment/knec');
   revalidatePath('/student/knec');
   return { status: 'success', message: 'Student KNEC details and module progression updated.' };
@@ -204,6 +221,14 @@ export async function updateKnecBookingStatusAction(params: {
       .update({ knec_index_number: trimmedIndex })
       .eq('id', booking.student_id)
       .eq('department_id', profile.activeDepartmentId);
+
+    await syncSharedTransitionUpdatesToPeer({
+      admin,
+      departmentId: profile.activeDepartmentId,
+      studentId: String(booking.student_id),
+      knecIndexNumber: trimmedIndex,
+      syncKnecIndex: true,
+    });
   }
 
   revalidatePath('/assessment/knec');
@@ -276,6 +301,15 @@ export async function recordKnecBookingPaperResultsAction(params: {
     ['passed', 'referred', 'absent', 'cancelled'].includes(bp.paper_status),
   );
 
+  const syncedModuleUpdates: Array<{
+    moduleId: string;
+    status: KnecModuleStatus;
+    completionSource: 'booking_results';
+    completedSeriesId?: string | null;
+    resitPaperCodes: string[];
+    updatedBy: string;
+  }> = [];
+
   for (const [moduleId, items] of byMod) {
     const failed = items
       .filter((i) => i.paper_status === 'referred' || i.paper_status === 'absent')
@@ -297,6 +331,13 @@ export async function recordKnecBookingPaperResultsAction(params: {
         },
         { onConflict: 'student_id,module_id' },
       );
+      syncedModuleUpdates.push({
+        moduleId,
+        status: 'resit',
+        completionSource: 'booking_results',
+        resitPaperCodes: failed,
+        updatedBy: profile.id,
+      });
     } else if (expectedCodes.every((code) => passedSet.has(code)) || (items.length > 0 && items.every((i) => i.paper_status === 'passed'))) {
       await admin.from('student_knec_module_statuses').upsert(
         {
@@ -312,7 +353,24 @@ export async function recordKnecBookingPaperResultsAction(params: {
         },
         { onConflict: 'student_id,module_id' },
       );
+      syncedModuleUpdates.push({
+        moduleId,
+        status: 'completed',
+        completionSource: 'booking_results',
+        completedSeriesId: booking.series_id,
+        resitPaperCodes: [],
+        updatedBy: profile.id,
+      });
     }
+  }
+
+  if (syncedModuleUpdates.length > 0) {
+    await syncSharedTransitionUpdatesToPeer({
+      admin,
+      departmentId,
+      studentId: String(booking.student_id),
+      moduleUpdates: syncedModuleUpdates,
+    });
   }
 
   if (allCompletedOrRecorded) {
@@ -926,6 +984,25 @@ export async function reviewStudentKnecSubmissionAction(params: {
   if (modStatusErr) {
     return { status: 'error', message: `Failed updating module status: ${modStatusErr.message}` };
   }
+
+  await syncSharedTransitionUpdatesToPeer({
+    admin,
+    departmentId,
+    studentId: String(submission.student_id),
+    knecIndexNumber,
+    syncKnecIndex: true,
+    moduleUpdates: [
+      {
+        moduleId,
+        status: effects.moduleStatus,
+        completionSource: 'student_verified',
+        completedSeriesId: effects.moduleStatus === 'completed' ? seriesId : null,
+        resitPaperCodes: effects.resitPaperCodes,
+        notes: trimmedReviewNotes ?? submission.student_notes ?? null,
+        updatedBy: profile.id,
+      },
+    ],
+  });
 
   // 5. Mark submission approved with final verified values
   const { error: approveErr } = await admin

@@ -1,6 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import ExcelJS from 'exceljs';
 
+import {
+  fetchDepartmentStudentsForKnec,
+  toTransitionMatchInputs,
+} from './transition-sync';
+import { buildUnifiedTransitionGroups } from './unification';
+
 export const NUTRITION_KNEC_COURSE_FAMILIES = new Set(['1905', '2916']);
 
 export interface ParsedKnecIndexRow {
@@ -655,12 +661,9 @@ export async function applyBulkKnecIndexNumbers(params: {
     actorId = null,
   } = params;
 
-  const [{ data: students, error: stuErr }, { data: bookingRows }, { data: bookingPaperRows }] =
+  const [students, { data: bookingRows }, { data: bookingPaperRows }] =
     await Promise.all([
-      admin
-        .from('students')
-        .select('id, admission_number, full_name, lifecycle_status, academic_phase, programme:programmes(code)')
-        .eq('department_id', departmentId),
+      fetchDepartmentStudentsForKnec(admin, departmentId),
       admin
         .from('student_knec_bookings')
         .select('id, student_id, series_id, booking_status, clearance_ref')
@@ -673,9 +676,7 @@ export async function applyBulkKnecIndexNumbers(params: {
         .neq('paper_status', 'cancelled'),
     ]);
 
-  if (stuErr) {
-    throw new Error(`Unable to load students: ${stuErr.message}`);
-  }
+  const transitionGroups = buildUnifiedTransitionGroups(toTransitionMatchInputs(students));
 
   const anyBookingSet = new Set<string>();
   const targetSeriesBookingSet = new Set<string>();
@@ -802,6 +803,16 @@ export async function applyBulkKnecIndexNumbers(params: {
     }
 
     await statusUpdateQuery;
+
+    // Also sync KNEC index number to linked transition/certificate peer
+    const peerLink = transitionGroups.peerByStudentId.get(item.studentId);
+    if (peerLink) {
+      await admin
+        .from('students')
+        .update({ knec_index_number: item.knecIndexNumber })
+        .eq('id', peerLink.peerId)
+        .eq('department_id', departmentId);
+    }
 
     let bookingQuery = admin
       .from('student_knec_bookings')

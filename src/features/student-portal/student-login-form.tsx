@@ -26,7 +26,6 @@ export function StudentLoginForm() {
           name="admissionNumber"
           autoComplete="username"
           required
-          placeholder="e.g. CND/2026/042"
           className="h-10 rounded-lg text-xs"
         />
       </div>
@@ -46,7 +45,6 @@ export function StudentLoginForm() {
             type="password"
             autoComplete="current-password"
             required
-            placeholder="Enter your password"
             className="h-10 rounded-lg pl-9 text-xs"
           />
         </div>

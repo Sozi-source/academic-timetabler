@@ -7,6 +7,7 @@ import {
 import {
   deriveStudentRegistrationState,
   formatPortalClock,
+  isStudentPortalEligibleLifecycleStatus,
   studentRegistrationLabel,
   studentResultDisplay,
   studentStageLabel,
@@ -119,5 +120,22 @@ describe('student portal domain', () => {
     ).toBe(
       '—',
     );
+  });
+
+  it('permits admitted, active, and completed students in student portal auth while excluding other inactive statuses', () => {
+    expect(isStudentPortalEligibleLifecycleStatus('admitted')).toBe(true);
+    expect(isStudentPortalEligibleLifecycleStatus('active')).toBe(true);
+    expect(isStudentPortalEligibleLifecycleStatus('completed')).toBe(true);
+    expect(isStudentPortalEligibleLifecycleStatus('COMPLETED')).toBe(true);
+
+    expect(isStudentPortalEligibleLifecycleStatus('deferred')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus('dropped_out')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus('suspended')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus('withdrawn')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus('discontinued')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus('on_leave')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus('graduated')).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus(null)).toBe(false);
+    expect(isStudentPortalEligibleLifecycleStatus(undefined)).toBe(false);
   });
 });

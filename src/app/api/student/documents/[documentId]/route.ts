@@ -3,6 +3,9 @@ import {
 } from 'next/server';
 
 import {
+  isStudentPortalEligibleLifecycleStatus,
+} from '@/features/student-portal/domain';
+import {
   getStudentPortalSession,
 } from '@/features/student-portal/session';
 import {
@@ -76,10 +79,7 @@ export async function GET(
     studentError ||
     !student ||
     !student.current_cohort_id ||
-    ![
-      'admitted',
-      'active',
-    ].includes(
+    !isStudentPortalEligibleLifecycleStatus(
       student.lifecycle_status,
     )
   ) {

@@ -11,6 +11,10 @@ import {
   createAdminClient,
 } from '@/lib/supabase/admin';
 
+import {
+  isStudentPortalEligibleLifecycleStatus,
+} from './domain';
+
 const COOKIE_NAME =
   'ams_student_session';
 
@@ -206,10 +210,7 @@ export async function getStudentPortalSession() {
     if (
       studentError ||
       !student ||
-      ![
-        'admitted',
-        'active',
-      ].includes(
+      !isStudentPortalEligibleLifecycleStatus(
         student.lifecycle_status,
       )
     ) {

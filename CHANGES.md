@@ -1,3 +1,26 @@
+### 2026-12-11: Allow Completed Students in Student Portal Auth & Purge Login Page Placeholders
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261211080000_allow_completed_students_portal_auth.sql`):**
+  - Updated `public.authenticate_student_portal(text, text)` and `public.activate_student_portal_account(text, text, text)` to permit `lifecycle_status` in `('admitted', 'active', 'completed')` instead of only `('admitted', 'active')`, unblocking completed students (such as `CHN/M-1930/IC/23`) from self-activating and signing in.
+- **Student Portal Session & Document Download Auth (`src/features/student-portal/`, `src/app/api/student/`):**
+  - Added `STUDENT_PORTAL_ELIGIBLE_LIFECYCLE_STATUSES` and `isStudentPortalEligibleLifecycleStatus()` in `src/features/student-portal/domain.ts` (allowing `admitted`, `active`, and `completed`).
+  - Updated `getStudentPortalSession()` (`src/features/student-portal/session.ts`) and `GET /api/student/documents/[documentId]` (`src/app/api/student/documents/[documentId]/route.ts`) to use `isStudentPortalEligibleLifecycleStatus()`, preventing completed student sessions from being immediately revoked.
+- **Login Page Placeholders (`src/features/auth/login-form.tsx`, `src/features/student-portal/student-login-form.tsx`):**
+  - Removed all input `placeholder` attributes from both the Staff and Students tabs of the unified login page (`/login` and `/student/login`).
+
+**Added / Modified:**
+- `supabase/migrations/20261211080000_allow_completed_students_portal_auth.sql`
+- `src/features/student-portal/domain.ts`
+- `src/features/student-portal/session.ts`
+- `src/app/api/student/documents/[documentId]/route.ts`
+- `src/features/auth/login-form.tsx`
+- `src/features/student-portal/student-login-form.tsx`
+- `src/tests/student-portal-domain.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-10: Unified KNEC Student Progress & Records Across CHN/CND -> DHNT/DNDT Transitions
 
 **Summary:**

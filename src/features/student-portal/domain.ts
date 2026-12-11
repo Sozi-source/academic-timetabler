@@ -4,6 +4,24 @@ import type {
   StudentPortalUnit,
 } from './types';
 
+export const STUDENT_PORTAL_ELIGIBLE_LIFECYCLE_STATUSES = [
+  'admitted',
+  'active',
+  'completed',
+] as const;
+
+export function isStudentPortalEligibleLifecycleStatus(
+  status: string | null | undefined,
+): boolean {
+  if (!status) {
+    return false;
+  }
+
+  return (
+    STUDENT_PORTAL_ELIGIBLE_LIFECYCLE_STATUSES as readonly string[]
+  ).includes(status.trim().toLowerCase());
+}
+
 export function studentStageLabel(
   academicPeriodNumber: number | null,
 ): string {

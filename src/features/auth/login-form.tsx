@@ -89,8 +89,7 @@ export function LoginForm({
                 ? 'email-error'
                 : undefined
             }
-            placeholder="name@college.ac.ke"
-            className="h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-xs text-text-primary outline-none transition placeholder:text-text-muted hover:border-focus-border focus:border-focus-border focus:ring-2 focus:ring-focus-ring/25 disabled:cursor-not-allowed disabled:bg-surface-muted aria-invalid:border-danger aria-invalid:focus:ring-danger-border/40"
+            className="h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-xs text-text-primary outline-none transition hover:border-focus-border focus:border-focus-border focus:ring-2 focus:ring-focus-ring/25 disabled:cursor-not-allowed disabled:bg-surface-muted aria-invalid:border-danger aria-invalid:focus:ring-danger-border/40"
           />
         </div>
 

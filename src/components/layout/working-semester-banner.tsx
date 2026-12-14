@@ -7,7 +7,6 @@ import { useTransition } from 'react';
 import { toast } from 'sonner';
 
 import { setWorkingAcademicPeriodAction } from '@/features/academic-periods/working-period-actions';
-import { cn } from '@/lib/utils/cn';
 
 import { useWorkingSemester } from './working-semester-context';
 import { stripPeriodQueryParams } from './working-semester-switcher';
@@ -67,46 +66,27 @@ export function WorkingSemesterBanner() {
     );
   }
 
-  if (!isNonLiveWorkingPeriod) {
+  const isClosed = isReadOnlyPeriod || workingPeriod.status === 'closed';
+  if (!isNonLiveWorkingPeriod || !isClosed) {
     return null;
   }
-
-  const isClosed = isReadOnlyPeriod || workingPeriod.status === 'closed';
 
   return (
     <div
       role="status"
-      className={cn(
-        'border-b px-[var(--content-gutter)] py-2 text-xs',
-        isClosed
-          ? 'border-sky-300 bg-sky-50 text-sky-950'
-          : 'border-amber-300 bg-amber-50 text-amber-950',
-      )}
+      className="border-b border-sky-300 bg-sky-50 px-[var(--content-gutter)] py-2 text-xs text-sky-950"
     >
       <div className="mx-auto flex max-w-[var(--content-max-width)] flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          {isClosed ? (
-            <Lock className="size-4 shrink-0 text-sky-700" aria-hidden="true" />
-          ) : (
-            <AlertTriangle className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
-          )}
+          <Lock className="size-4 shrink-0 text-sky-700" aria-hidden="true" />
 
           <p className="min-w-0 leading-snug">
             <span className="font-bold">
-              {isClosed ? 'Viewing Closed Semester:' : 'Preparing Planned Semester:'}{' '}
-              {workingPeriod.code} ({workingPeriod.name})
+              Viewing Closed Semester: {workingPeriod.code} ({workingPeriod.name})
             </span>
-            {isClosed ? (
-              <span className="ml-1.5 text-sky-900">
-                · Read-only for timetable generation.
-              </span>
-            ) : (
-              <span className="ml-1.5 text-amber-900">
-                {livePeriod
-                  ? `· Live institutional semester is ${livePeriod.code} (${livePeriod.name}).`
-                  : '· No semester is currently marked Live.'}
-              </span>
-            )}
+            <span className="ml-1.5 text-sky-900">
+              · Read-only for timetable generation.
+            </span>
           </p>
         </div>
 
@@ -115,12 +95,7 @@ export function WorkingSemesterBanner() {
             type="button"
             disabled={isPending}
             onClick={handleResetToLive}
-            className={cn(
-              'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border bg-white px-2.5 text-xs font-semibold shadow-2xs transition cursor-pointer disabled:opacity-60',
-              isClosed
-                ? 'border-sky-400 text-sky-950 hover:bg-sky-100'
-                : 'border-amber-400 text-amber-950 hover:bg-amber-100',
-            )}
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-sky-400 bg-white px-2.5 text-xs font-semibold text-sky-950 shadow-2xs transition hover:bg-sky-100 disabled:opacity-60"
           >
             <RotateCcw className="size-3" aria-hidden="true" />
             <span>{isPending ? 'Switching…' : `Switch back to Live (${livePeriod.code})`}</span>

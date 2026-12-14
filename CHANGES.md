@@ -1,3 +1,14 @@
+### 2026-12-14: Remove Planned-Semester Warning Banner
+
+**Summary:**
+- Updated `WorkingSemesterBanner` (`src/components/layout/working-semester-banner.tsx`) to suppress the global `"Preparing Planned Semester ... Live institutional semester is ..."` warning bar when working in a `planned` semester, while preserving the missing-period setup notice and the read-only indicator for `closed` semesters.
+
+**Modified:**
+- `src/components/layout/working-semester-banner.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-14: Chronological & Year-Then-Semester Working Semester Switcher
 
 **Summary:**

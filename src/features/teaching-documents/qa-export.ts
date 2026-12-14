@@ -228,7 +228,7 @@ export async function getQaExportPageData(): Promise<{
           expectedDocuments: periodAllocations.length * qaDocumentTypes.length,
         };
       })
-      .sort((left, right) => right.startsOn.localeCompare(left.startsOn)),
+      .sort((left, right) => left.startsOn.localeCompare(right.startsOn)),
   };
 }
 

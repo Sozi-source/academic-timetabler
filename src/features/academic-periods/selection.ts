@@ -13,6 +13,30 @@ export interface ConfigurableAcademicPeriod extends SelectableAcademicPeriod {
 
 export interface WorkingOrderedAcademicPeriod extends ConfigurableAcademicPeriod {
   startsOn: string;
+  sequenceNumber?: number;
+  code?: string;
+  name?: string;
+}
+
+export interface ChronologicalAcademicPeriod {
+  startsOn: string;
+  sequenceNumber?: number;
+  code?: string;
+  name?: string;
+}
+
+export interface WorkingAcademicPeriodGroupable extends WorkingOrderedAcademicPeriod {
+  id: string;
+  academicYearId?: string;
+  academicYearName?: string;
+}
+
+export interface WorkingSemesterYearGroup<
+  T extends WorkingAcademicPeriodGroupable,
+> {
+  key: string;
+  label: string;
+  periods: T[];
 }
 
 export function isWorkingSelectablePeriod<
@@ -28,26 +52,110 @@ export function isTimetableMutationAllowedStatus(status: string): boolean {
   return status === 'active' || status === 'planned';
 }
 
+/**
+ * Sorts academic periods strictly chronologically by start date, then sequence
+ * number within an academic year, then code/name.
+ */
+export function compareAcademicPeriodsChronologically(
+  first: ChronologicalAcademicPeriod,
+  second: ChronologicalAcademicPeriod,
+): number {
+  const dateDiff = first.startsOn.localeCompare(second.startsOn);
+  if (dateDiff !== 0) return dateDiff;
+
+  const seqDiff =
+    (first.sequenceNumber ?? Number.MAX_SAFE_INTEGER) -
+    (second.sequenceNumber ?? Number.MAX_SAFE_INTEGER);
+  if (seqDiff !== 0) return seqDiff;
+
+  return (first.code ?? first.name ?? '').localeCompare(
+    second.code ?? second.name ?? '',
+  );
+}
+
 export function sortWorkingAcademicPeriods<
   T extends WorkingOrderedAcademicPeriod,
 >(periods: T[]): T[] {
-  const rank = (status: string) => {
-    if (status === 'active') return 0;
-    if (status === 'planned') return 1;
-    if (status === 'closed') return 2;
-    return 3;
+  return [...periods].sort(compareAcademicPeriodsChronologically);
+}
+
+function resolveYearGroupMeta(period: WorkingAcademicPeriodGroupable): {
+  key: string;
+  label: string;
+} {
+  const explicitName = period.academicYearName?.trim();
+  const explicitId = period.academicYearId?.trim();
+  if (explicitName) {
+    return {
+      key: explicitId || `name-${explicitName}`,
+      label: explicitName,
+    };
+  }
+
+  const yearPrefix = period.startsOn.match(/^(\d{4})-/)?.[1];
+  if (yearPrefix) {
+    return {
+      key: explicitId || `year-${yearPrefix}`,
+      label: yearPrefix,
+    };
+  }
+
+  return {
+    key: explicitId || 'default',
+    label: 'Academic periods',
   };
+}
 
-  return [...periods].sort((first, second) => {
-    const rankDiff = rank(first.status) - rank(second.status);
-    if (rankDiff !== 0) return rankDiff;
+export function groupWorkingAcademicPeriodsByYear<
+  T extends WorkingAcademicPeriodGroupable,
+>(periods: T[]): WorkingSemesterYearGroup<T>[] {
+  const sorted = sortWorkingAcademicPeriods(periods);
+  const groups = new Map<string, WorkingSemesterYearGroup<T>>();
 
-    if (first.status === 'planned') {
-      return first.startsOn.localeCompare(second.startsOn);
+  for (const period of sorted) {
+    const meta = resolveYearGroupMeta(period);
+    const existing = groups.get(meta.key);
+    if (existing) {
+      existing.periods.push(period);
+    } else {
+      groups.set(meta.key, {
+        key: meta.key,
+        label: meta.label,
+        periods: [period],
+      });
     }
+  }
 
-    return second.startsOn.localeCompare(first.startsOn);
-  });
+  return [...groups.values()];
+}
+
+/**
+ * Resolves the initial Academic Year group key to display when opening the
+ * switcher: the active working semester's year, then the live semester's year,
+ * then the first chronological year group.
+ */
+export function resolveDefaultWorkingYearKey<
+  T extends WorkingAcademicPeriodGroupable,
+>(
+  groups: WorkingSemesterYearGroup<T>[],
+  workingPeriodId?: string | null,
+  livePeriodId?: string | null,
+): string {
+  if (workingPeriodId) {
+    const workingGroup = groups.find((group) =>
+      group.periods.some((period) => period.id === workingPeriodId),
+    );
+    if (workingGroup) return workingGroup.key;
+  }
+
+  if (livePeriodId) {
+    const liveGroup = groups.find((group) =>
+      group.periods.some((period) => period.id === livePeriodId),
+    );
+    if (liveGroup) return liveGroup.key;
+  }
+
+  return groups[0]?.key ?? '';
 }
 
 export function resolveWorkingAcademicPeriodId<
@@ -79,9 +187,61 @@ export function resolveWorkingAcademicPeriodId<
 
   return (
     periods.find((period) => period.status === 'active')?.id ??
+    periods.find((period) => period.status === 'planned')?.id ??
     periods[0]?.id ??
     ''
   );
+}
+
+const MONTH_NAME_PATTERN =
+  /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
+
+const PERIOD_MONTH_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+const PERIOD_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export function formatWorkingPeriodSpan(startsOn: string, endsOn: string): string {
+  const start = new Date(`${startsOn}T00:00:00.000Z`);
+  const end = new Date(`${endsOn}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return '';
+  }
+  if (start.getUTCFullYear() === end.getUTCFullYear()) {
+    return `${PERIOD_MONTH_FORMATTER.format(start)} – ${PERIOD_MONTH_YEAR_FORMATTER.format(end)}`;
+  }
+  return `${PERIOD_MONTH_YEAR_FORMATTER.format(start)} – ${PERIOD_MONTH_YEAR_FORMATTER.format(end)}`;
+}
+
+/**
+ * Formats a concise semester subtitle without repeating the month span when the
+ * semester name already includes month names or duplicates the period code.
+ */
+export function formatWorkingSemesterSubtitle(period: {
+  code: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+}): string {
+  const trimmedName = period.name.trim();
+  const trimmedCode = period.code.trim();
+  const span = formatWorkingPeriodSpan(period.startsOn, period.endsOn);
+
+  if (!trimmedName || trimmedName.toUpperCase() === trimmedCode.toUpperCase()) {
+    return span;
+  }
+
+  if (MONTH_NAME_PATTERN.test(trimmedName)) {
+    return trimmedName;
+  }
+
+  return span ? `${trimmedName} · ${span}` : trimmedName;
 }
 
 export function isTimetableConfigurablePeriod<

@@ -64,7 +64,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{period?
  const db=await createClient(); const params=await searchParams;
  const profile=await requireHodAccess();
  const [{data:periods,error:periodsError},{data:trainers,error:trainersError},preferredPeriodId]=await Promise.all([
-  db.from('academic_periods').select('id,name,code,status').in('status',['planned','active']).order('starts_on',{ascending:false}),
+  db.from('academic_periods').select('id,name,code,status').in('status',['planned','active']).order('starts_on',{ascending:true}),
   db.from('trainers').select('id,full_name,staff_number,home_department,department_id,normal_weekly_hours,workload_role,availability_mode').eq('is_active',true).eq('is_timetable_available',true).order('full_name'),
   getPreferredWorkingPeriodId(profile.id)]);
  const selectablePeriods=prioritizeActiveAcademicPeriods((periods??[]) as Period[]);

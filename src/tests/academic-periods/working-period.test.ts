@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatWorkingSemesterSubtitle,
+  groupWorkingAcademicPeriodsByYear,
   isTimetableMutationAllowedStatus,
   isWorkingSelectablePeriod,
+  resolveDefaultWorkingYearKey,
   resolveWorkingAcademicPeriodId,
   sortWorkingAcademicPeriods,
 } from '@/features/academic-periods/selection';
@@ -15,6 +18,9 @@ const samplePeriods = [
     name: 'January-April 2026',
     status: 'closed' as const,
     startsOn: '2026-01-05',
+    sequenceNumber: 1,
+    academicYearId: 'ay-2026',
+    academicYearName: '2026',
     academicYear: { status: 'active' },
   },
   {
@@ -23,6 +29,9 @@ const samplePeriods = [
     name: 'May-August 2027',
     status: 'planned' as const,
     startsOn: '2027-05-04',
+    sequenceNumber: 2,
+    academicYearId: 'ay-2027',
+    academicYearName: '2027',
     academicYear: { status: 'planned' },
   },
   {
@@ -31,6 +40,9 @@ const samplePeriods = [
     name: 'September-December 2026',
     status: 'active' as const,
     startsOn: '2026-09-07',
+    sequenceNumber: 3,
+    academicYearId: 'ay-2026',
+    academicYearName: '2026',
     academicYear: { status: 'active' },
   },
   {
@@ -39,6 +51,9 @@ const samplePeriods = [
     name: 'January-April 2027',
     status: 'planned' as const,
     startsOn: '2027-01-04',
+    sequenceNumber: 1,
+    academicYearId: 'ay-2027',
+    academicYearName: '2027',
     academicYear: { status: 'planned' },
   },
   {
@@ -47,6 +62,9 @@ const samplePeriods = [
     name: 'May-August 2026',
     status: 'closed' as const,
     startsOn: '2026-05-04',
+    sequenceNumber: 2,
+    academicYearId: 'ay-2026',
+    academicYearName: '2026',
     academicYear: { status: 'active' },
   },
 ];
@@ -78,17 +96,103 @@ describe('Working Academic Period selection and guardrails', () => {
     ).toBe(false);
   });
 
-  it('orders active first, planned chronologically, and closed most-recent first', () => {
+  it('orders all selectable periods strictly chronologically', () => {
     expect(sortWorkingAcademicPeriods(samplePeriods).map((p) => p.id)).toEqual([
+      'p-closed-old',
+      'p-closed-recent',
       'p-active',
       'p-planned-next',
       'p-planned-later',
-      'p-closed-recent',
-      'p-closed-old',
     ]);
   });
 
-  it('resolves cookie first, then profile preference, then active period fallback', () => {
+  it('groups semesters chronologically by Academic Year and resolves default year key', () => {
+    const groups = groupWorkingAcademicPeriodsByYear(samplePeriods);
+
+    expect(
+      groups.map((group) => ({
+        key: group.key,
+        label: group.label,
+        ids: group.periods.map((period) => period.id),
+      })),
+    ).toEqual([
+      {
+        key: 'ay-2026',
+        label: '2026',
+        ids: ['p-closed-old', 'p-closed-recent', 'p-active'],
+      },
+      {
+        key: 'ay-2027',
+        label: '2027',
+        ids: ['p-planned-next', 'p-planned-later'],
+      },
+    ]);
+
+    expect(resolveDefaultWorkingYearKey(groups, 'p-planned-next', 'p-active')).toBe('ay-2027');
+    expect(resolveDefaultWorkingYearKey(groups, 'missing', 'p-active')).toBe('ay-2026');
+    expect(resolveDefaultWorkingYearKey(groups, null, null)).toBe('ay-2026');
+  });
+
+  it('breaks equal start-date ties using sequenceNumber and derives fallback year labels', () => {
+    const groups = groupWorkingAcademicPeriodsByYear([
+      {
+        id: 'b',
+        code: 'TERM-2',
+        status: 'planned' as const,
+        startsOn: '2027-01-04',
+        sequenceNumber: 2,
+      },
+      {
+        id: 'a',
+        code: 'TERM-1',
+        status: 'planned' as const,
+        startsOn: '2027-01-04',
+        sequenceNumber: 1,
+      },
+    ]);
+
+    expect(groups).toEqual([
+      {
+        key: 'year-2027',
+        label: '2027',
+        periods: [
+          expect.objectContaining({ id: 'a' }),
+          expect.objectContaining({ id: 'b' }),
+        ],
+      },
+    ]);
+  });
+
+  it('formats semester subtitles without duplicating month spans or period codes', () => {
+    expect(
+      formatWorkingSemesterSubtitle({
+        code: 'SEP-DEC-26',
+        name: 'September-December 2026',
+        startsOn: '2026-09-07',
+        endsOn: '2026-12-18',
+      }),
+    ).toBe('September-December 2026');
+
+    expect(
+      formatWorkingSemesterSubtitle({
+        code: 'SEM-1',
+        name: 'Semester 1',
+        startsOn: '2026-01-05',
+        endsOn: '2026-04-17',
+      }),
+    ).toBe('Semester 1 · Jan – Apr 2026');
+
+    expect(
+      formatWorkingSemesterSubtitle({
+        code: 'SEP-DEC-26',
+        name: 'SEP-DEC-26',
+        startsOn: '2026-09-07',
+        endsOn: '2026-12-18',
+      }),
+    ).toBe('Sept – Dec 2026');
+  });
+
+  it('resolves cookie first, then profile preference, then active period, then planned fallback', () => {
     expect(
       resolveWorkingAcademicPeriodId({
         periods: samplePeriods,
@@ -112,6 +216,14 @@ describe('Working Academic Period selection and guardrails', () => {
         profilePeriodId: null,
       }),
     ).toBe('p-active');
+
+    expect(
+      resolveWorkingAcademicPeriodId({
+        periods: [samplePeriods[0], samplePeriods[3], samplePeriods[4]],
+        cookiePeriodId: null,
+        profilePeriodId: null,
+      }),
+    ).toBe('p-planned-next');
   });
 
   it('permits timetable mutations only on active and planned periods', () => {

@@ -116,6 +116,11 @@ export const getWorkingAcademicPeriodContext = cache(
         status: period.status,
         startsOn: period.startsOn,
         endsOn: period.endsOn,
+        sequenceNumber: period.sequenceNumber,
+        academicYearId: period.academicYearId,
+        academicYearName: period.academicYear.name,
+        academicYearStartsOn: period.academicYear.startsOn,
+        academicYearStatus: period.academicYear.status,
       }),
     );
 

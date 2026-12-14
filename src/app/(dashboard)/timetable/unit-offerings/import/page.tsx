@@ -50,10 +50,11 @@ export default async function ImportUnitOfferingsPage() {
       name,
       status
     `)
+    .in('status', ['active', 'planned', 'closed'])
     .order(
       'starts_on',
       {
-        ascending: false,
+        ascending: true,
       },
     );
 

@@ -132,7 +132,7 @@ export async function getActiveAssessmentPeriodReportData(
   const { data: allPeriods, error: periodsError } = await admin
     .from('academic_periods')
     .select('id,name,status,starts_on')
-    .order('starts_on', { ascending: false });
+    .order('starts_on', { ascending: true });
   if (periodsError) throw new Error(`Unable to load academic periods: ${periodsError.message}`);
   if (!allPeriods?.length) return null;
 

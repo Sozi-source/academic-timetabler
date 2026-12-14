@@ -1,3 +1,33 @@
+### 2026-12-14: Chronological & Year-Then-Semester Working Semester Switcher
+
+**Summary:**
+- **Chronological Ordering & Academic Year Grouping (`src/features/academic-periods/selection.ts`, `working-period-types.ts`, `working-period-queries.ts`):**
+  - Updated `sortWorkingAcademicPeriods` (via `compareAcademicPeriodsChronologically`) to sort semesters strictly chronologically by `startsOn` ascending, then `sequenceNumber`, then code/name.
+  - Added `groupWorkingAcademicPeriodsByYear`, `resolveDefaultWorkingYearKey`, and `formatWorkingSemesterSubtitle` to organize selectable semesters chronologically inside their Academic Year, pre-select the active working semester's year, and suppress duplicate month/code subtitles.
+  - Enriched `WorkingAcademicPeriodSummary` and `getWorkingAcademicPeriodContext()` with optional `sequenceNumber`, `academicYearId`, `academicYearName`, `academicYearStartsOn`, and `academicYearStatus`, and updated `resolveWorkingAcademicPeriodId` to fall back to `planned` periods before `closed` ones when no `active` period exists.
+- **Two-Step Year → Semester Switcher UI (`src/components/layout/working-semester-switcher.tsx`):**
+  - Replaced the flat dropdown list with a single spacious popover (`@radix-ui/react-popover` + `Tabs`) where users first pick an **Academic Year** and then select from that year's semesters arranged chronologically, removing repetitive headings and duplicate date spans.
+- **Aligned Secondary Period Lists Chronologically:**
+  - Switched `getAcademicPeriods()`, exam generation periods, QA examination export periods, executive/assessment report periods, unit-offering import periods, and teaching-allocation fallback queries from descending to chronological `starts_on` ascending order (and excluded archived Academic Years from exam generation period selection).
+- **Tests:** Expanded `src/tests/academic-periods/working-period.test.ts` to verify chronological sorting, Academic Year grouping, default year resolution, tie-breaking, and `planned` fallback resolution.
+
+**Modified:**
+- `src/features/academic-periods/working-period-types.ts`
+- `src/features/academic-periods/selection.ts`
+- `src/features/academic-periods/working-period-queries.ts`
+- `src/features/academic-periods/queries.ts`
+- `src/components/layout/working-semester-switcher.tsx`
+- `src/features/exam-setting/generation-queries.ts`
+- `src/features/teaching-documents/qa-export.ts`
+- `src/features/reporting/queries.ts`
+- `src/features/assessment/reports/queries.ts`
+- `src/app/(dashboard)/timetable/unit-offerings/import/page.tsx`
+- `src/app/(dashboard)/timetable/teaching-allocations/page.tsx`
+- `src/tests/academic-periods/working-period.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-14: Phase 2 & 3 — Teaching Documents, Staff Portal, Timetable Setup, Registration, Assessment & Operations Working-Semester Scoping
 
 **Summary:**

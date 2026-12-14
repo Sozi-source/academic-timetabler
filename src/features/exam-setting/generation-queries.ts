@@ -113,7 +113,7 @@ export const getExamGenerationWorkspace = cache(async (): Promise<ExamGeneration
   const [unitResult, blueprintResult, periodResult, sourceResult, paperResult, generationCapability] = await Promise.all([
     supabase.from('units').select('id,code,name').eq('department_id', profile.activeDepartmentId).eq('is_active', true).order('code'),
     supabase.from('exam_blueprints').select('id,name,version_number,total_marks,duration_minutes').eq('department_id', profile.activeDepartmentId).eq('status', 'active').order('name'),
-    supabase.from('academic_periods').select('id,name,code,academic_years!inner(name,status)').in('status', ['active', 'planned']).order('starts_on', { ascending: false }),
+    supabase.from('academic_periods').select('id,name,code,academic_years!inner(name,status)').in('status', ['active', 'planned']).order('starts_on', { ascending: true }),
     supabase.from('exam_source_files').select('unit_id').eq('department_id', profile.activeDepartmentId).eq('source_type', 'past_paper').in('parse_status', ['parsed', 'needs_review']),
     supabase.from('exam_papers').select('id,paper_kind,status,created_at,units!inner(name,department_id),academic_periods!inner(name)').eq('department_id', profile.activeDepartmentId).order('created_at', { ascending: false }).limit(10),
     supabase.rpc('exam_generation_commit_enabled'),
@@ -140,9 +140,10 @@ export const getExamGenerationWorkspace = cache(async (): Promise<ExamGeneration
       totalMarks: blueprint.total_marks,
       durationMinutes: blueprint.duration_minutes,
     })),
-    periods: (periodResult.data ?? []).map((period) => {
+    periods: (periodResult.data ?? []).flatMap((period) => {
       const year = Array.isArray(period.academic_years) ? period.academic_years[0] : period.academic_years;
-      return { id: period.id, name: period.name, code: period.code, yearName: year?.name ?? '' };
+      if (year?.status === 'archived') return [];
+      return [{ id: period.id, name: period.name, code: period.code, yearName: year?.name ?? '' }];
     }),
     recentPapers: (paperResult.data ?? []).map((paper) => {
       const unit = Array.isArray(paper.units) ? paper.units[0] : paper.units;

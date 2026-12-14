@@ -88,7 +88,7 @@ export const getAcademicPeriods = cache(
       .from('academic_periods')
       .select(academicPeriodSelection)
       .order('starts_on', {
-        ascending: false,
+        ascending: true,
       })
       .order('sequence_number', {
         ascending: true,

@@ -7,6 +7,11 @@ export interface WorkingAcademicPeriodSummary {
   status: AcademicPeriodStatus;
   startsOn: string;
   endsOn: string;
+  sequenceNumber?: number;
+  academicYearId?: string;
+  academicYearName?: string;
+  academicYearStartsOn?: string;
+  academicYearStatus?: AcademicPeriodStatus;
 }
 
 export interface WorkingAcademicPeriodContext {

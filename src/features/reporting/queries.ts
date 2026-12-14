@@ -89,7 +89,7 @@ export const getDepartmentExecutiveReport = cache(
     const { data: periodRows, error: periodError } = await admin
       .from('academic_periods')
       .select('id, code, name, status, starts_on')
-      .order('starts_on', { ascending: false });
+      .order('starts_on', { ascending: true });
 
     if (periodError) throw new Error(`Unable to load periods: ${periodError.message}`);
 

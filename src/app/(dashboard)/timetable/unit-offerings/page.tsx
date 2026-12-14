@@ -6,17 +6,12 @@ import {
   Upload,
 } from 'lucide-react';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { Select } from '@/components/ui/select';
-import { getAcademicPeriods } from '@/features/academic-periods/queries';
-import {
-  isTimetableConfigurablePeriod,
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import {
   getCohortUnitEditorOptions,
   getUnitOfferingsByPeriod,
@@ -39,20 +34,21 @@ interface PageProps {
 export default async function UnitOfferingsPage({
   searchParams,
 }: PageProps) {
-  const query = await searchParams;
-  const allPeriods = await getAcademicPeriods();
-  const selectablePeriods = prioritizeActiveAcademicPeriods(
-    allPeriods.filter((period) => isTimetableConfigurablePeriod(period)),
-  );
-  const requestedPeriod =
+  const [query, workingContext] = await Promise.all([
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const requestedPeriodId =
     typeof query.period === 'string'
       ? query.period
       : typeof query.academicPeriodId === 'string'
         ? query.academicPeriodId
         : undefined;
-  const selectedPeriodId = resolveAcademicPeriodId(selectablePeriods, requestedPeriod);
-  const activePeriod =
-    selectablePeriods.find((period) => period.id === selectedPeriodId) ?? null;
+  const activePeriod = workingContext.workingPeriod;
+  const requestedPeriod =
+    requestedPeriodId && activePeriod && requestedPeriodId !== activePeriod.id
+      ? (workingContext.periods.find((period) => period.id === requestedPeriodId) ?? null)
+      : null;
 
   const [activeUnits, editorOptions] = activePeriod
     ? await Promise.all([
@@ -100,7 +96,7 @@ export default async function UnitOfferingsPage({
               </Link>
             </Button>
 
-            {activePeriod ? (
+            {activePeriod && !workingContext.isReadOnlyPeriod ? (
               <form action={combineMatchingUnitOfferingsAction}>
                 <input type="hidden" name="academicPeriodId" value={activePeriod.id} />
                 <input type="hidden" name="returnTo" value="/timetable/unit-offerings" />
@@ -152,23 +148,17 @@ export default async function UnitOfferingsPage({
         </Alert>
       )}
 
-      {/* Main content */}
-      {selectablePeriods.length > 0 ? (
-        <form method="get" className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-surface p-3">
-          <label className="min-w-[240px] flex-1 space-y-1 text-xs font-semibold text-text-muted">
-            Academic Period
-            <Select name="period" defaultValue={selectedPeriodId} className="mt-1 h-9 text-sm">
-              {selectablePeriods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.code} — {period.name} ({period.status === 'active' ? 'Active' : 'Planned'})
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Button type="submit" variant="outline" size="sm">
-            Load period
-          </Button>
-        </form>
+      {requestedPeriod && activePeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedPeriod}
+          workingPeriod={activePeriod}
+        />
+      ) : null}
+
+      {workingContext.isReadOnlyPeriod && activePeriod ? (
+        <Alert variant="warning" title={`${activePeriod.code} is closed`}>
+          Unit offerings for closed semesters are read-only. Switch to an Active or Planned Working Semester in the header to add or modify units on offer.
+        </Alert>
       ) : null}
 
       {!activePeriod ? (
@@ -182,14 +172,16 @@ export default async function UnitOfferingsPage({
       ) : (
         <>
           {/* Add unit */}
-          <AddUnitPanel
-          academicPeriodId={activePeriod.id}
-          cohorts={editorOptions.cohorts}
-          units={editorOptions.units}
-          existingPairs={activeUnits.map(
-            (offering) => `${offering.cohortId}:${offering.unitId}`
-          )}
-        />
+          {!workingContext.isReadOnlyPeriod ? (
+            <AddUnitPanel
+              academicPeriodId={activePeriod.id}
+              cohorts={editorOptions.cohorts}
+              units={editorOptions.units}
+              existingPairs={activeUnits.map(
+                (offering) => `${offering.cohortId}:${offering.unitId}`
+              )}
+            />
+          ) : null}
 
           {/* Units */}
           {activeUnits.length === 0 ? (

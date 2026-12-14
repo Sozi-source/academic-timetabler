@@ -69,6 +69,12 @@ export function parseGeneratorRequest(
       'autoAssignRooms',
     );
 
+  const expectedWorkingPeriodId =
+    readRequiredText(
+      formData,
+      'expectedWorkingPeriodId',
+    );
+
   const fieldErrors:
   NonNullable<
     GeneratorActionState[
@@ -107,6 +113,9 @@ export function parseGeneratorRequest(
       academicPeriodId,
       overwriteExisting,
       autoAssignRooms,
+      ...(expectedWorkingPeriodId
+        ? { expectedWorkingPeriodId }
+        : {}),
     },
   };
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 
+import { verifyWorkingPeriodMutationGuard } from '@/features/academic-periods/working-period-guard';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { createClient } from '@/lib/supabase/server';
 
@@ -45,9 +46,19 @@ export async function moveScheduledSessionAction(
   // so HOD can reassign rooms or move slots without manual unlock friction.
   const { data: targetSession } = await supabase
     .from('scheduled_sessions')
-    .select('is_locked, status')
+    .select('academic_period_id, is_locked, status')
     .eq('id', parsed.data.sessionId)
     .maybeSingle();
+
+  if (targetSession?.academic_period_id) {
+    const periodGuard = await verifyWorkingPeriodMutationGuard({
+      academicPeriodId: targetSession.academic_period_id,
+      actionLabel: 'edit timetable sessions',
+    });
+    if (!periodGuard.ok) {
+      return { status: 'error', message: periodGuard.message };
+    }
+  }
 
   const wasLocked = Boolean(targetSession?.is_locked || targetSession?.status === 'locked');
 
@@ -112,6 +123,22 @@ export async function toggleScheduledSessionLockAction(formData: FormData): Prom
   if (!id.success) throw new Error('Invalid scheduled session.');
 
   const supabase = await createClient();
+  const { data: targetSession } = await supabase
+    .from('scheduled_sessions')
+    .select('academic_period_id')
+    .eq('id', id.data)
+    .maybeSingle();
+
+  if (targetSession?.academic_period_id) {
+    const periodGuard = await verifyWorkingPeriodMutationGuard({
+      academicPeriodId: targetSession.academic_period_id,
+      actionLabel: 'lock or unlock timetable sessions',
+    });
+    if (!periodGuard.ok) {
+      throw new Error(periodGuard.message);
+    }
+  }
+
   const { error } = await supabase.rpc('toggle_scheduled_session_lock', {
     target_session_id: id.data,
   });
@@ -126,6 +153,14 @@ export async function bulkLockTimetableSessionsAction(formData: FormData): Promi
     lock: formData.get('lock'),
   });
   if (!parsed.success) throw new Error('Invalid bulk lock request.');
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId: parsed.data.academicPeriodId,
+    actionLabel: 'bulk lock or unlock timetable sessions',
+  });
+  if (!periodGuard.ok) {
+    throw new Error(periodGuard.message);
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('bulk_lock_department_timetable_sessions', {
@@ -326,6 +361,22 @@ export async function scheduleAllocationSessionAction(
   }
 
   const supabase = await createClient();
+  const { data: targetAllocation } = await supabase
+    .from('teaching_allocations')
+    .select('academic_period_id')
+    .eq('id', parsed.data.allocationId)
+    .maybeSingle();
+
+  if (targetAllocation?.academic_period_id) {
+    const periodGuard = await verifyWorkingPeriodMutationGuard({
+      academicPeriodId: targetAllocation.academic_period_id,
+      actionLabel: 'schedule timetable sessions',
+    });
+    if (!periodGuard.ok) {
+      return { status: 'error', message: periodGuard.message };
+    }
+  }
+
   const { error } = await supabase.rpc('schedule_allocation_session_safely', {
     target_allocation_id: parsed.data.allocationId,
     target_working_day_id: parsed.data.workingDayId,
@@ -361,6 +412,14 @@ export async function combineMatchingUnitsAction(formData: FormData): Promise<vo
   const academicPeriodId = sessionIdSchema.safeParse(formData.get('academicPeriodId'));
   if (!academicPeriodId.success) throw new Error('Invalid Academic Period.');
 
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId: academicPeriodId.data,
+    actionLabel: 'combine matching units',
+  });
+  if (!periodGuard.ok) {
+    throw new Error(periodGuard.message);
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.rpc('merge_matching_unit_offerings', {
     p_academic_period_id: academicPeriodId.data,
@@ -375,6 +434,22 @@ export async function unscheduleSessionAction(formData: FormData): Promise<void>
   if (!id.success) throw new Error('Invalid scheduled session.');
 
   const supabase = await createClient();
+  const { data: targetSession } = await supabase
+    .from('scheduled_sessions')
+    .select('academic_period_id')
+    .eq('id', id.data)
+    .maybeSingle();
+
+  if (targetSession?.academic_period_id) {
+    const periodGuard = await verifyWorkingPeriodMutationGuard({
+      academicPeriodId: targetSession.academic_period_id,
+      actionLabel: 'unschedule timetable sessions',
+    });
+    if (!periodGuard.ok) {
+      throw new Error(periodGuard.message);
+    }
+  }
+
   const { error } = await supabase.rpc('unschedule_session_safely', {
     target_session_id: id.data,
   });
@@ -386,6 +461,14 @@ export async function undoLastTimetableEditAction(formData: FormData): Promise<v
   await requireHodAccess();
   const academicPeriodId = sessionIdSchema.safeParse(formData.get('academicPeriodId'));
   if (!academicPeriodId.success) throw new Error('Invalid Academic Period.');
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId: academicPeriodId.data,
+    actionLabel: 'undo timetable edits',
+  });
+  if (!periodGuard.ok) {
+    throw new Error(periodGuard.message);
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('undo_last_timetable_session_change', {

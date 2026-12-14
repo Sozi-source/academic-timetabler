@@ -12,6 +12,8 @@ import type { AuthenticatedProfile } from '@/features/auth/types';
 import { DashboardSidebar } from './dashboard-sidebar';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { AutoBreadcrumb } from './auto-breadcrumb';
+import { WorkingSemesterBanner } from './working-semester-banner';
+import { WorkingSemesterSwitcher } from './working-semester-switcher';
 
 // The four everyday timetabling steps; master-setup pages (rooms, offerings,
 // constraints, imports, etc.) stay one tap away behind "More".
@@ -80,6 +82,8 @@ export function TimetableShell({ profile, children }: TimetableShellProps) {
           </div>
 
           <div className="flex min-w-0 items-center gap-2">
+            <WorkingSemesterSwitcher />
+
             <div className="hidden min-w-0 max-w-48 border-l border-border pl-4 text-right md:block">
               <p className="truncate text-sm font-bold text-text-primary">{profile.fullName}</p>
               <p className="truncate text-xs text-text-muted">
@@ -101,6 +105,8 @@ export function TimetableShell({ profile, children }: TimetableShellProps) {
             </form>
           </div>
         </header>
+
+        <WorkingSemesterBanner />
 
         <main className="admin-screen mx-auto min-w-0 w-full max-w-none overflow-x-clip px-[var(--content-gutter)] py-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:py-5 lg:py-6 lg:pb-6">
           <AutoBreadcrumb className="mb-3" />

@@ -6,6 +6,9 @@ import { ServiceWorkerRegistration } from '@/components/pwa/service-worker-regis
 import {
   StaffShell,
 } from '@/components/staff/staff-shell';
+import { WorkingSemesterProvider } from '@/components/layout/working-semester-context';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
+import type { WorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-types';
 import {
   requireTrainerAccess,
 } from '@/features/auth/authorization';
@@ -43,6 +46,14 @@ export const viewport: Viewport = {
   themeColor: '#075b52',
 };
 
+const FALLBACK_WORKING_PERIOD_CONTEXT: WorkingAcademicPeriodContext = {
+  periods: [],
+  workingPeriod: null,
+  livePeriod: null,
+  isNonLiveWorkingPeriod: false,
+  isReadOnlyPeriod: false,
+};
+
 export default async function StaffLayout({
   children,
 }: Readonly<{
@@ -54,8 +65,12 @@ export default async function StaffLayout({
     redirect('/external-trainer/units');
   }
 
+  const workingPeriodContext = await getWorkingAcademicPeriodContext().catch(
+    () => FALLBACK_WORKING_PERIOD_CONTEXT,
+  );
+
   return (
-    <>
+    <WorkingSemesterProvider value={workingPeriodContext}>
       <ServiceWorkerRegistration />
       <StaffShell
         profile={
@@ -66,6 +81,6 @@ export default async function StaffLayout({
           children
         }
       </StaffShell>
-    </>
+    </WorkingSemesterProvider>
   );
 }

@@ -538,46 +538,40 @@ export async function getTeachingDocumentsByAllocationIds(
   );
 }
 
-export async function getTeachingDocumentReviewQueue():
-Promise<TeachingDocumentReviewItem[]> {
+export async function getTeachingDocumentReviewQueue(
+  academicPeriodId?: string | null,
+): Promise<TeachingDocumentReviewItem[]> {
   const supabase =
     await untypedClient();
+
+  let query = supabase
+    .from('teaching_documents')
+    .select(
+      `
+        id,
+        document_type,
+        version_number,
+        current_revision_number,
+        submitted_revision_number,
+        original_filename,
+        file_size_bytes,
+        submitted_at,
+        academic_period_id,
+        cohort_id,
+        unit_id,
+        trainer_id
+      `,
+    )
+    .eq('status', 'submitted');
+
+  if (academicPeriodId) {
+    query = query.eq('academic_period_id', academicPeriodId);
+  }
 
   const {
     data,
     error,
-  } =
-    await supabase
-      .from(
-        'teaching_documents',
-      )
-      .select(
-        `
-          id,
-          document_type,
-          version_number,
-          current_revision_number,
-          submitted_revision_number,
-          original_filename,
-          file_size_bytes,
-          submitted_at,
-          academic_period_id,
-          cohort_id,
-          unit_id,
-          trainer_id
-        `,
-      )
-      .eq(
-        'status',
-        'submitted',
-      )
-      .order(
-        'submitted_at',
-        {
-          ascending:
-            true,
-        },
-      );
+  } = await query.order('submitted_at', { ascending: true });
 
   if (error) {
     throw new Error(
@@ -821,9 +815,24 @@ Promise<TeachingDocumentReviewItem[]> {
     );
 }
 
-export async function getTeachingDocumentAdminCounts() {
+export async function getTeachingDocumentAdminCounts(
+  academicPeriodId?: string | null,
+) {
   const supabase =
     await untypedClient();
+
+  let documentQuery = supabase
+    .from('teaching_documents')
+    .select('id', { count: 'exact', head: true });
+  let submittedQuery = supabase
+    .from('teaching_documents')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'submitted');
+
+  if (academicPeriodId) {
+    documentQuery = documentQuery.eq('academic_period_id', academicPeriodId);
+    submittedQuery = submittedQuery.eq('academic_period_id', academicPeriodId);
+  }
 
   const [
     templateResult,
@@ -849,37 +858,8 @@ export async function getTeachingDocumentAdminCounts() {
           'active',
         ),
 
-      supabase
-        .from(
-          'teaching_documents',
-        )
-        .select(
-          'id',
-          {
-            count:
-              'exact',
-            head:
-              true,
-          },
-        ),
-
-      supabase
-        .from(
-          'teaching_documents',
-        )
-        .select(
-          'id',
-          {
-            count:
-              'exact',
-            head:
-              true,
-          },
-        )
-        .eq(
-          'status',
-          'submitted',
-        ),
+      documentQuery,
+      submittedQuery,
     ]);
 
   const error =

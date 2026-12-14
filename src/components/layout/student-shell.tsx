@@ -27,6 +27,8 @@ import { cn } from '@/lib/utils/cn';
 
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { AutoBreadcrumb } from './auto-breadcrumb';
+import { WorkingSemesterBanner } from './working-semester-banner';
+import { WorkingSemesterSwitcher } from './working-semester-switcher';
 
 interface StudentShellProps {
   profile: AuthenticatedProfile;
@@ -178,7 +180,7 @@ export function StudentShell({ profile, children }: StudentShellProps) {
         ) : null}
 
         <div className="min-w-0 flex-1">
-          <header className="admin-shell-header sticky top-0 z-40 flex min-h-[var(--header-height)] items-center justify-between border-b border-border-soft bg-surface/95 px-[var(--content-gutter)] shadow-sm backdrop-blur-xl">
+          <header className="admin-shell-header sticky top-0 z-40 flex min-h-[var(--header-height)] items-center justify-between gap-2 border-b border-border-soft bg-surface/95 px-[var(--content-gutter)] shadow-sm backdrop-blur-xl">
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
                 <Menu className="size-4" />
@@ -187,7 +189,11 @@ export function StudentShell({ profile, children }: StudentShellProps) {
                 <p className="text-sm font-bold text-text-primary">Students</p>
               </div>
             </div>
+
+            <WorkingSemesterSwitcher />
           </header>
+
+          <WorkingSemesterBanner />
 
           <main className="admin-screen mx-auto w-full max-w-[var(--content-max-width)] px-[var(--content-gutter)] py-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:py-5 lg:py-6 lg:pb-6">
             <AutoBreadcrumb className="mb-3" />

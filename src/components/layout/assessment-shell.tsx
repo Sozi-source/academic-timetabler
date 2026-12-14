@@ -23,6 +23,8 @@ import { cn } from '@/lib/utils/cn';
 
 import { MobileBottomNav } from './mobile-bottom-nav';
 import { AutoBreadcrumb } from './auto-breadcrumb';
+import { WorkingSemesterBanner } from './working-semester-banner';
+import { WorkingSemesterSwitcher } from './working-semester-switcher';
 
 interface AssessmentShellProps {
   profile: AuthenticatedProfile;
@@ -177,11 +179,15 @@ export function AssessmentShell({ profile, children }: AssessmentShellProps) {
             </div>
 
             <div className="flex items-center gap-2">
+              <WorkingSemesterSwitcher />
+
               <span className="hidden md:inline-flex items-center rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800 border border-sky-200/80">
                 Academic Performance
               </span>
             </div>
           </header>
+
+          <WorkingSemesterBanner />
 
           <main className="admin-screen mx-auto w-full max-w-[var(--content-max-width)] px-[var(--content-gutter)] py-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:py-5 lg:py-6 lg:pb-6">
             <AutoBreadcrumb className="mb-3" />

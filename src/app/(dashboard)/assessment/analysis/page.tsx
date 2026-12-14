@@ -19,6 +19,9 @@ import {
   PageHeader,
 } from '@/components/ui/page-header';
 import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
+import {
   requireHodAccess,
 } from '@/features/auth/authorization';
 import {
@@ -64,8 +67,14 @@ function statusLabel(
 export default async function AssessmentAnalysisPage() {
   await requireHodAccess();
 
-  const bundles =
-    await getAssessmentAnalysisBundles();
+  const [allBundles, { workingPeriod }] = await Promise.all([
+    getAssessmentAnalysisBundles(),
+    getWorkingAcademicPeriodContext(),
+  ]);
+
+  const bundles = workingPeriod
+    ? allBundles.filter((bundle) => bundle.academicPeriodId === workingPeriod.id)
+    : allBundles;
 
   const totalRegistered =
     bundles.reduce(
@@ -113,6 +122,13 @@ export default async function AssessmentAnalysisPage() {
         eyebrow="Assessment"
         title="CAT & Exam analysis"
         icon={BarChart3}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
       />
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">

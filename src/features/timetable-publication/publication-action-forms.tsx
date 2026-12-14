@@ -5,10 +5,11 @@ import {
   LoaderCircle,
   Send,
 } from 'lucide-react';
-import { useActionState } from 'react';
+import { startTransition, useActionState, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FormStatusMessage } from '@/components/ui/form-status-message';
+import { NativeConfirmDialog } from '@/components/ui/native-confirm-dialog';
 
 import {
   publishCurrentTimetableAction,
@@ -54,26 +55,57 @@ export function PublishCurrentTimetableForm({
     publishCurrentTimetableAction,
     initialPublicationActionState,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
-    <form action={action} className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-      <input type="hidden" name="academicPeriodId" value={academicPeriodId} />
-      <h2 className="font-semibold text-text-primary">Publish the current timetable</h2>
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Button
-          type="submit"
-          size="lg"
-          disabled={pending}
-          leadingIcon={pending
-            ? <LoaderCircle className="size-4 animate-spin" />
-            : <Send className="size-4" />}
-        >
-          {pending ? 'Checking and publishing' : 'Publish current timetable'}
-        </Button>
-      </div>
-      <div className="mt-4">
-        <ActionFeedback state={state} />
-      </div>
-    </form>
+    <>
+      <form ref={formRef} action={action} className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <input type="hidden" name="academicPeriodId" value={academicPeriodId} />
+        <input type="hidden" name="expectedWorkingPeriodId" value={academicPeriodId} />
+        <h2 className="font-semibold text-text-primary">Publish the current timetable</h2>
+        <p className="mt-1 text-xs text-text-muted">
+          Next version: <span className="font-semibold text-text-secondary">{nextVersionTitle}</span>
+        </p>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button
+            type="button"
+            size="lg"
+            disabled={pending}
+            onClick={() => setConfirmOpen(true)}
+            leadingIcon={pending
+              ? <LoaderCircle className="size-4 animate-spin" />
+              : <Send className="size-4" />}
+          >
+            {pending ? 'Checking and publishing' : 'Publish current timetable'}
+          </Button>
+        </div>
+        <div className="mt-4">
+          <ActionFeedback state={state} />
+        </div>
+      </form>
+
+      <NativeConfirmDialog
+        open={confirmOpen}
+        variant="warning"
+        title={`Publish ${nextVersionTitle}?`}
+        description={
+          <p className="text-left">
+            Publishing makes <span className="font-bold text-text-primary">{nextVersionTitle}</span> the live timetable snapshot for this semester and archives any previously published version.
+          </p>
+        }
+        confirmLabel="Publish timetable"
+        pending={pending}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          if (!formRef.current) return;
+          const formData = new FormData(formRef.current);
+          startTransition(() => {
+            action(formData);
+          });
+        }}
+      />
+    </>
   );
 }

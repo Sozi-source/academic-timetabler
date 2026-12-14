@@ -17,6 +17,7 @@ import {
 function revalidateAcademicPeriodPages(
   id?: string,
 ) {
+  revalidatePath('/', 'layout');
   revalidatePath('/dashboard');
   revalidatePath('/timetable/academic-periods');
   revalidatePath('/timetable/academic-years');

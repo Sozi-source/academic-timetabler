@@ -1,17 +1,11 @@
 import type { Metadata } from 'next';
 import { ShieldCheck } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
+import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { Select } from '@/components/ui/select';
-import { getAcademicPeriods } from '@/features/academic-periods/queries';
-import {
-  isTimetableConfigurablePeriod,
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { ConstraintWorkspace } from '@/features/scheduling-constraints/constraint-workspace';
 import { getSchedulingConstraintData } from '@/features/scheduling-constraints/queries';
@@ -28,18 +22,18 @@ export default async function ConstraintsPage({
 }: {
   searchParams: Promise<{ academicPeriodId?: string }>;
 }) {
-  await requireHodAccess();
+  const [, params, workingContext] = await Promise.all([
+    requireHodAccess(),
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
 
-  const periods = prioritizeActiveAcademicPeriods(
-    (await getAcademicPeriods()).filter((period) =>
-      isTimetableConfigurablePeriod(period),
-    ),
-  );
-
-  const params = await searchParams;
-  const selectedId = resolveAcademicPeriodId(periods, params.academicPeriodId) || null;
-
-  const selectedPeriod = periods.find((period) => period.id === selectedId);
+  const selectedPeriod = workingContext.workingPeriod;
+  const requestedMismatchPeriod =
+    params.academicPeriodId && selectedPeriod && params.academicPeriodId !== selectedPeriod.id
+      ? (workingContext.periods.find((period) => period.id === params.academicPeriodId) ?? null)
+      : null;
+  const selectedId = selectedPeriod && !workingContext.isReadOnlyPeriod ? selectedPeriod.id : null;
   const data = selectedId
     ? await getSchedulingConstraintData(selectedId)
     : null;
@@ -53,41 +47,27 @@ export default async function ConstraintsPage({
         backLabel="Timetabling"
         context={
           selectedPeriod ? (
-            <span className="text-xs font-medium text-text-muted xl:text-sm">
-              {selectedPeriod.code}
-            </span>
+            <Badge variant={selectedPeriod.status === 'active' ? 'info' : 'warning'}>
+              {selectedPeriod.code} — {selectedPeriod.name}
+            </Badge>
           ) : undefined
         }
       />
 
-      <Card className="p-3 xl:p-4">
-        <form
-          method="get"
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
-        >
-          <label className="min-w-0 flex-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Academic Period</span>
-            <Select
-              id="academicPeriodId"
-              name="academicPeriodId"
-              defaultValue={selectedId ?? ''}
-              className="mt-1.5"
-            >
-              {periods.map((period) => (
-                <option key={period.id} value={period.id} title={period.name}>
-                  {period.code}{period.status === 'active' ? ' · Active' : ''}
-                </option>
-              ))}
-            </Select>
-          </label>
+      {requestedMismatchPeriod && selectedPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={selectedPeriod}
+        />
+      ) : null}
 
-          <Button type="submit" variant="outline">
-            Load
-          </Button>
-        </form>
-      </Card>
-
-      {selectedId && data ? (
+      {workingContext.isReadOnlyPeriod && selectedPeriod ? (
+        <EmptyState
+          icon={ShieldCheck}
+          title={`${selectedPeriod.code} is closed`}
+          description="Scheduling constraints are read-only on closed semesters. Switch to an Active or Planned semester in the top bar to update constraints."
+        />
+      ) : selectedId && data ? (
         <ConstraintWorkspace academicPeriodId={selectedId} data={data} />
       ) : (
         <EmptyState

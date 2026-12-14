@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 
+import { verifyWorkingPeriodMutationGuard } from '@/features/academic-periods/working-period-guard';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { createClient } from '@/lib/supabase/server';
 import {
@@ -132,11 +133,26 @@ export async function publishCurrentTimetableAction(
   const academicPeriodId = String(
     formData.get('academicPeriodId') ?? '',
   );
+  const expectedWorkingPeriodId =
+    String(formData.get('expectedWorkingPeriodId') ?? '').trim() || null;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(academicPeriodId)) {
     return {
       status: 'error',
       title: 'Select an Academic Period',
       message: 'Choose the timetable that should be published and try again.',
+    };
+  }
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId,
+    expectedWorkingPeriodId,
+    actionLabel: 'publish timetable versions',
+  });
+  if (!periodGuard.ok) {
+    return {
+      status: 'error',
+      title: 'Working semester check failed',
+      message: periodGuard.message,
     };
   }
 

@@ -11,6 +11,9 @@ import {
 import Link from 'next/link';
 
 import {
+  Alert,
+} from '@/components/ui/alert';
+import {
   Badge,
 } from '@/components/ui/badge';
 import {
@@ -19,6 +22,9 @@ import {
 import {
   PageHeader,
 } from '@/components/ui/page-header';
+import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
 import {
   requireHodAccess,
 } from '@/features/auth/authorization';
@@ -33,8 +39,11 @@ import {
 export default async function OperationsPage() {
   await requireHodAccess();
 
-  const readiness =
-    await getOperationsReadiness();
+  const [readiness, workingContext] = await Promise.all([
+    getOperationsReadiness(),
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const { workingPeriod, livePeriod, isNonLiveWorkingPeriod } = workingContext;
 
   const state =
     operationsReadinessState(
@@ -110,19 +119,26 @@ export default async function OperationsPage() {
         title="Operations & QA"
         icon={ShieldCheck}
         context={
-          <Badge
-            variant={
-              state ===
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={
+                state ===
+                'ready'
+                  ? 'success'
+                  : 'warning'
+              }
+            >
+              {state ===
               'ready'
-                ? 'success'
-                : 'warning'
-            }
-          >
-            {state ===
-            'ready'
-              ? 'Ready'
-              : `${attention} need attention`}
-          </Badge>
+                ? 'Ready'
+                : `${attention} need attention`}
+            </Badge>
+            {livePeriod ? (
+              <Badge variant="info">
+                Live term: {livePeriod.code}
+              </Badge>
+            ) : null}
+          </div>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -157,6 +173,20 @@ export default async function OperationsPage() {
           </div>
         }
       />
+
+      {isNonLiveWorkingPeriod && workingPeriod && livePeriod ? (
+        <Alert
+          variant="warning"
+          title={`Operations monitors the Live semester (${livePeriod.code})`}
+        >
+          Your Working Semester is currently{' '}
+          <span className="font-semibold">
+            {workingPeriod.code} ({workingPeriod.name})
+          </span>
+          . Department QA &amp; release telemetry below tracks the active institutional semester (
+          {livePeriod.code} · {livePeriod.name}).
+        </Alert>
+      ) : null}
 
       {/* 1. Standardized Metric Telemetry Strip */}
       {/* Mobile: one grouped card, divided like a native widget */}

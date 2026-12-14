@@ -417,6 +417,7 @@ function titleCase(
 
 export async function getStaffHistory(
   profileId: string,
+  academicPeriodId?: string | null,
 ): Promise<StaffHistoryItem[]> {
   const workspace =
     await getStaffWorkspace(
@@ -426,10 +427,38 @@ export async function getStaffHistory(
   const supabase =
     await untypedClient();
 
+  const scopedAllocations = academicPeriodId
+    ? workspace.allocations.filter(
+        (allocation) => allocation.academicPeriodId === academicPeriodId,
+      )
+    : workspace.allocations;
+
   const allocationIds =
-    workspace.allocations.map(
+    scopedAllocations.map(
       (allocation) =>
         allocation.allocationId,
+    );
+
+  const generationQuery = supabase
+    .from(
+      'assessment_markbook_generations',
+    )
+    .select(
+      '*',
+    )
+    .limit(
+      100,
+    );
+
+  const importQuery = supabase
+    .from(
+      'assessment_markbook_import_batches',
+    )
+    .select(
+      '*',
+    )
+    .limit(
+      100,
     );
 
   const [
@@ -439,27 +468,13 @@ export async function getStaffHistory(
     attendanceResult,
   ] =
     await Promise.all([
-      supabase
-        .from(
-          'assessment_markbook_generations',
-        )
-        .select(
-          '*',
-        )
-        .limit(
-          100,
-        ),
+      academicPeriodId
+        ? generationQuery.eq('academic_period_id', academicPeriodId)
+        : generationQuery,
 
-      supabase
-        .from(
-          'assessment_markbook_import_batches',
-        )
-        .select(
-          '*',
-        )
-        .limit(
-          100,
-        ),
+      academicPeriodId
+        ? importQuery.eq('academic_period_id', academicPeriodId)
+        : importQuery,
 
       allocationIds.length >
       0

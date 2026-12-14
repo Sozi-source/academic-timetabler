@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MetricCard } from '@/components/ui/metric-card';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { ReportingSyncDialog } from '@/features/student-reporting-sync/reporting-sync-dialog';
 import { getUnitRegistrationContext } from '@/features/student-unit-registration/queries';
@@ -18,7 +19,12 @@ interface PageProps {
 
 export default async function UnitRegistrationPage({ searchParams }: PageProps) {
   await requireHodAccess();
-  const [context, query] = await Promise.all([getUnitRegistrationContext(), searchParams]);
+  const [workingContext, query] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
+    searchParams,
+  ]);
+  const workingPeriod = workingContext.workingPeriod;
+  const context = await getUnitRegistrationContext(workingPeriod?.id);
   const initialCohort = typeof query.cohort === 'string' ? query.cohort : 'all';
 
   if (!context.period) {
@@ -50,7 +56,16 @@ export default async function UnitRegistrationPage({ searchParams }: PageProps) 
         eyebrow="Registration"
         title="Unit Registration"
         icon={BookOpenCheck}
-        context={<Badge variant="institutional">{context.period.name}</Badge>}
+        context={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="institutional">{context.period.name}</Badge>
+            {workingPeriod && workingPeriod.status !== 'active' ? (
+              <Badge variant="warning">
+                {workingPeriod.status === 'planned' ? 'Planned semester' : 'Closed · Read-only'}
+              </Badge>
+            ) : null}
+          </div>
+        }
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             <Link

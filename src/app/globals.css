@@ -784,3 +784,15 @@ code, kbd, samp, pre {
 table tbody td > [data-ui-badge="true"]:not([data-badge-size="compact"]):only-child {
   min-inline-size: 9.75rem;
 }
+
+/* Native modal <dialog> scroll containment & backdrop styling */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(15 23 42 / 0.5);
+  backdrop-filter: blur(2px);
+}

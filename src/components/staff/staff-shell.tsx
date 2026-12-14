@@ -21,6 +21,8 @@ import {
 import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
+import { WorkingSemesterBanner } from '@/components/layout/working-semester-banner';
+import { WorkingSemesterSwitcher } from '@/components/layout/working-semester-switcher';
 import { logoutAction } from '@/features/auth/actions';
 import type { AuthenticatedProfile } from '@/features/auth/types';
 import { cn } from '@/lib/utils/cn';
@@ -260,9 +262,7 @@ export function StaffShell({ profile, children }: StaffShellProps) {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden md:inline-flex items-center rounded bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
-              Active Term
-            </span>
+            <WorkingSemesterSwitcher compact />
             <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
               <span className="text-xs font-bold text-slate-900 hidden sm:inline">
                 {profile.fullName}
@@ -282,6 +282,8 @@ export function StaffShell({ profile, children }: StaffShellProps) {
             </div>
           </div>
         </header>
+
+        <WorkingSemesterBanner />
 
         {/* Page Content Body (with bottom padding for mobile nav) */}
         <main className="portal-page-content flex-1 px-4 py-3.5 sm:px-6 lg:px-[1.625rem] lg:py-[1.625rem] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8 max-w-[var(--content-max-width)] w-full mx-auto print:max-w-none print:w-full print:p-0 print:m-0">

@@ -1,6 +1,7 @@
 import { getCohortStageSetups } from '@/features/student-unit-registration/cohort-stage-queries';
 import type { Metadata } from 'next';
 
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { BatchUnitRegistration } from '@/features/student-unit-registration/batch-unit-registration';
 import { getBatchRegistrationContext } from '@/features/student-unit-registration/batch-queries';
 
@@ -32,11 +33,12 @@ function numberParam(
 export default async function BatchUnitRegistrationPage({
   searchParams,
 }: BatchPageProps) {
-  const [context, cohortStageSetups, params] = await Promise.all([
-    getBatchRegistrationContext(),
+  const [{ workingPeriod }, cohortStageSetups, params] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
     getCohortStageSetups(),
     searchParams,
   ]);
+  const context = await getBatchRegistrationContext(workingPeriod?.id);
 
   const success = first(params.success) === '1';
 

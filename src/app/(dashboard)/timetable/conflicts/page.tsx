@@ -1,18 +1,12 @@
 import type { Metadata } from 'next';
 import { ShieldAlert } from 'lucide-react';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { Select } from '@/components/ui/select';
-import { getAcademicPeriods } from '@/features/academic-periods/queries';
-import {
-  isTimetableConfigurablePeriod,
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { TimetableConflictCenter } from '@/features/timetable-conflicts/conflict-center';
 import { getTimetableConflictCenterData } from '@/features/timetable-conflicts/queries';
@@ -28,15 +22,18 @@ export default async function TimetableConflictsPage({
 }: {
   searchParams: Promise<{ academicPeriodId?: string }>;
 }) {
-  await requireHodAccess();
+  const [, params, workingContext] = await Promise.all([
+    requireHodAccess(),
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
 
-  const periods = prioritizeActiveAcademicPeriods(
-    (await getAcademicPeriods()).filter((period) =>
-      isTimetableConfigurablePeriod(period),
-    ),
-  );
-  const params = await searchParams;
-  const selectedId = resolveAcademicPeriodId(periods, params.academicPeriodId) || null;
+  const workingPeriod = workingContext.workingPeriod;
+  const requestedMismatchPeriod =
+    params.academicPeriodId && workingPeriod && params.academicPeriodId !== workingPeriod.id
+      ? (workingContext.periods.find((period) => period.id === params.academicPeriodId) ?? null)
+      : null;
+  const selectedId = workingPeriod && !workingContext.isReadOnlyPeriod ? workingPeriod.id : null;
   const data = selectedId
     ? await getTimetableConflictCenterData(selectedId)
     : null;
@@ -48,26 +45,30 @@ export default async function TimetableConflictsPage({
         title="Conflict resolution centre"
         backHref="/timetable"
         backLabel="Timetabling"
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} — {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         actions={<Badge variant="danger"><ShieldAlert className="size-3.5" /> Live validation</Badge>}
       />
 
-      <Card className="p-4">
-        <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex-1 space-y-1.5">
-            <span className="text-sm font-medium text-text-primary">Academic Period</span>
-            <Select id="academicPeriodId" name="academicPeriodId" defaultValue={selectedId ?? ''}>
-              {periods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.code} — {period.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Button type="submit">Load</Button>
-        </form>
-      </Card>
+      {requestedMismatchPeriod && workingPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={workingPeriod}
+        />
+      ) : null}
 
-      {selectedId && data ? (
+      {workingContext.isReadOnlyPeriod && workingPeriod ? (
+        <EmptyState
+          icon={ShieldAlert}
+          title={`${workingPeriod.code} is closed`}
+          description="Conflict resolution is disabled for closed semesters. Switch to an Active or Planned semester in the top bar."
+        />
+      ) : selectedId && data ? (
         <TimetableConflictCenter academicPeriodId={selectedId} data={data} />
       ) : (
         <EmptyState icon={ShieldAlert} title="No conflicts to review" description="No active or planned Academic Period is available." />

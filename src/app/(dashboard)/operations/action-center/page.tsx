@@ -7,9 +7,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { MetricCard } from '@/components/ui/metric-card';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import {
   actionCenterCounts,
@@ -29,13 +31,15 @@ import {
 export default async function OperationsActionCenterPage() {
   await requireHodAccess();
 
-  const [readiness, goLive, defects, deployments, incidents] = await Promise.all([
+  const [readiness, goLive, defects, deployments, incidents, workingContext] = await Promise.all([
     getOperationsReadiness(),
     getReleaseGoLiveStatus(),
     getReleaseDefects(300),
     getReleaseDeployments(100),
     getProductionIncidents(300),
+    getWorkingAcademicPeriodContext(),
   ]);
+  const { workingPeriod, livePeriod, isNonLiveWorkingPeriod } = workingContext;
 
   const items = buildActionCenter({
     readiness,
@@ -54,9 +58,14 @@ export default async function OperationsActionCenterPage() {
         title="Action Center"
         icon={ListChecks}
         context={
-          <Badge variant={counts.critical > 0 ? 'danger' : counts.warning > 0 ? 'warning' : 'success'}>
-            {counts.total === 0 ? 'Clear' : `${counts.total} action${counts.total === 1 ? '' : 's'}`}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={counts.critical > 0 ? 'danger' : counts.warning > 0 ? 'warning' : 'success'}>
+              {counts.total === 0 ? 'Clear' : `${counts.total} action${counts.total === 1 ? '' : 's'}`}
+            </Badge>
+            {livePeriod ? (
+              <Badge variant="info">Live term: {livePeriod.code}</Badge>
+            ) : null}
+          </div>
         }
         actions={
           <Link
@@ -68,6 +77,19 @@ export default async function OperationsActionCenterPage() {
           </Link>
         }
       />
+
+      {isNonLiveWorkingPeriod && workingPeriod && livePeriod ? (
+        <Alert
+          variant="warning"
+          title={`Action Center tracks the Live semester (${livePeriod.code})`}
+        >
+          Your Working Semester is currently{' '}
+          <span className="font-semibold">
+            {workingPeriod.code} ({workingPeriod.name})
+          </span>
+          . Operational action items below reflect the active term ({livePeriod.code} · {livePeriod.name}).
+        </Alert>
+      ) : null}
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard label="Actions" value={String(counts.total)} description="Active queue" icon={ListChecks} />

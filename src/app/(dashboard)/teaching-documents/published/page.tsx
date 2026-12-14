@@ -15,6 +15,9 @@ import {
   PageHeader,
 } from '@/components/ui/page-header';
 import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
+import {
   requireHodAccess,
 } from '@/features/auth/authorization';
 import {
@@ -30,8 +33,9 @@ import {
 export default async function StudentDocumentPublicationPage() {
   await requireHodAccess();
 
+  const { workingPeriod } = await getWorkingAcademicPeriodContext();
   const documents =
-    await getApprovedTeachingDocuments();
+    await getApprovedTeachingDocuments(workingPeriod?.id);
 
   const visible =
     documents.filter(
@@ -45,6 +49,13 @@ export default async function StudentDocumentPublicationPage() {
         eyebrow="Teaching Documents"
         title="Student Publication"
         icon={Eye}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              Working semester: {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         actions={
           <Link
             href="/teaching-documents"

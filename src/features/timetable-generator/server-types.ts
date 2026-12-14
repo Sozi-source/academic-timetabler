@@ -85,6 +85,7 @@ export interface GeneratorRequest {
   academicPeriodId: string;
   overwriteExisting: boolean;
   autoAssignRooms: boolean;
+  expectedWorkingPeriodId?: string;
 }
 
 export interface GeneratorAcademicPeriodSummary {

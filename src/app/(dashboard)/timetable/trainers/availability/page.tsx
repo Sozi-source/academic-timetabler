@@ -1,5 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,10 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import {
   resetTrainerAvailabilityAction,
   saveTrainerAvailabilityAction,
@@ -49,13 +47,6 @@ type SlotItem = {
   ends_at: string;
 };
 
-type Period = {
-  id: string;
-  code: string;
-  name: string;
-  status: 'planned' | 'active';
-};
-
 export default async function Page({
   searchParams,
 }: {
@@ -70,28 +61,25 @@ export default async function Page({
   const db = await createClient();
   const params = await searchParams;
 
-  const [{ data: trainers }, { data: periods }] = await Promise.all([
+  const [{ data: trainers }, workingContext] = await Promise.all([
     db
       .from('trainers')
       .select('id,full_name,employment_type,availability_mode')
       .eq('is_active', true)
       .order('full_name'),
-    db
-      .from('academic_periods')
-      .select('id,code,name,status')
-      .in('status', ['planned', 'active'])
-      .order('starts_on', { ascending: false }),
+    getWorkingAcademicPeriodContext(),
   ]);
 
   const trainerList = (trainers ?? []) as TrainerItem[];
   const trainerId = params.trainer ?? trainerList[0]?.id ?? '';
   const trainer = trainerList.find((item) => item.id === trainerId) ?? null;
 
-  const selectablePeriods = prioritizeActiveAcademicPeriods(
-    (periods ?? []) as Period[],
-  );
-  const periodId = resolveAcademicPeriodId(selectablePeriods, params.period);
-  const selectedPeriod = selectablePeriods.find((item) => item.id === periodId);
+  const selectedPeriod = workingContext.workingPeriod;
+  const periodId = selectedPeriod && !workingContext.isReadOnlyPeriod ? selectedPeriod.id : '';
+  const requestedMismatchPeriod =
+    params.period && selectedPeriod && params.period !== selectedPeriod.id
+      ? (workingContext.periods.find((item) => item.id === params.period) ?? null)
+      : null;
 
   const empty = Promise.resolve({ data: [] });
   const [{ data: days }, { data: slots }, { data: saved }] = await Promise.all([
@@ -149,6 +137,13 @@ export default async function Page({
         }
       />
 
+      {requestedMismatchPeriod && selectedPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={selectedPeriod}
+        />
+      ) : null}
+
       {params.saved === '1' ? (
         <div className="flex items-center gap-2 rounded-xl border border-success-border bg-success-surface px-3 py-2.5 text-xs font-semibold text-success xl:text-sm">
           <CheckCircle2 className="size-4" aria-hidden="true" />
@@ -160,7 +155,7 @@ export default async function Page({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <form
           method="get"
-          className="grid flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+          className="grid flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
         >
           <label className="text-xs font-semibold text-text-primary xl:text-sm">
             Trainer
@@ -177,27 +172,19 @@ export default async function Page({
             </Select>
           </label>
 
-          <label className="text-xs font-semibold text-text-primary xl:text-sm">
-            Academic Period
-            <Select
-              name="period"
-              defaultValue={periodId}
-              className="mt-1.5"
-            >
-              {selectablePeriods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.code} - {period.name}
-                  {period.status === 'active' ? ' (active)' : ''}
-                </option>
-              ))}
-            </Select>
-          </label>
-
           <Button type="submit" variant="outline">
-            Load
+            Load trainer
           </Button>
         </form>
-        {selectablePeriods.some((item) => item.id !== periodId && item.status === 'active') ? (
+        {selectedPeriod ? (
+          <div className="text-xs text-text-muted">
+            Working semester:{' '}
+            <span className="font-semibold text-text-primary">
+              {selectedPeriod.code} — {selectedPeriod.name}
+            </span>
+          </div>
+        ) : null}
+        {periodId && workingContext.periods.some((item) => item.id !== periodId && item.status === 'active') ? (
           <form action={carryForwardTimetableSetupAction} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="targetAcademicPeriodId" value={periodId} />
             <input
@@ -208,7 +195,7 @@ export default async function Page({
             <input
               type="hidden"
               name="sourceAcademicPeriodId"
-              value={selectablePeriods.find((item) => item.id !== periodId && item.status === 'active')?.id ?? ''}
+              value={workingContext.periods.find((item) => item.id !== periodId && item.status === 'active')?.id ?? ''}
             />
             <Button type="submit" variant="outline" size="sm">
               Copy from active period
@@ -218,7 +205,16 @@ export default async function Page({
         </div>
       </Card>
 
-      {!calendarReady ? (
+      {workingContext.isReadOnlyPeriod && selectedPeriod ? (
+        <Card className="p-6 text-center">
+          <p className="text-sm font-semibold text-text-primary">
+            {selectedPeriod.code} is closed
+          </p>
+          <p className="mt-1 text-xs text-text-muted">
+            Trainer availability cannot be modified for archived semesters. Switch to an Active or Planned semester in the top bar.
+          </p>
+        </Card>
+      ) : !calendarReady ? (
         <Card className="border-warning-border bg-warning-surface p-4">
           <form action={initializeStandardCalendarAction}>
             <input type="hidden" name="academicPeriodId" value={periodId} />

@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
-import { PencilRuler } from 'lucide-react';
+import { Lock, PencilRuler } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { Select } from '@/components/ui/select';
-import { getAcademicPeriods } from '@/features/academic-periods/queries';
-import {
-  isTimetableConfigurablePeriod,
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { isTimetableMutationAllowedStatus } from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { TimetableEditorWorkspace } from '@/features/timetable-editor/editor-workspace';
 import { getTimetableEditorData } from '@/features/timetable-editor/queries';
@@ -24,17 +21,26 @@ export const metadata: Metadata = {
 export default async function TimetableEditorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ academicPeriodId?: string }>;
+  searchParams: Promise<{ academicPeriodId?: string; period?: string }>;
 }) {
   await requireHodAccess();
-  const periods = prioritizeActiveAcademicPeriods(
-    (await getAcademicPeriods()).filter((period) =>
-      isTimetableConfigurablePeriod(period),
-    ),
+  const [workingContext, params] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
+    searchParams,
+  ]);
+  const workingPeriod = workingContext.workingPeriod;
+  const requestedId = params.academicPeriodId ?? params.period;
+  const requestedPeriod =
+    requestedId && workingPeriod && requestedId !== workingPeriod.id
+      ? workingContext.periods.find((period) => period.id === requestedId) ?? null
+      : null;
+
+  const data = workingPeriod
+    ? await getTimetableEditorData(workingPeriod.id)
+    : null;
+  const isReadOnly = Boolean(
+    workingPeriod && !isTimetableMutationAllowedStatus(workingPeriod.status),
   );
-  const params = await searchParams;
-  const selectedId = resolveAcademicPeriodId(periods, params.academicPeriodId) || null;
-  const data = selectedId ? await getTimetableEditorData(selectedId) : null;
 
   return (
     <div className="space-y-4">
@@ -42,34 +48,40 @@ export default async function TimetableEditorPage({
         title="Timetable Editor"
         backHref="/timetable"
         backLabel="Timetabling"
-        actions={
-          <form method="get" className="flex items-center gap-2">
-            <Select
-              id="academicPeriodId"
-              name="academicPeriodId"
-              defaultValue={selectedId ?? ''}
-              className="h-9 min-w-[160px] max-w-[220px] text-xs"
-            >
-              {periods.map((period) => (
-                <option key={period.id} value={period.id} title={period.name}>
-                  {period.code}{period.status === 'active' ? ' · Active' : ''}
-                </option>
-              ))}
-            </Select>
-            <Button type="submit" size="sm" variant="outline">
-              Load
-            </Button>
-          </form>
+        context={
+          workingPeriod ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={workingPeriod.status === 'active' ? 'success' : workingPeriod.status === 'planned' ? 'warning' : 'neutral'}>
+                {workingPeriod.code}
+              </Badge>
+              <span className="text-xs font-medium text-text-muted">
+                {workingPeriod.name}
+              </span>
+            </div>
+          ) : undefined
         }
       />
 
-      {selectedId && data ? (
-        <TimetableEditorWorkspace academicPeriodId={selectedId} data={data} />
+      {requestedPeriod && workingPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedPeriod}
+          workingPeriod={workingPeriod}
+        />
+      ) : null}
+
+      {isReadOnly && workingPeriod ? (
+        <Alert variant="info" icon={Lock} title={`${workingPeriod.code} is ${workingPeriod.status}`}>
+          Closed semesters are read-only for timetable edits. Switch to an active or planned Working Semester in the header to edit sessions.
+        </Alert>
+      ) : null}
+
+      {workingPeriod && data ? (
+        <TimetableEditorWorkspace academicPeriodId={workingPeriod.id} data={data} />
       ) : (
         <EmptyState
           icon={PencilRuler}
           title="No timetable to review"
-          description="No active or planned Academic Period is available."
+          description="No Academic Period is currently selected."
         />
       )}
     </div>

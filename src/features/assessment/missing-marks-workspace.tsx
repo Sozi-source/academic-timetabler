@@ -11,7 +11,6 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -97,12 +96,9 @@ function StatusPill({
 
 export function MissingMarksWorkspace({
   departmentName,
-  periods,
-  selectedPeriodId,
   selectedPeriodName,
   records,
 }: MissingMarksWorkspaceProps) {
-  const router = useRouter();
   const [viewMode, setViewMode] = useState<ViewMode>('student');
   const [search, setSearch] = useState('');
   const [programmeFilter, setProgrammeFilter] = useState('all');
@@ -338,19 +334,8 @@ export function MissingMarksWorkspace({
               </button>
             </div>
 
-            {periods.length > 0 ? (
-              <select
-                aria-label="Academic period"
-                value={selectedPeriodId ?? ''}
-                onChange={(e) => router.push(`/assessment/missing-marks?period=${e.target.value}`)}
-                className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text-primary"
-              >
-                {periods.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+            {selectedPeriodName ? (
+              <Badge variant="info">{selectedPeriodName}</Badge>
             ) : null}
           </div>
 

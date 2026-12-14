@@ -10,6 +10,7 @@ import { AutoBreadcrumb } from './auto-breadcrumb';
 import { AdminHeader } from './admin-header';
 import { adminNavItems, AdminSidebar, isNavItemActive } from './admin-sidebar';
 import { MobileBottomNav } from './mobile-bottom-nav';
+import { WorkingSemesterBanner } from './working-semester-banner';
 
 interface PlatformShellProps {
   profile: AuthenticatedProfile;
@@ -44,9 +45,10 @@ export function PlatformShell({ profile, children }: PlatformShellProps) {
         <AdminHeader
           profile={profile}
           title="Department Operations"
-          activePeriodName="September-December 2026"
           onOpenMobileNav={() => setMobileOpen(true)}
         />
+
+        <WorkingSemesterBanner />
 
         {/* Page Content */}
         <main className="admin-screen mx-auto w-full max-w-[var(--content-max-width)] flex-1 px-[var(--content-gutter)] py-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:py-5 lg:py-6 lg:pb-6">

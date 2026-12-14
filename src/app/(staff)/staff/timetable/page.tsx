@@ -6,7 +6,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireTrainerAccess } from '@/features/auth/authorization';
 import {
   formatTimetableClock,
@@ -72,8 +74,22 @@ function groupByDay(sessions: StaffTimetableSession[]) {
 
 export default async function StaffTimetablePage() {
   const profile = await requireTrainerAccess();
-  const rawTimetable = await getStaffPublishedTimetable(profile.id);
-  const mergedSessions = mergeStaffTimetableSessions(rawTimetable.sessions);
+  const [rawTimetable, { workingPeriod }] = await Promise.all([
+    getStaffPublishedTimetable(profile.id),
+    getWorkingAcademicPeriodContext().catch(() => ({
+      periods: [],
+      workingPeriod: null,
+      livePeriod: null,
+      isNonLiveWorkingPeriod: false,
+      isReadOnlyPeriod: false,
+    })),
+  ]);
+  const scopedSessions = workingPeriod
+    ? rawTimetable.sessions.filter(
+        (session) => session.academicPeriodId === workingPeriod.id,
+      )
+    : rawTimetable.sessions;
+  const mergedSessions = mergeStaffTimetableSessions(scopedSessions);
   const periods = groupByPeriod(mergedSessions);
 
   return (
@@ -82,14 +98,25 @@ export default async function StaffTimetablePage() {
         eyebrow={formatTrainerNameAndNumber(rawTimetable.trainerName, rawTimetable.trainerStaffNumber, 'Staff')}
         title="My Timetable"
         icon={CalendarDays}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
       />
 
       {periods.length === 0 ? (
         <section className="rounded-lg border border-slate-200 bg-white px-5 py-10 text-center">
           <CalendarDays className="mx-auto size-6 text-slate-400" aria-hidden="true" />
-          <p className="mt-2 text-sm font-bold text-slate-900">No published timetable</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">
+            No published timetable{workingPeriod ? ` for ${workingPeriod.code}` : ''}
+          </p>
           <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-            Your schedule will appear here after the department publishes the teaching allocations.
+            {workingPeriod
+              ? `No published timetable sessions are available for ${workingPeriod.name}. Switch semesters in the header to check another period.`
+              : 'Your schedule will appear here after the department publishes the teaching allocations.'}
           </p>
         </section>
       ) : (

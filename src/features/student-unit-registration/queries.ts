@@ -4,14 +4,19 @@ import { createClient } from '@/lib/supabase/server';
 
 import type { DepartmentRegistrationEditor, DepartmentRegistrationUnit, ProgrammeStageSetup, RegistrationStudent, UnitRegistrationContext } from './types';
 
-export const getUnitRegistrationContext = cache(async (): Promise<UnitRegistrationContext> => {
-  const supabase = await createClient();
+export const getUnitRegistrationContext = cache(
+  async (academicPeriodId?: string | null): Promise<UnitRegistrationContext> => {
+    const supabase = await createClient();
 
-  const { data: period, error: periodError } = await supabase
-    .from('academic_periods')
-    .select('id, code, name')
-    .eq('status', 'active')
-    .maybeSingle();
+    let periodQuery = supabase
+      .from('academic_periods')
+      .select('id, code, name');
+
+    periodQuery = academicPeriodId
+      ? periodQuery.eq('id', academicPeriodId)
+      : periodQuery.eq('status', 'active');
+
+    const { data: period, error: periodError } = await periodQuery.maybeSingle();
 
   if (periodError) throw new Error(`Unable to load active academic period: ${periodError.message}`);
   if (!period) {

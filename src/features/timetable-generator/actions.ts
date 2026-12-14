@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache';
 
 import {
+  verifyWorkingPeriodMutationGuard,
+} from '@/features/academic-periods/working-period-guard';
+import {
   requireHodAccess,
 } from '@/features/auth/authorization';
 import { createClient } from '@/lib/supabase/server';
@@ -99,12 +102,26 @@ export async function clearTimetableHistoryAction(
   await requireHodAccess();
 
   const academicPeriodId = String(formData.get('academicPeriodId') ?? '');
+  const expectedWorkingPeriodId = String(formData.get('expectedWorkingPeriodId') ?? '').trim() || null;
   const confirmed = formData.get('confirmReset') === 'CLEAR';
 
   if (!isUuid(academicPeriodId) || !confirmed) {
     return {
       status: 'error',
       message: 'Select the confirmation checkbox before clearing timetable history.',
+      academicPeriodId,
+    };
+  }
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId,
+    expectedWorkingPeriodId,
+    actionLabel: 'clear timetable history',
+  });
+  if (!periodGuard.ok) {
+    return {
+      status: 'error',
+      message: periodGuard.message,
       academicPeriodId,
     };
   }
@@ -163,6 +180,21 @@ export async function generateTimetablePreviewAction(
         'Review the generator form and correct the highlighted field.',
       fieldErrors:
         parsed.fieldErrors,
+    };
+  }
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId: parsed.data.academicPeriodId,
+    expectedWorkingPeriodId: parsed.data.expectedWorkingPeriodId,
+    actionLabel: 'generate a timetable preview',
+  });
+  if (!periodGuard.ok) {
+    return {
+      status: 'error',
+      message: periodGuard.message,
+      fieldErrors: {
+        academicPeriodId: [periodGuard.message],
+      },
     };
   }
 
@@ -312,6 +344,8 @@ export async function applyTrainerExchangeAction(
   await requireHodAccess();
 
   const request = readExchangeRequest(formData);
+  const expectedWorkingPeriodId =
+    String(formData.get('expectedWorkingPeriodId') ?? '').trim() || null;
   const exchangeAttempt = {
     academicPeriodId:
       request.academicPeriodId,
@@ -332,6 +366,19 @@ export async function applyTrainerExchangeAction(
     return {
       status: 'error',
       message: 'The selected trainer exchange is incomplete. Regenerate the preview and try again.',
+      ...exchangeAttempt,
+    };
+  }
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId: request.academicPeriodId,
+    expectedWorkingPeriodId,
+    actionLabel: 'apply trainer exchanges',
+  });
+  if (!periodGuard.ok) {
+    return {
+      status: 'error',
+      message: periodGuard.message,
       ...exchangeAttempt,
     };
   }
@@ -492,10 +539,25 @@ export async function returnTimetableToEditableDraftAction(
   const academicPeriodId = String(
     formData.get('academicPeriodId') ?? '',
   );
+  const expectedWorkingPeriodId =
+    String(formData.get('expectedWorkingPeriodId') ?? '').trim() || null;
   if (!isUuid(academicPeriodId)) {
     return {
       status: 'error',
       message: 'Select a valid Academic Period before returning the timetable to draft.',
+      academicPeriodId,
+    };
+  }
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId,
+    expectedWorkingPeriodId,
+    actionLabel: 'return the timetable to draft',
+  });
+  if (!periodGuard.ok) {
+    return {
+      status: 'error',
+      message: periodGuard.message,
       academicPeriodId,
     };
   }
@@ -578,6 +640,18 @@ export async function saveGeneratedTimetableDraftAction(
     return {
       status: 'error',
       message: 'Select a valid Academic Period before saving the draft timetable.',
+    };
+  }
+
+  const periodGuard = await verifyWorkingPeriodMutationGuard({
+    academicPeriodId: parsed.data.academicPeriodId,
+    expectedWorkingPeriodId: parsed.data.expectedWorkingPeriodId,
+    actionLabel: 'save draft timetable sessions',
+  });
+  if (!periodGuard.ok) {
+    return {
+      status: 'error',
+      message: periodGuard.message,
     };
   }
 

@@ -157,17 +157,24 @@ async function loadDraftState(supabase: SupabaseServerClient, assessmentIds: str
 }
 
 /** Lists every markbook in the HOD's active department with saved but unsubmitted CAT/Exam marks. */
-export const getPendingMarkSubmissions = cache(async (): Promise<PendingMarkSubmission[]> => {
-  const profile = await requireHodAccess();
-  if (!profile.activeDepartmentId) return [];
-  const supabase = await createClient();
+export const getPendingMarkSubmissions = cache(
+  async (academicPeriodId?: string | null): Promise<PendingMarkSubmission[]> => {
+    const profile = await requireHodAccess();
+    if (!profile.activeDepartmentId) return [];
+    const supabase = await createClient();
 
-  const { data: events, error } = await supabase
-    .from('assessment_events')
-    .select('id, status, exclude_from_analysis, cat_marks_finalized_at, exam_marks_finalized_at, unit:units(code, name), academic_period:academic_periods(name)')
-    .eq('department_id', profile.activeDepartmentId)
-    .is('exam_marks_finalized_at', null)
-    .neq('status', 'closed');
+    let eventsQuery = supabase
+      .from('assessment_events')
+      .select('id, status, exclude_from_analysis, cat_marks_finalized_at, exam_marks_finalized_at, unit:units(code, name), academic_period:academic_periods(name)')
+      .eq('department_id', profile.activeDepartmentId)
+      .is('exam_marks_finalized_at', null)
+      .neq('status', 'closed');
+
+    if (academicPeriodId) {
+      eventsQuery = eventsQuery.eq('academic_period_id', academicPeriodId);
+    }
+
+    const { data: events, error } = await eventsQuery;
   if (error) throw new Error(`Unable to load markbooks: ${error.message}`);
   if (!events?.length) return [];
 
@@ -265,7 +272,8 @@ export const getPendingMarkSubmissions = cache(async (): Promise<PendingMarkSubm
   }
 
   return pending.sort((a, b) => (b.lastSavedAt ?? '').localeCompare(a.lastSavedAt ?? ''));
-});
+  },
+);
 
 /** CAT on-behalf status for a single markbook (used on the markbook page). */
 export const getCatOnBehalfStatus = cache(async (assessmentId: string) => {

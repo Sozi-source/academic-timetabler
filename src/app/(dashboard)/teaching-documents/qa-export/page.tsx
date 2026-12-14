@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { getQaExportPageData } from '@/features/teaching-documents/qa-export';
 
 function formatDate(value: string): string {
@@ -13,7 +14,14 @@ function formatDate(value: string): string {
 }
 
 export default async function TeachingDocumentQaExportPage() {
-  const data = await getQaExportPageData();
+  const [data, { workingPeriod }] = await Promise.all([
+    getQaExportPageData(),
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const defaultPeriodId =
+    workingPeriod && data.periods.some((period) => period.id === workingPeriod.id)
+      ? workingPeriod.id
+      : '';
 
   return (
     <div className="admin-screen space-y-5">
@@ -21,6 +29,13 @@ export default async function TeachingDocumentQaExportPage() {
         eyebrow="Curriculum & QA"
         title="QA Examination Export"
         icon={Archive}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              Working semester: {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         backHref="/teaching-documents"
         backLabel="Documents"
         actions={
@@ -71,7 +86,7 @@ export default async function TeachingDocumentQaExportPage() {
                 <select
                   name="academicPeriodId"
                   required
-                  defaultValue=""
+                  defaultValue={defaultPeriodId}
                   className="h-10 rounded-lg border border-border-strong bg-white px-3 text-sm text-text-primary outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 >
                   <option value="" disabled>Select an academic period</option>
@@ -102,10 +117,14 @@ export default async function TeachingDocumentQaExportPage() {
             <div className="divide-y divide-border">
               {data.periods.map((period) => {
                 const missing = Math.max(0, period.expectedDocuments - period.approvedDocuments);
+                const isWorking = workingPeriod?.id === period.id;
                 return (
                   <div key={period.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-text-primary">{period.name}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-xs font-semibold text-text-primary">{period.name}</p>
+                        {isWorking ? <Badge variant="info">Working semester</Badge> : null}
+                      </div>
                       <p className="mt-0.5 text-[10px] text-text-muted">
                         {formatDate(period.startsOn)} – {formatDate(period.endsOn)} · {period.trainerCount} trainers · {period.allocationCount} allocations
                       </p>

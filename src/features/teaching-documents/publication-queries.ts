@@ -133,33 +133,28 @@ function byId(
   );
 }
 
-export async function getApprovedTeachingDocuments():
+export async function getApprovedTeachingDocuments(
+  academicPeriodId?: string | null,
+):
 Promise<TeachingDocumentPublicationItem[]> {
   const supabase =
     await client();
 
+  let query = supabase
+    .from('teaching_documents')
+    .select(
+      'id, document_type, version_number, approved_revision_number, student_visible, approved_at, unit_id, cohort_id, academic_period_id, trainer_id',
+    )
+    .eq('status', 'approved');
+
+  if (academicPeriodId) {
+    query = query.eq('academic_period_id', academicPeriodId);
+  }
+
   const {
     data,
     error,
-  } =
-    await supabase
-      .from(
-        'teaching_documents',
-      )
-      .select(
-        'id, document_type, version_number, approved_revision_number, student_visible, approved_at, unit_id, cohort_id, academic_period_id, trainer_id',
-      )
-      .eq(
-        'status',
-        'approved',
-      )
-      .order(
-        'approved_at',
-        {
-          ascending:
-            false,
-        },
-      );
+  } = await query.order('approved_at', { ascending: false });
 
   if (error) {
     throw new Error(

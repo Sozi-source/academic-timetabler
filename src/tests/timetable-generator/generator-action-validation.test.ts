@@ -153,5 +153,25 @@ describe(
         ).toBe('period-1');
       },
     );
+
+    it(
+      'preserves expectedWorkingPeriodId when provided',
+      () => {
+        const formData = new FormData();
+        formData.set('academicPeriodId', 'period-1');
+        formData.set('expectedWorkingPeriodId', 'period-1');
+
+        const result = parseGeneratorRequest(formData);
+        expect(result.success).toBe(true);
+        if (!result.success) return;
+
+        expect(result.data).toEqual({
+          academicPeriodId: 'period-1',
+          overwriteExisting: false,
+          autoAssignRooms: false,
+          expectedWorkingPeriodId: 'period-1',
+        });
+      },
+    );
   },
 );

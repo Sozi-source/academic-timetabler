@@ -7,6 +7,9 @@ import {
 import Link from 'next/link';
 
 import {
+  Badge,
+} from '@/components/ui/badge';
+import {
   PageHeader,
 } from '@/components/ui/page-header';
 import {
@@ -18,6 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
 import {
   requireHodAccess,
 } from '@/features/auth/authorization';
@@ -34,6 +40,9 @@ import {
 import {
   AssessmentMilestonesCard,
 } from '@/features/teaching-documents/assessment-milestones-card';
+import {
+  getSemesterProgramOfActivitiesInfo,
+} from '@/features/teaching-documents/program-of-activities/queries';
 
 import {
   ClearDocumentsButton,
@@ -56,9 +65,17 @@ function documentLabel(
 export default async function CurriculumContentPage() {
   await requireHodAccess();
 
-  const [documents, milestones] = await Promise.all([
+  const [documents, workingContext] = await Promise.all([
     getCurriculumLibraryV54(),
-    getAssessmentMilestones(),
+    getWorkingAcademicPeriodContext(),
+  ]);
+
+  const workingPeriod = workingContext.workingPeriod;
+  const workingPeriodId = workingPeriod?.id ?? null;
+
+  const [milestones, programInfo] = await Promise.all([
+    getAssessmentMilestones(workingPeriodId),
+    getSemesterProgramOfActivitiesInfo(workingPeriodId),
   ]);
 
   const units =
@@ -132,6 +149,13 @@ export default async function CurriculumContentPage() {
         eyebrow="Teaching documents"
         title="Curriculum Content"
         icon={BookOpenCheck}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              Milestones semester: {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         backHref="/teaching-documents"
         backLabel="Back"
         actions={
@@ -159,7 +183,14 @@ export default async function CurriculumContentPage() {
         }
       />
 
-      <AssessmentMilestonesCard milestones={milestones} />
+      <AssessmentMilestonesCard
+        milestones={milestones}
+        academicPeriodId={workingPeriodId}
+        academicPeriodCode={workingPeriod?.code ?? null}
+        academicPeriodName={workingPeriod?.name ?? null}
+        isPeriodCustomized={programInfo.source === 'period'}
+        isReadOnly={workingContext.isReadOnlyPeriod}
+      />
 
       {rows.length ===
       0 ? (

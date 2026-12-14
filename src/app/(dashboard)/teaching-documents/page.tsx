@@ -10,11 +10,17 @@ import {
 import Link from 'next/link';
 
 import {
+  Badge,
+} from '@/components/ui/badge';
+import {
   MetricCard,
 } from '@/components/ui/metric-card';
 import {
   PageHeader,
 } from '@/components/ui/page-header';
+import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
 import {
   requireHodAccess,
 } from '@/features/auth/authorization';
@@ -30,20 +36,33 @@ import {
 import {
   AssessmentMilestonesCard,
 } from '@/features/teaching-documents/assessment-milestones-card';
+import {
+  ProgramOfActivitiesCard,
+} from '@/features/teaching-documents/program-of-activities/program-of-activities-card';
+import {
+  getSemesterProgramOfActivitiesInfo,
+} from '@/features/teaching-documents/program-of-activities/queries';
 
 export default async function TeachingDocumentsPage() {
   await requireHodAccess();
 
-  const [
-    curriculumDocuments,
-    counts,
-    milestones,
-  ] =
-    await Promise.all([
-      getCurriculumLibraryCountV54(),
-      getTeachingDocumentAdminCounts(),
-      getAssessmentMilestones(),
-    ]);
+  const [curriculumDocuments, workingContext] = await Promise.all([
+    getCurriculumLibraryCountV54(),
+    getWorkingAcademicPeriodContext(),
+  ]);
+
+  const workingPeriod = workingContext.workingPeriod;
+  const workingPeriodId = workingPeriod?.id ?? null;
+
+  const [counts, milestones, programInfo] = await Promise.all([
+    getTeachingDocumentAdminCounts(workingPeriodId),
+    getAssessmentMilestones(workingPeriodId),
+    getSemesterProgramOfActivitiesInfo(workingPeriodId),
+  ]);
+
+  const otherPeriods = workingContext.periods.filter(
+    (period) => period.id !== workingPeriodId,
+  );
 
   return (
     <div className="admin-screen space-y-5">
@@ -51,6 +70,13 @@ export default async function TeachingDocumentsPage() {
         eyebrow="Curriculum & QA"
         title="Teaching Documents"
         icon={FileText}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              Working semester: {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         backHref="/dashboard"
         backLabel="Dashboard"
         actions={
@@ -129,7 +155,24 @@ export default async function TeachingDocumentsPage() {
       </section>
 
       {/* College Assessment Milestones & Dates Setup */}
-      <AssessmentMilestonesCard milestones={milestones} />
+      <AssessmentMilestonesCard
+        milestones={milestones}
+        academicPeriodId={workingPeriodId}
+        academicPeriodCode={workingPeriod?.code ?? null}
+        academicPeriodName={workingPeriod?.name ?? null}
+        isPeriodCustomized={programInfo.source === 'period'}
+        isReadOnly={workingContext.isReadOnlyPeriod}
+      />
+
+      <ProgramOfActivitiesCard
+        academicPeriodId={workingPeriodId}
+        academicPeriodCode={workingPeriod?.code ?? null}
+        academicPeriodName={workingPeriod?.name ?? null}
+        source={programInfo.source}
+        activities={programInfo.activities}
+        otherPeriods={otherPeriods}
+        isReadOnly={workingContext.isReadOnlyPeriod}
+      />
 
       {/* 5 Core Operational Workspaces */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

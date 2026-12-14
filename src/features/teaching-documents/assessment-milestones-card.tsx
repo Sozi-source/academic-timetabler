@@ -18,16 +18,27 @@ import { saveAssessmentMilestonesAction } from './assessment-milestones-actions'
 
 interface AssessmentMilestonesCardProps {
   milestones: AssessmentMilestones;
+  academicPeriodId?: string | null;
+  academicPeriodCode?: string | null;
+  academicPeriodName?: string | null;
+  isPeriodCustomized?: boolean;
+  isReadOnly?: boolean;
 }
 
 export function AssessmentMilestonesCard({
   milestones,
+  academicPeriodId = null,
+  academicPeriodCode = null,
+  academicPeriodName = null,
+  isPeriodCustomized = false,
+  isReadOnly = false,
 }: AssessmentMilestonesCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, setIsPending] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isReadOnly) return;
     setIsPending(true);
     try {
       const formData = new FormData(e.currentTarget);
@@ -42,14 +53,19 @@ export function AssessmentMilestonesCard({
 
   return (
     <Card className="p-3.5 bg-surface border-border">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-primary/10 p-1 text-primary">
             <CalendarCheck className="size-3.5" />
           </span>
           <h3 className="text-xs font-bold text-text-primary">
             Assessment Milestones
           </h3>
+          {academicPeriodCode ? (
+            <Badge variant={isPeriodCustomized ? 'primary' : 'neutral'}>
+              {academicPeriodCode} · {isPeriodCustomized ? 'Customized' : 'Default schedule'}
+            </Badge>
+          ) : null}
         </div>
 
         <Drawer open={isOpen} onOpenChange={setIsOpen}>
@@ -57,6 +73,7 @@ export function AssessmentMilestonesCard({
             <Button
               variant="outline"
               size="sm"
+              disabled={isReadOnly}
               leadingIcon={<Edit3 className="size-3" />}
             >
               Configure
@@ -65,11 +82,19 @@ export function AssessmentMilestonesCard({
 
           <DrawerContent>
             <DrawerHeader>
-              <DrawerTitle>Configure Assessment Milestones</DrawerTitle>
+              <DrawerTitle>
+                Configure Assessment Milestones{academicPeriodCode ? ` (${academicPeriodCode})` : ''}
+              </DrawerTitle>
             </DrawerHeader>
 
             <DrawerBody>
               <form onSubmit={handleSubmit} className="space-y-4">
+                <input type="hidden" name="academicPeriodId" value={academicPeriodId ?? ''} />
+                {academicPeriodName ? (
+                  <p className="rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs text-text-secondary">
+                    Saving milestones for <span className="font-bold text-text-primary">{academicPeriodCode} ({academicPeriodName})</span> only. Other semesters are unaffected.
+                  </p>
+                ) : null}
                 {/* CAT Week */}
                 <div className="rounded-xl border border-border bg-surface-subtle/40 p-3 space-y-2">
                   <div className="flex items-center justify-between">

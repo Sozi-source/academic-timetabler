@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { AlertTriangle, ArrowLeft, BookOpenCheck, CheckCircle2, GitMerge, Users } from 'lucide-react';
 import Link from 'next/link';
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -29,6 +31,7 @@ import { filterTrainersWithAllocations } from '@/features/teaching-allocations/t
 import { AssignOfferingForm } from '@/features/teaching-allocations/assign-offering-form';
 import { ReserveOfferingForm } from '@/features/teaching-allocations/reserve-offering-form';
 import { prioritizeActiveAcademicPeriods, resolveAcademicPeriodId } from '@/features/academic-periods/selection';
+import { getPreferredWorkingPeriodId } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 
 export const dynamic = 'force-dynamic';
@@ -60,11 +63,14 @@ const getOfferingWeeklySessions=(o:Offering)=>o.is_full_day_session?1:Math.max(o
 export default async function Page({searchParams}:{searchParams:Promise<{period?:string;q?:string;allocationTrainer?:string;allocationQ?:string;allocationError?:string;assigned?:string;availabilityTrainer?:string;availabilityPeriod?:string;availabilitySaved?:string;reservationSaved?:string;bulkReserved?:string;rescheduleNeeded?:string;unassigned?:string;unassignError?:string;reconciled?:string;merged?:string;restored?:string;review?:string;reconciliationError?:string;generated?:string;created?:string;autoMerged?:string;mergedUnits?:string;mergeSkipped?:string}>}) {
  const db=await createClient(); const params=await searchParams;
  const profile=await requireHodAccess();
- const [{data:periods,error:periodsError},{data:trainers,error:trainersError}]=await Promise.all([
+ const [{data:periods,error:periodsError},{data:trainers,error:trainersError},preferredPeriodId]=await Promise.all([
   db.from('academic_periods').select('id,name,code,status').in('status',['planned','active']).order('starts_on',{ascending:false}),
-  db.from('trainers').select('id,full_name,staff_number,home_department,department_id,normal_weekly_hours,workload_role,availability_mode').eq('is_active',true).eq('is_timetable_available',true).order('full_name')]);
+  db.from('trainers').select('id,full_name,staff_number,home_department,department_id,normal_weekly_hours,workload_role,availability_mode').eq('is_active',true).eq('is_timetable_available',true).order('full_name'),
+  getPreferredWorkingPeriodId(profile.id)]);
  const selectablePeriods=prioritizeActiveAcademicPeriods((periods??[]) as Period[]);
- const period=resolveAcademicPeriodId(selectablePeriods,params.period);
+ const period=resolveAcademicPeriodId(selectablePeriods,preferredPeriodId??params.period);
+ const selectedPeriod=selectablePeriods.find(item=>item.id===period)??null;
+ const requestedMismatchPeriod=params.period&&selectedPeriod&&params.period!==selectedPeriod.id?(selectablePeriods.find(item=>item.id===params.period)??null):null;
  const empty=Promise.resolve({data:[],error:null});
  const [{data:offerings,error:offeringsError},{data:days,error:daysError},{data:slots,error:slotsError},{data:allocations,error:allocationsError},{data:institutionWorkloads,error:workloadsError}]=await Promise.all([
   period&&profile.activeDepartmentId?db.from('unit_offerings').select('id,cohort_id,unit_id,allocation_status,is_provisionally_reserved,confirmed_shared_offering_id,fixed_working_day_id,fixed_time_slot_id,weekly_sessions,session_duration_minutes,is_full_day_session,unit_offering_fixed_slots(working_day_id,time_slot_id,sequence_number),cohorts!inner(code,name,actual_size,status,is_timetable_available,programmes!inner(department_id)),units(code,name,weekly_sessions,department_id,owning_department,is_service_unit,departments(name),unit_equivalence_members(equivalence_group_id,status))').eq('academic_period_id',period).eq('cohorts.programmes.department_id',profile.activeDepartmentId).in('cohorts.status',['planned','active']).eq('cohorts.is_timetable_available',true).eq('approval_status','approved').eq('selection_state','included').eq('is_timetable_enabled',true).order('allocation_status'):empty,
@@ -110,6 +116,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{period?
   <PageHeader
     eyebrow="Timetable preparation"
     title="Simple teaching allocation"
+    context={selectedPeriod ? <Badge variant={selectedPeriod.status === 'active' ? 'info' : 'warning'}>{selectedPeriod.code} — {selectedPeriod.name}</Badge> : null}
     backHref="/timetable"
     backLabel="Timetabling"
     actions={
@@ -122,6 +129,12 @@ export default async function Page({searchParams}:{searchParams:Promise<{period?
       </Link>
     }
   />
+  {requestedMismatchPeriod && selectedPeriod ? (
+   <PeriodMismatchNotice
+     requestedPeriod={{ ...requestedMismatchPeriod, startsOn: '', endsOn: '' }}
+     workingPeriod={{ ...selectedPeriod, startsOn: '', endsOn: '' }}
+   />
+  ) : null}
   {queryLoadError?<Alert variant="danger" icon={AlertTriangle} title="Some allocation data failed to load">{queryLoadError.message}</Alert>:null}
   {params.generated==='1'?<Alert variant="success" icon={CheckCircle2} title="Cohort offering recommendations generated"><p>{params.created??'0'} new recommendation(s) were created. Review and approve them under Units on offer before allocation.</p></Alert>:null}
   {params.allocationError?<Alert variant="danger" icon={AlertTriangle} title="The timetable change was not saved"><p>{params.allocationError}</p>{params.availabilityTrainer&&params.availabilityPeriod?<a href={`/timetable/trainers/availability?trainer=${encodeURIComponent(params.availabilityTrainer)}&period=${encodeURIComponent(params.availabilityPeriod)}&returnTo=${encodeURIComponent(returnTo)}`} className="mt-2 inline-flex h-9 items-center rounded-xl border border-danger-border bg-surface px-3 text-sm font-semibold text-danger">Set trainer availability</a>:null}</Alert>:null}
@@ -135,12 +148,17 @@ export default async function Page({searchParams}:{searchParams:Promise<{period?
   {params.autoMerged!==undefined?<Alert variant="success" icon={CheckCircle2} title="Equivalent classes combined"><p>{params.mergedUnits??'0'} unit(s) combined into {params.autoMerged} shared class(es){Number(params.mergeSkipped??0)>0?` (${params.mergeSkipped} skipped due to fixed-slot or duration mismatch)`:''}.</p></Alert>:null}
   {params.reconciliationError?<Alert variant="danger" icon={AlertTriangle} title="Previous assignments were not reconciled">{params.reconciliationError}</Alert>:null}
   {params.unassignError?<Alert variant="danger" icon={AlertTriangle} title="The trainer was not unassigned">{params.unassignError}</Alert>:null}
-  <Card className="p-4"><div className="flex flex-wrap items-end gap-3">
-   <form method="get" className="flex items-end gap-2"><label className="space-y-1.5 text-sm font-medium">Academic Period<Select name="period" defaultValue={period} className="mt-1.5">{selectablePeriods.map(p=><option key={p.id} value={p.id}>{p.code} — {p.name} ({p.status==='active'?'Active':'Planned'})</option>)}</Select></label><Button type="submit" variant="outline">Load</Button></form>
+  <Card className="p-4"><div className="flex flex-wrap items-center justify-between gap-3">
+   <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+    <span className="font-semibold uppercase tracking-wide">Working semester:</span>
+    <span className="font-bold text-text-primary">{selectedPeriod ? `${selectedPeriod.code} — ${selectedPeriod.name}` : 'None selected'}</span>
+   </div>
+   <div className="flex flex-wrap items-end gap-3">
    <form action={generateCurrentOfferingsAction}><input type="hidden" name="academicPeriodId" value={period}/><Button type="submit" disabled={!period}>Generate offering recommendations</Button></form>
    <form action={combineMatchingUnitOfferingsAction}><input type="hidden" name="academicPeriodId" value={period}/><Button type="submit" variant="outline" disabled={!period}>Combine equivalent classes</Button></form>
    <form action={reserveAllOpenOfferingsAction}><input type="hidden" name="academicPeriodId" value={period}/><input type="hidden" name="searchQuery" value={searchTerm}/><Button type="submit" variant="outline" disabled={!period || unreservedOpenCount===0}>Reserve all unassigned ({unreservedOpenCount})</Button></form>
    <form action={reconcilePreviousAssignmentsAction}><input type="hidden" name="academicPeriodId" value={period}/><Button type="submit" variant="outline" disabled={!period}>Repair separated allocations</Button></form>
+   </div>
   </div></Card>
   <section className="grid gap-2 grid-cols-2 sm:grid-cols-3 xl:max-w-5xl">
    <MetricCard icon={BookOpenCheck} value={String(representatives.length)} label="Units awaiting trainer" description={open.length>representatives.length?`${representatives.length} class${representatives.length===1?'':'es'} from ${open.length} cohort units (shared units merged)`:'Open units needing a trainer assigned'}/>

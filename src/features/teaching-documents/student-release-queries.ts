@@ -44,7 +44,9 @@ function asNumber(
     : null;
 }
 
-export async function getTeachingDocumentStudentReleaseQueue():
+export async function getTeachingDocumentStudentReleaseQueue(
+  academicPeriodId?: string | null,
+):
 Promise<TeachingDocumentStudentReleaseItem[]> {
   const supabase =
     (
@@ -66,7 +68,7 @@ Promise<TeachingDocumentStudentReleaseItem[]> {
     );
   }
 
-  return (
+  let items = (
     (
       data ??
       []
@@ -158,4 +160,28 @@ Promise<TeachingDocumentStudentReleaseItem[]> {
           item,
         ),
     );
+
+  if (academicPeriodId && items.length > 0) {
+    const { data: matchingDocs, error: periodFilterError } = await supabase
+      .from('teaching_documents')
+      .select('id')
+      .in(
+        'id',
+        items.map((item) => item.id),
+      )
+      .eq('academic_period_id', academicPeriodId);
+
+    if (periodFilterError) {
+      throw new Error(
+        `Unable to filter student document releases by semester: ${periodFilterError.message}`,
+      );
+    }
+
+    const allowedIds = new Set(
+      ((matchingDocs ?? []) as Array<{ id: string }>).map((doc) => doc.id),
+    );
+    items = items.filter((item) => allowedIds.has(item.id));
+  }
+
+  return items;
 }

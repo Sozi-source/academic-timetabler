@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { UserX } from 'lucide-react';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { getMissingMarksAndAbsencesData } from '@/features/assessment/missing-marks';
 import { MissingMarksWorkspace } from '@/features/assessment/missing-marks-workspace';
 
@@ -17,8 +20,16 @@ export default async function MissingMarksPage({
 }: {
   searchParams: Promise<{ period?: string }>;
 }) {
-  const { period } = await searchParams;
-  const data = await getMissingMarksAndAbsencesData(period);
+  const [{ period }, workingContext] = await Promise.all([
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const workingPeriod = workingContext.workingPeriod;
+  const requestedMismatchPeriod =
+    period && workingPeriod && period !== workingPeriod.id
+      ? (workingContext.periods.find((item) => item.id === period) ?? null)
+      : null;
+  const data = await getMissingMarksAndAbsencesData(workingPeriod?.id ?? period);
 
   return (
     <div className="admin-screen space-y-5">
@@ -26,8 +37,22 @@ export default async function MissingMarksPage({
         <PageHeader
           title="Missing Marks & Absences"
           icon={UserX}
+          context={
+            workingPeriod ? (
+              <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+                {workingPeriod.code} · {workingPeriod.name}
+              </Badge>
+            ) : null
+          }
         />
       </div>
+
+      {requestedMismatchPeriod && workingPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={workingPeriod}
+        />
+      ) : null}
 
       <MissingMarksWorkspace
         departmentName={data.departmentName}

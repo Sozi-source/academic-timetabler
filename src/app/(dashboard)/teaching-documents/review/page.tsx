@@ -14,6 +14,9 @@ import {
   PageHeader,
 } from '@/components/ui/page-header';
 import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
+import {
   requireHodAccess,
 } from '@/features/auth/authorization';
 import {
@@ -64,14 +67,22 @@ function timestamp(
 export default async function TeachingDocumentReviewPage() {
   await requireHodAccess();
 
+  const { workingPeriod } = await getWorkingAcademicPeriodContext();
   const queue =
-    await getTeachingDocumentReviewQueue();
+    await getTeachingDocumentReviewQueue(workingPeriod?.id);
 
   return (
     <div className="admin-screen space-y-5">
       <PageHeader
         title="Document Review"
         icon={FileCheck2}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              Working semester: {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         actions={
           <Link
             href="/teaching-documents"

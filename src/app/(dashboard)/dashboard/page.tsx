@@ -1,9 +1,10 @@
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { DashboardView } from '@/features/dashboard/dashboard-view';
 import { getOperationsSnapshot } from '@/features/operations/queries';
 
 function formatPeriodDisplay(name: string | null | undefined): string {
-  if (!name) return 'September-December 2026';
+  if (!name) return 'No active period';
   return name
     .replace(/\bSept?\b/gi, 'September')
     .replace(/\bDec\b/gi, 'December')
@@ -20,10 +21,17 @@ function formatPeriodDisplay(name: string | null | undefined): string {
 }
 
 export default async function DashboardPage() {
-  const profile = await requireHodAccess();
-  const snapshot = await getOperationsSnapshot().catch(() => null);
+  const [profile, snapshot, workingContext] = await Promise.all([
+    requireHodAccess(),
+    getOperationsSnapshot().catch(() => null),
+    getWorkingAcademicPeriodContext().catch(() => null),
+  ]);
 
-  const activePeriod = formatPeriodDisplay(snapshot?.activePeriodName);
+  const activePeriod = formatPeriodDisplay(
+    snapshot?.activePeriodName ??
+      workingContext?.livePeriod?.name ??
+      workingContext?.workingPeriod?.name,
+  );
   const departmentName = profile.departmentName || 'Human Nutrition & Dietetics';
 
   return (

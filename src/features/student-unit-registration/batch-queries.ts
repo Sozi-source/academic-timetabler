@@ -5,7 +5,9 @@ import type {
   BatchRegistrationContext,
 } from './batch-types';
 
-export async function getBatchRegistrationContext(): Promise<BatchRegistrationContext> {
+export async function getBatchRegistrationContext(
+  academicPeriodId?: string | null,
+): Promise<BatchRegistrationContext> {
   const profile = await requireHodAccess();
 
   if (!profile.activeDepartmentId) {
@@ -20,11 +22,15 @@ export async function getBatchRegistrationContext(): Promise<BatchRegistrationCo
 
   const supabase = await createClient();
 
-  const { data: period, error: periodError } = await supabase
+  let periodQuery = supabase
     .from('academic_periods')
-    .select('id, code, name')
-    .eq('status', 'active')
-    .maybeSingle();
+    .select('id, code, name');
+
+  periodQuery = academicPeriodId
+    ? periodQuery.eq('id', academicPeriodId)
+    : periodQuery.eq('status', 'active');
+
+  const { data: period, error: periodError } = await periodQuery.maybeSingle();
 
   if (periodError) {
     throw new Error(

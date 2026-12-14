@@ -12,6 +12,7 @@ import {
 import {
   PageHeader,
 } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import {
   requireTrainerAccess,
 } from '@/features/auth/authorization';
@@ -86,9 +87,18 @@ export default async function StaffHistoryPage() {
   const profile =
     await requireTrainerAccess();
 
+  const { workingPeriod } = await getWorkingAcademicPeriodContext().catch(() => ({
+    periods: [],
+    workingPeriod: null,
+    livePeriod: null,
+    isNonLiveWorkingPeriod: false,
+    isReadOnlyPeriod: false,
+  }));
+
   const history =
     await getStaffHistory(
       profile.id,
+      workingPeriod?.id,
     );
 
   return (
@@ -97,6 +107,13 @@ export default async function StaffHistoryPage() {
         eyebrow="Staff"
         title="History"
         icon={History}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
       />
 
       <Badge variant="neutral">

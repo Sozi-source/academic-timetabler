@@ -1,13 +1,10 @@
 import type { Metadata } from 'next';
 import { BarChart3 } from 'lucide-react';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
-import { getAcademicPeriods } from '@/features/academic-periods/queries';
-import {
-  isTimetableConfigurablePeriod,
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import {
   getInstitutionTrainerTimetableReportsData,
@@ -40,14 +37,17 @@ export default async function TimetableReportsPage({
 }: {
   searchParams: Promise<{ academicPeriodId?: string; report?: string }>;
 }) {
-  await requireHodAccess();
-  const periods = prioritizeActiveAcademicPeriods(
-    (await getAcademicPeriods()).filter((period) =>
-      isTimetableConfigurablePeriod(period, { includeClosed: true }),
-    ),
-  );
-  const params = await searchParams;
-  const selectedId = resolveAcademicPeriodId(periods, params.academicPeriodId) || null;
+  const [, params, workingContext] = await Promise.all([
+    requireHodAccess(),
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const workingPeriod = workingContext.workingPeriod;
+  const selectedId = workingPeriod?.id ?? null;
+  const requestedMismatchPeriod =
+    params.academicPeriodId && workingPeriod && params.academicPeriodId !== workingPeriod.id
+      ? (workingContext.periods.find((period) => period.id === params.academicPeriodId) ?? null)
+      : null;
   const report: TimetableReportKind = isReportKind(params.report)
     ? params.report
     : 'master';
@@ -67,6 +67,13 @@ export default async function TimetableReportsPage({
         title="Timetable reports"
         backHref="/timetable"
         backLabel="Timetabling"
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} — {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         actions={
           <div className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary-soft px-3 text-xs font-semibold text-primary">
             <BarChart3 className="size-3.5" aria-hidden="true" />
@@ -75,15 +82,22 @@ export default async function TimetableReportsPage({
         }
       />
 
+      {requestedMismatchPeriod && workingPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={workingPeriod}
+        />
+      ) : null}
+
       <form method="get" className="grid gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_1fr_auto] md:items-end">
-        <label className="text-xs font-semibold uppercase tracking-wide text-text-muted" htmlFor="academicPeriodId">
-          Academic Period
-          <select id="academicPeriodId" name="academicPeriodId" defaultValue={selectedId ?? ''} className="mt-2 h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm font-normal">
-            {periods.map((period) => (
-              <option key={period.id} value={period.id} title={period.name}>{period.code}{period.status === 'active' ? ' · Active' : ''}</option>
-            ))}
-          </select>
-        </label>
+        <div className="space-y-2">
+          <span className="block text-xs font-semibold uppercase tracking-wide text-text-muted">
+            Working semester
+          </span>
+          <p className="flex h-10 items-center rounded-xl border border-border bg-surface-subtle px-3 text-sm font-semibold text-text-primary">
+            {workingPeriod ? `${workingPeriod.code} — ${workingPeriod.name}` : 'None selected'}
+          </p>
+        </div>
 
         <label className="text-xs font-semibold uppercase tracking-wide text-text-muted" htmlFor="report">
           Report type

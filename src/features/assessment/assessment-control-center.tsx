@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -106,7 +105,6 @@ interface UnifiedUnitDeliverable {
 }
 
 export function AssessmentControlCenter({ data }: { data: AssessmentControlCenterData }) {
-  const router = useRouter();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterCohort, setFilterCohort] = useState('all');
@@ -319,10 +317,6 @@ export function AssessmentControlCenter({ data }: { data: AssessmentControlCente
     return unifiedUnits.reduce((total, group) => total + group.registrationCount, 0);
   }, [unifiedUnits]);
 
-  const handlePeriodChange = (periodId: string) => {
-    router.push(`/assessment?periodId=${periodId}`);
-  };
-
   const statCards = [
     { label: 'Units', value: unifiedUnits.length, note: data.selectedPeriodName, icon: ClipboardList },
     { label: 'Current unit registrations', value: totalCurrentRegistrations, note: null, icon: UsersRound },
@@ -337,18 +331,7 @@ export function AssessmentControlCenter({ data }: { data: AssessmentControlCente
         context={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="neutral">{data.departmentName}</Badge>
-            <select
-              aria-label="Academic period"
-              value={data.selectedPeriodId}
-              onChange={(event) => handlePeriodChange(event.target.value)}
-              className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-slate-600 shadow-2xs focus:border-primary focus:outline-none"
-            >
-              {data.periods.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.name} {period.status === 'active' ? '(Active)' : `(${period.status})`}
-                </option>
-              ))}
-            </select>
+            <Badge variant="info">{data.selectedPeriodName}</Badge>
           </div>
         }
         actions={

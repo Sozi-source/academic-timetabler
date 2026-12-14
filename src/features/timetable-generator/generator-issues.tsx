@@ -98,6 +98,7 @@ function getBlockerSummary({
 export function GeneratorUnscheduledList({
   sessions,
   academicPeriodId,
+  expectedWorkingPeriodId,
   exchangeAction,
   exchangePending,
   exchangeSuggestionsEvaluated,
@@ -105,6 +106,7 @@ export function GeneratorUnscheduledList({
   sessions:
     GeneratorUnscheduledSession[];
   academicPeriodId: string;
+  expectedWorkingPeriodId?: string | null;
   exchangeAction: (formData: FormData) => void;
   exchangePending: boolean;
   exchangeSuggestionsEvaluated: boolean;
@@ -322,6 +324,9 @@ export function GeneratorUnscheduledList({
 
                             <form action={exchangeAction}>
                               <input type="hidden" name="academicPeriodId" value={academicPeriodId} />
+                              {expectedWorkingPeriodId ? (
+                                <input type="hidden" name="expectedWorkingPeriodId" value={expectedWorkingPeriodId} />
+                              ) : null}
                               <input type="hidden" name="targetTeachingAllocationId" value={suggestion.targetTeachingAllocationId} />
                               <input type="hidden" name="targetSessionNumber" value={suggestion.targetSessionNumber} />
                               <input type="hidden" name="partnerTeachingAllocationId" value={suggestion.partnerTeachingAllocationId} />

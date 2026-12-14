@@ -5,6 +5,9 @@ import {
 import Link from 'next/link';
 
 import {
+  Alert,
+} from '@/components/ui/alert';
+import {
   Badge,
 } from '@/components/ui/badge';
 import {
@@ -13,6 +16,9 @@ import {
 import {
   PageHeader,
 } from '@/components/ui/page-header';
+import {
+  getWorkingAcademicPeriodContext,
+} from '@/features/academic-periods/working-period-queries';
 import {
   requireHodAccess,
 } from '@/features/auth/authorization';
@@ -28,8 +34,11 @@ import {
 export default async function OperationsReadinessPage() {
   await requireHodAccess();
 
-  const snapshot =
-    await getOperationsSnapshot();
+  const [snapshot, workingContext] = await Promise.all([
+    getOperationsSnapshot(),
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const { workingPeriod, livePeriod, isNonLiveWorkingPeriod } = workingContext;
 
   const issues =
     operationsReadinessIssues(
@@ -48,23 +57,41 @@ export default async function OperationsReadinessPage() {
         title="Readiness checks"
         icon={ShieldCheck}
         context={
-          <Badge
-            variant={
-              score >=
-              80
-                ? 'success'
-                : score >=
-                    60
-                  ? 'warning'
-                  : 'danger'
-            }
-          >
-            {
-              score
-            }%
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={
+                score >=
+                80
+                  ? 'success'
+                  : score >=
+                      60
+                    ? 'warning'
+                    : 'danger'
+              }
+            >
+              {
+                score
+              }%
+            </Badge>
+            {livePeriod ? (
+              <Badge variant="info">Live term: {livePeriod.code}</Badge>
+            ) : null}
+          </div>
         }
       />
+
+      {isNonLiveWorkingPeriod && workingPeriod && livePeriod ? (
+        <Alert
+          variant="warning"
+          title={`Readiness checks monitor the Live semester (${livePeriod.code})`}
+        >
+          Your Working Semester is currently{' '}
+          <span className="font-semibold">
+            {workingPeriod.code} ({workingPeriod.name})
+          </span>
+          . Department readiness metrics below measure the active semester ({livePeriod.code} · {livePeriod.name}).
+        </Alert>
+      ) : null}
 
       <Card className="overflow-hidden">
         <div className="border-b border-border px-4 py-3">

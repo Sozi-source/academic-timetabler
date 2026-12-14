@@ -6,6 +6,7 @@ import {
   Plus,
 } from 'lucide-react';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,14 +29,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
-import {
-  getAcademicPeriods,
-} from '@/features/academic-periods/queries';
-import {
-  isTimetableConfigurablePeriod,
-  prioritizeActiveAcademicPeriods,
-  resolveAcademicPeriodId,
-} from '@/features/academic-periods/selection';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import {
   carryForwardTimetableSetupAction,
   initializeDefaultWorkingDaysAction,
@@ -73,24 +67,17 @@ interface TimetableCalendarPageProps {
 export default async function TimetableCalendarPage({
   searchParams,
 }: TimetableCalendarPageProps) {
-  const { period } = await searchParams;
+  const [{ period }, workingContext] = await Promise.all([
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
 
-  const academicPeriods =
-    await getAcademicPeriods();
-
-  const configurablePeriods = prioritizeActiveAcademicPeriods(
-    academicPeriods.filter((academicPeriod) =>
-      isTimetableConfigurablePeriod(academicPeriod),
-    ),
-  );
-
-  const selectedPeriodId = resolveAcademicPeriodId(configurablePeriods, period);
-  const selectedPeriod =
-    configurablePeriods.find(
-      (academicPeriod) =>
-        academicPeriod.id === selectedPeriodId,
-    ) ??
-    null;
+  const academicPeriods = workingContext.periods;
+  const selectedPeriod = workingContext.workingPeriod;
+  const requestedMismatchPeriod =
+    period && selectedPeriod && period !== selectedPeriod.id
+      ? (academicPeriods.find((item) => item.id === period) ?? null)
+      : null;
 
   const [workingDays, timeSlots] =
     selectedPeriod
@@ -145,7 +132,14 @@ export default async function TimetableCalendarPage({
         }
       />
 
-      {configurablePeriods.length === 0 ? (
+      {requestedMismatchPeriod && selectedPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={selectedPeriod}
+        />
+      ) : null}
+
+      {!selectedPeriod ? (
         <Card>
           <CardContent className="py-10 text-center">
             <CalendarCheck2
@@ -165,52 +159,18 @@ export default async function TimetableCalendarPage({
         </Card>
       ) : (
         <>
-          <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-4 shadow-sm lg:flex-row lg:items-end lg:justify-between">
-            <form
-              method="get"
-              className="flex w-full flex-col gap-3 sm:flex-row sm:items-end lg:max-w-3xl"
-            >
-              <div className="w-full sm:max-w-md">
-                <label
-                  htmlFor="period"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.1em] text-text-muted"
-                >
-                  Academic Period
-                </label>
+          <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-muted">
+                Working semester
+              </p>
+              <p className="text-sm font-semibold text-text-primary">
+                {selectedPeriod.code} — {selectedPeriod.name}
+                {selectedPeriod.status === 'active' ? ' (Live)' : selectedPeriod.status === 'planned' ? ' (Planned)' : ' (Closed · Read-only)'}
+              </p>
+            </div>
 
-                <Select
-                  id="period"
-                  name="period"
-                  defaultValue={
-                    selectedPeriod?.id
-                  }
-                >
-                  {configurablePeriods.map(
-                    (academicPeriod) => (
-                      <option
-                        key={academicPeriod.id}
-                        value={academicPeriod.id}
-                      >
-                        {academicPeriod.name}
-                        {academicPeriod.status ===
-                        'active'
-                          ? ' - Active'
-                          : ''}
-                      </option>
-                    ),
-                  )}
-                </Select>
-              </div>
-
-              <Button
-                type="submit"
-                variant="outline"
-              >
-                Load configuration
-              </Button>
-            </form>
-
-            {selectedPeriod ? (
+            {selectedPeriod && !workingContext.isReadOnlyPeriod ? (
               <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted">
                 <form action={initializeStandardCalendarAction}><input type="hidden" name="academicPeriodId" value={selectedPeriod.id}/><Button type="submit" variant="outline" leadingIcon={<CalendarPlus className="size-4" aria-hidden="true"/>}>Use standard calendar</Button></form>
                 {academicPeriods.some((item) => item.id !== selectedPeriod.id && ['active', 'closed'].includes(item.status)) ? (

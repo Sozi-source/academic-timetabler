@@ -6,9 +6,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { Badge } from '@/components/ui/badge';
 import {
   PageHeader,
 } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import {
   requireTrainerAccess,
 } from '@/features/auth/authorization';
@@ -20,13 +22,29 @@ import { groupStaffUnitAllocations } from '@/features/staff-assessment/unit-grou
 export default async function StaffUnitsPage() {
   const profile = await requireTrainerAccess();
 
-  const workspace = await getStaffWorkspace(profile.id);
-  const groupedUnits = groupStaffUnitAllocations(workspace.allocations);
+  const [workspace, { workingPeriod }] = await Promise.all([
+    getStaffWorkspace(profile.id),
+    getWorkingAcademicPeriodContext().catch(() => ({
+      periods: [],
+      workingPeriod: null,
+      livePeriod: null,
+      isNonLiveWorkingPeriod: false,
+      isReadOnlyPeriod: false,
+    })),
+  ]);
+
+  const scopedAllocations = workingPeriod
+    ? workspace.allocations.filter(
+        (allocation) => allocation.academicPeriodId === workingPeriod.id,
+      )
+    : workspace.allocations;
+
+  const groupedUnits = groupStaffUnitAllocations(scopedAllocations);
 
   const assessmentChoicesByUnit = new Map(
     groupedUnits.map((group) => {
       const groupAllocationIds = new Set(group.allAllocationIds);
-      const choices = workspace.allocations.flatMap((allocation) => {
+      const choices = scopedAllocations.flatMap((allocation) => {
         if (!groupAllocationIds.has(allocation.allocationId)) return [];
         return [allocation.cat, allocation.exam]
           .filter((assessment) => assessment !== null)
@@ -45,16 +63,25 @@ export default async function StaffUnitsPage() {
         eyebrow="Staff"
         title="My Units"
         icon={BookOpenCheck}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
       />
 
-      {workspace.allocations.length === 0 ? (
+      {scopedAllocations.length === 0 ? (
         <section className="rounded-xl border border-border bg-white px-5 py-12 text-center">
           <BookOpenCheck className="mx-auto size-8 text-text-muted" aria-hidden="true" />
           <p className="mt-3 text-sm font-bold text-text-primary">
-            No allocated units
+            No allocated units{workingPeriod ? ` in ${workingPeriod.code}` : ''}
           </p>
           <p className="mx-auto mt-1 max-w-sm text-xs text-text-muted">
-            Your active teaching allocations will appear here once assigned by the department.
+            {workingPeriod
+              ? `No active teaching allocations were found for ${workingPeriod.name}. Switch semesters in the header to view other terms.`
+              : 'Your active teaching allocations will appear here once assigned by the department.'}
           </p>
         </section>
       ) : (

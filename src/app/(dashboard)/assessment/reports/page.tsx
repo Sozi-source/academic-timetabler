@@ -1,7 +1,10 @@
 import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, FileText, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 
+import { PeriodMismatchNotice } from '@/components/layout/period-mismatch-notice';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { ConsolidatedMarksheetViewer } from '@/features/assessment/reports/consolidated-marksheet-viewer';
 import { getActiveAssessmentPeriodReportData } from '@/features/assessment/reports/queries';
 import { getAssessmentReportReadiness } from '@/features/assessment/reports/readiness';
@@ -71,8 +74,16 @@ function ReportCard({
 
 export default async function AssessmentReportsPage({ searchParams }: PageProps) {
   await requireHodAccess();
-  const params = await searchParams;
-  const data = await getActiveAssessmentPeriodReportData(params.periodId);
+  const [params, workingContext] = await Promise.all([
+    searchParams,
+    getWorkingAcademicPeriodContext(),
+  ]);
+  const workingPeriod = workingContext.workingPeriod;
+  const requestedMismatchPeriod =
+    params.periodId && workingPeriod && params.periodId !== workingPeriod.id
+      ? (workingContext.periods.find((period) => period.id === params.periodId) ?? null)
+      : null;
+  const data = await getActiveAssessmentPeriodReportData(workingPeriod?.id ?? params.periodId);
 
   if (!data) {
     return (
@@ -80,9 +91,22 @@ export default async function AssessmentReportsPage({ searchParams }: PageProps)
         <PageHeader
           title="Examination Reports & Broadsheets Centre"
           icon={FileText}
+          context={
+            workingPeriod ? (
+              <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+                {workingPeriod.code} · {workingPeriod.name}
+              </Badge>
+            ) : null
+          }
         />
+        {requestedMismatchPeriod && workingPeriod ? (
+          <PeriodMismatchNotice
+            requestedPeriod={requestedMismatchPeriod}
+            workingPeriod={workingPeriod}
+          />
+        ) : null}
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-          No active academic period or departmental assessment records found.
+          No departmental assessment records found{workingPeriod ? ` for ${workingPeriod.name}` : ''}.
         </div>
       </div>
     );
@@ -96,6 +120,13 @@ export default async function AssessmentReportsPage({ searchParams }: PageProps)
         title="Examination Reports & Broadsheets Centre"
         description={`${data.periodName} · Academic Board Broadsheets, Unit Marksheets & Documentation`}
         icon={FileSpreadsheet}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -108,6 +139,12 @@ export default async function AssessmentReportsPage({ searchParams }: PageProps)
           </div>
         }
       />
+      {requestedMismatchPeriod && workingPeriod ? (
+        <PeriodMismatchNotice
+          requestedPeriod={requestedMismatchPeriod}
+          workingPeriod={workingPeriod}
+        />
+      ) : null}
 
       {/* Interactive Consolidated Marksheets & Broadsheet Viewer */}
       <ConsolidatedMarksheetViewer

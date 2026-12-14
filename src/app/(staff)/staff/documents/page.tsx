@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireTrainerAccess } from '@/features/auth/authorization';
 import { getStaffWorkspace } from '@/features/staff-assessment/queries';
 import {
@@ -17,10 +18,25 @@ import {
 
 export default async function StaffDocumentsPage() {
   const profile = await requireTrainerAccess();
-  const workspace = await getStaffWorkspace(profile.id);
+  const [workspace, { workingPeriod }] = await Promise.all([
+    getStaffWorkspace(profile.id),
+    getWorkingAcademicPeriodContext().catch(() => ({
+      periods: [],
+      workingPeriod: null,
+      livePeriod: null,
+      isNonLiveWorkingPeriod: false,
+      isReadOnlyPeriod: false,
+    })),
+  ]);
+
+  const scopedAllocations = workingPeriod
+    ? workspace.allocations.filter(
+        (allocation) => allocation.academicPeriodId === workingPeriod.id,
+      )
+    : workspace.allocations;
 
   const documents = await getTeachingDocumentsByAllocationIds(
-    workspace.allocations.map((allocation) => allocation.allocationId)
+    scopedAllocations.map((allocation) => allocation.allocationId)
   );
 
   const latestByAllocation = new Map<string, number>();
@@ -49,27 +65,36 @@ export default async function StaffDocumentsPage() {
         eyebrow="Staff"
         title="Teaching Documents"
         icon={FileText}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
       />
 
       <div className="flex flex-wrap gap-2">
         <Badge variant="neutral">
-          {workspace.allocations.length} Allocated Units
+          {scopedAllocations.length} Allocated Units
         </Badge>
       </div>
 
-      {workspace.allocations.length === 0 ? (
+      {scopedAllocations.length === 0 ? (
         <section className="rounded-xl border border-border bg-white px-5 py-12 text-center">
           <FileText className="mx-auto size-8 text-text-muted" aria-hidden="true" />
           <p className="mt-3 text-sm font-bold text-text-primary">
-            No allocated units
+            No allocated units{workingPeriod ? ` in ${workingPeriod.code}` : ''}
           </p>
           <p className="mx-auto mt-1 max-w-sm text-xs text-text-muted">
-            Official teaching documents will appear here once teaching allocations are assigned.
+            {workingPeriod
+              ? `No teaching allocations were found for ${workingPeriod.name}. Switch semesters in the header to view other terms.`
+              : 'Official teaching documents will appear here once teaching allocations are assigned.'}
           </p>
         </section>
       ) : (
         <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-          {workspace.allocations.map((allocation) => {
+          {scopedAllocations.map((allocation) => {
             const rowEntries =
               rowEntriesByAllocation.get(allocation.allocationId) ?? 0;
 

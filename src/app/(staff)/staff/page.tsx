@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { Badge } from '@/components/ui/badge';
 import { MetricCard } from '@/components/ui/metric-card';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireTrainerAccess } from '@/features/auth/authorization';
 import { getStaffWorkspace } from '@/features/staff-assessment/queries';
 import { groupStaffUnitAllocations } from '@/features/staff-assessment/unit-grouping';
@@ -21,16 +23,32 @@ import { portalGreeting } from '@/lib/portal-greeting';
 export default async function StaffHomePage() {
   const profile = await requireTrainerAccess();
 
-  const workspace = await getStaffWorkspace(profile.id);
-  const groupedUnits = groupStaffUnitAllocations(workspace.allocations);
+  const [workspace, { workingPeriod }] = await Promise.all([
+    getStaffWorkspace(profile.id),
+    getWorkingAcademicPeriodContext().catch(() => ({
+      periods: [],
+      workingPeriod: null,
+      livePeriod: null,
+      isNonLiveWorkingPeriod: false,
+      isReadOnlyPeriod: false,
+    })),
+  ]);
 
-  const assessmentCount = workspace.allocations.reduce(
+  const scopedAllocations = workingPeriod
+    ? workspace.allocations.filter(
+        (allocation) => allocation.academicPeriodId === workingPeriod.id,
+      )
+    : workspace.allocations;
+
+  const groupedUnits = groupStaffUnitAllocations(scopedAllocations);
+
+  const assessmentCount = scopedAllocations.reduce(
     (total, allocation) =>
       total + (allocation.cat ? 1 : 0) + (allocation.exam ? 1 : 0),
     0
   );
 
-  const published = workspace.allocations.reduce(
+  const published = scopedAllocations.reduce(
     (total, allocation) =>
       total + (allocation.cat?.published ? 1 : 0) + (allocation.exam?.published ? 1 : 0),
     0
@@ -43,6 +61,13 @@ export default async function StaffHomePage() {
         eyebrow="Trainer Workspace"
         title={portalGreeting(profile.fullName)}
         icon={GraduationCap}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'info' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.name}
+            </Badge>
+          ) : null
+        }
         actions={
           <div className="flex items-center gap-2">
             <Link
@@ -174,7 +199,11 @@ export default async function StaffHomePage() {
         <div className="flex items-center gap-2">
           <span className="size-2 rounded-full bg-emerald-500" />
           <span className="font-bold text-text-primary">{workspace.trainerName}</span>
-          <span className="hidden sm:inline text-text-muted">· Teaching Allocations Active</span>
+          <span className="hidden sm:inline text-text-muted">
+            {workingPeriod
+              ? `· ${workingPeriod.code} Teaching Allocations`
+              : '· Teaching Allocations Active'}
+          </span>
         </div>
         <Link
           href="/staff/history"

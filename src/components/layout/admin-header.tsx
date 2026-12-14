@@ -7,6 +7,9 @@ import { useState } from 'react';
 import { logoutAction } from '@/features/auth/actions';
 import type { AuthenticatedProfile } from '@/features/auth/types';
 
+import { useWorkingSemester } from './working-semester-context';
+import { WorkingSemesterSwitcher } from './working-semester-switcher';
+
 interface AdminHeaderProps {
   profile: AuthenticatedProfile;
   title?: string;
@@ -17,10 +20,13 @@ interface AdminHeaderProps {
 export function AdminHeader({
   profile,
   title = 'Department Operations',
-  activePeriodName = 'September-December 2026',
+  activePeriodName,
   onOpenMobileNav,
 }: AdminHeaderProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { workingPeriod } = useWorkingSemester();
+  const resolvedPeriodName =
+    activePeriodName ?? workingPeriod?.name ?? 'No active semester';
 
   // User display name from email or full name (e.g. wilfred.osozi)
   const displayName = profile.email
@@ -56,13 +62,15 @@ export function AdminHeader({
             {title}
           </h1>
           <p className="mt-0.5 hidden max-w-[38rem] truncate text-[0.68rem] font-medium leading-none text-text-muted sm:block">
-            {departmentLabel} <span className="mx-1 text-text-subtle">•</span> {activePeriodName}
+            {departmentLabel} <span className="mx-1 text-text-subtle">•</span> {resolvedPeriodName}
           </p>
         </div>
       </div>
 
-      {/* Right: Notifications & User Profile */}
+      {/* Right: Working Semester Switcher, Notifications & User Profile */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <WorkingSemesterSwitcher />
+
         {/* Notification Bell */}
         <button
           type="button"

@@ -1,3 +1,134 @@
+### 2026-12-14: Phase 2 & 3 — Teaching Documents, Staff Portal, Timetable Setup, Registration, Assessment & Operations Working-Semester Scoping
+
+**Summary:**
+- **Sticky Working Semester Robustness (`src/features/academic-periods/`):**
+  - Hardened `getPreferredWorkingPeriodId` and cookie reading in `working-period-queries.ts` so test environments and unmigrated databases fall back gracefully.
+  - Updated `setWorkingAcademicPeriodAction` in `working-period-actions.ts` to use `requireTrainerAccess()` (permitting trainers, HODs, and admins to switch semesters cleanly) and revalidate `/staff`, `/teaching-documents`, `/students/unit-registration`, `/assessment`, and `/operations`.
+- **HOD Teaching Documents & Semester Program of Activities (`src/features/teaching-documents/`, `src/app/(dashboard)/teaching-documents/`):**
+  - Scoped `getTeachingDocumentAdminCounts`, `getTeachingDocumentReviewQueue`, `getTeachingDocumentStudentReleaseQueue`, and `getApprovedTeachingDocuments` by optional `academicPeriodId`.
+  - Updated `AssessmentMilestonesCard` & `saveAssessmentMilestonesAction` (`teaching-documents` & `teaching-documents/curriculum`) to persist and edit milestones directly per `academicPeriodId` inside `semester_program_activities`, cloning default weeks when a period is customized for the first time and enforcing read-only mode on `closed` periods.
+  - Added `ProgramOfActivitiesCard` (`copySemesterProgramActivitiesAction` + week editor drawer) to `/teaching-documents` so every semester manages its own schedule of activities without cross-semester bleed.
+  - Locked `/teaching-documents/review`, `/releases`, `/published`, and pre-selected the working semester on `/teaching-documents/qa-export`.
+- **Trainer / Staff Portal (`src/app/(staff)/staff/`, `src/components/staff/staff-shell.tsx`, `src/features/staff-workspace/queries.ts`):**
+  - Wired `WorkingSemesterProvider`, header `<WorkingSemesterSwitcher compact />`, and `<WorkingSemesterBanner />` into `StaffLayout` / `StaffShell` (replacing the static `Active Term` label).
+  - Scoped `/staff`, `/staff/units`, `/staff/documents`, `/staff/timetable`, and `/staff/history` (`getStaffHistory(profileId, academicPeriodId?)`) strictly to the active trainer's selected Working Semester.
+- **Remaining Timetable Setup, Registration, Assessment & Operations (`src/app/(dashboard)/`):**
+  - Locked `/timetable/unit-offerings`, `/timetable/teaching-allocations`, `/timetable/time-slots`, `/timetable/trainers/availability`, `/timetable/conflicts`, `/timetable/constraints`, and `/timetable/reports` to the sticky Working Semester (using `PeriodMismatchNotice` for differing query params and closing mutations on `closed` periods while allowing report inspection).
+  - Scoped `/students/unit-registration` (`getUnitRegistrationContext(academicPeriodId?)`) and `/students/unit-registration/batch` (`getBatchRegistrationContext(academicPeriodId?)`) to the Working Semester.
+  - Locked `/assessment` (plus `getPendingMarkSubmissions(academicPeriodId?)`), `/assessment/reports`, `/assessment/missing-marks`, and `/assessment/analysis` to the Working Semester and replaced per-page period dropdowns in `AssessmentControlCenter` and `MissingMarksWorkspace` with locked Working Semester badges.
+  - Added Live-term vs Working-semester notice banners on `/operations`, `/operations/action-center`, and `/operations/readiness` whenever inspecting a non-live Working Semester so live institutional telemetry is never confused with planned/closed workspace views.
+- **Tests:** Added `src/tests/academic-periods/working-period-scoping.test.ts`.
+
+**Added / Modified:**
+- `src/features/academic-periods/working-period-queries.ts`
+- `src/features/academic-periods/working-period-actions.ts`
+- `src/features/teaching-documents/program-of-activities/queries.ts`
+- `src/features/teaching-documents/program-of-activities/actions.ts`
+- `src/features/teaching-documents/program-of-activities/program-of-activities-card.tsx`
+- `src/features/teaching-documents/assessment-milestones-actions.ts`
+- `src/features/teaching-documents/assessment-milestones-card.tsx`
+- `src/features/teaching-documents/queries.ts`
+- `src/features/teaching-documents/student-release-queries.ts`
+- `src/features/teaching-documents/publication-queries.ts`
+- `src/app/(dashboard)/teaching-documents/page.tsx`
+- `src/app/(dashboard)/teaching-documents/curriculum/page.tsx`
+- `src/app/(dashboard)/teaching-documents/review/page.tsx`
+- `src/app/(dashboard)/teaching-documents/releases/page.tsx`
+- `src/app/(dashboard)/teaching-documents/published/page.tsx`
+- `src/app/(dashboard)/teaching-documents/qa-export/page.tsx`
+- `src/app/(staff)/staff/layout.tsx`
+- `src/components/staff/staff-shell.tsx`
+- `src/features/staff-workspace/queries.ts`
+- `src/app/(staff)/staff/page.tsx`
+- `src/app/(staff)/staff/units/page.tsx`
+- `src/app/(staff)/staff/documents/page.tsx`
+- `src/app/(staff)/staff/timetable/page.tsx`
+- `src/app/(staff)/staff/history/page.tsx`
+- `src/app/(dashboard)/timetable/unit-offerings/page.tsx`
+- `src/app/(dashboard)/timetable/teaching-allocations/page.tsx`
+- `src/app/(dashboard)/timetable/time-slots/page.tsx`
+- `src/app/(dashboard)/timetable/trainers/availability/page.tsx`
+- `src/app/(dashboard)/timetable/conflicts/page.tsx`
+- `src/app/(dashboard)/timetable/constraints/page.tsx`
+- `src/app/(dashboard)/timetable/reports/page.tsx`
+- `src/features/student-unit-registration/queries.ts`
+- `src/features/student-unit-registration/batch-queries.ts`
+- `src/app/(dashboard)/students/unit-registration/page.tsx`
+- `src/app/(dashboard)/students/unit-registration/batch/page.tsx`
+- `src/features/assessment/marks/pending-submissions.ts`
+- `src/app/(dashboard)/assessment/page.tsx`
+- `src/features/assessment/assessment-control-center.tsx`
+- `src/app/(dashboard)/assessment/reports/page.tsx`
+- `src/app/(dashboard)/assessment/missing-marks/page.tsx`
+- `src/features/assessment/missing-marks-workspace.tsx`
+- `src/app/(dashboard)/assessment/analysis/page.tsx`
+- `src/app/(dashboard)/operations/page.tsx`
+- `src/app/(dashboard)/operations/action-center/page.tsx`
+- `src/app/(dashboard)/operations/readiness/page.tsx`
+- `src/tests/academic-periods/working-period-scoping.test.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-14: Phase 1 — Sticky Working Semester, Warning Banner & Timetable Guardrails
+
+**Summary:**
+- **Database Migration (`supabase/migrations/20261214013000_working_academic_period.sql`):**
+  - Added nullable `active_academic_period_id` (`uuid references public.academic_periods(id) on delete set null`) with an index on `public.profiles`.
+  - Added `public.set_active_working_period(p_period_id uuid default null)` (`security definer`) so authenticated staff/HOD/admin users can persist their sticky working semester without altering the live institutional `academic_periods.status = 'active'` period.
+- **Sticky Working Semester Resolution, Persistence & Guards (`src/features/academic-periods/`):**
+  - Extended `src/features/academic-periods/selection.ts` with `WORKING_PERIOD_COOKIE_NAME`, `isWorkingSelectablePeriod`, `isTimetableMutationAllowedStatus`, `sortWorkingAcademicPeriods`, and `resolveWorkingAcademicPeriodId`.
+  - Added `src/features/academic-periods/working-period-types.ts`, `working-period-queries.ts` (`getWorkingAcademicPeriodContext`, reading both `ap_working_period_id` cookie and `profiles.active_academic_period_id` with graceful pre-migration fallback), `working-period-actions.ts` (`setWorkingAcademicPeriodAction`), `working-period-guard-domain.ts`, and `working-period-guard.ts` (`verifyWorkingPeriodMutationGuard`).
+- **Global Header Semester Switcher & Non-Live Banner (`src/components/layout/`, `src/app/(dashboard)/layout.tsx`):**
+  - Wired `WorkingSemesterProvider`, `WorkingSemesterSwitcher`, and `WorkingSemesterBanner` across all dashboard shells (`PlatformShell` / `AdminHeader`, `TimetableShell`, `StudentShell`, `AssessmentShell`), replacing hardcoded period strings and surfacing a high-contrast banner whenever working in a `planned` or `closed` semester with a 1-click **Switch back to Live** action.
+  - Added `PeriodMismatchNotice` for deep links whose `?academicPeriodId=` / `?period=` differs from the user's sticky Working Semester.
+- **Core Timetable Workflow Lock & Generator Guardrails (`src/app/(dashboard)/timetable/`, `src/features/timetable-generator/`, `src/features/timetable-editor/`, `src/features/timetable-publication/`):**
+  - Locked `/timetable/readiness`, `/timetable/generator`, `/timetable/editor`, and `/timetable/published` to the sticky Working Semester (removing uncontrolled per-page period dropdowns).
+  - Replaced `GeneratorWorkspace`'s `<select name="academicPeriodId">` with a locked target semester card, read-only lock for `closed`/`archived` semesters, stale-preview clearing on semester change, and native `<dialog>` confirmation modals (`src/components/ui/native-confirm-dialog.tsx`) for Generate Preview, Save Draft, Clear Timetable History, and Publish Timetable.
+  - Enforced server-side `verifyWorkingPeriodMutationGuard` checks (blocking closed/archived periods and stale-tab `expectedWorkingPeriodId` mismatches) across generator, publication, and editor actions.
+- **Manual Follow-up:** Apply `supabase/migrations/20261214013000_working_academic_period.sql` to the Supabase database (`supabase db push` / SQL editor). Until pushed, the sticky working semester persists cleanly via the HTTP-only `ap_working_period_id` cookie.
+
+**Added / Modified:**
+- `supabase/migrations/20261214013000_working_academic_period.sql`
+- `src/features/academic-periods/selection.ts`
+- `src/features/academic-periods/actions.ts`
+- `src/features/academic-periods/working-period-types.ts`
+- `src/features/academic-periods/working-period-queries.ts`
+- `src/features/academic-periods/working-period-actions.ts`
+- `src/features/academic-periods/working-period-guard-domain.ts`
+- `src/features/academic-periods/working-period-guard.ts`
+- `src/components/layout/working-semester-context.tsx`
+- `src/components/layout/working-semester-switcher.tsx`
+- `src/components/layout/working-semester-banner.tsx`
+- `src/components/layout/period-mismatch-notice.tsx`
+- `src/components/layout/dashboard-shell.tsx`
+- `src/components/layout/admin-header.tsx`
+- `src/components/layout/platform-shell.tsx`
+- `src/components/layout/timetable-shell.tsx`
+- `src/components/layout/student-shell.tsx`
+- `src/components/layout/assessment-shell.tsx`
+- `src/components/ui/native-confirm-dialog.tsx`
+- `src/app/globals.css`
+- `src/app/(dashboard)/layout.tsx`
+- `src/app/(dashboard)/dashboard/page.tsx`
+- `src/app/(dashboard)/timetable/readiness/page.tsx`
+- `src/app/(dashboard)/timetable/generator/page.tsx`
+- `src/app/(dashboard)/timetable/editor/page.tsx`
+- `src/app/(dashboard)/timetable/published/page.tsx`
+- `src/features/timetable-generator/server-types.ts`
+- `src/features/timetable-generator/request-validation.ts`
+- `src/features/timetable-generator/actions.ts`
+- `src/features/timetable-generator/generator-issues.tsx`
+- `src/features/timetable-generator/generator-workspace.tsx`
+- `src/features/timetable-editor/actions.ts`
+- `src/features/timetable-publication/actions.ts`
+- `src/features/timetable-publication/publication-action-forms.tsx`
+- `src/tests/academic-periods/working-period.test.ts`
+- `src/tests/timetable-generator/generator-action-validation.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-11: Allow Completed Students in Student Portal Auth & Purge Login Page Placeholders
 
 **Summary:**

@@ -51,8 +51,8 @@ export function PlatformShell({ profile, children }: PlatformShellProps) {
         <WorkingSemesterBanner />
 
         {/* Page Content */}
-        <main className="admin-screen mx-auto w-full max-w-[var(--content-max-width)] flex-1 px-[var(--content-gutter)] py-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:py-5 lg:py-6 lg:pb-6">
-          <AutoBreadcrumb className="mb-3" />
+        <main className="admin-screen mx-auto w-full max-w-[var(--content-max-width)] flex-1 px-[var(--content-gutter)] py-2.5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:py-3.5 lg:py-3.5 lg:pb-6">
+          <AutoBreadcrumb className="mb-2" />
           {children}
         </main>
       </div>

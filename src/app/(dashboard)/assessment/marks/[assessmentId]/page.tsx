@@ -84,15 +84,15 @@ export default async function AssessmentMarkWorkflowPage({
   );
 
   return (
-    <div className="space-y-5 pb-12">
+    <div className="space-y-3 pb-10">
       {/* Header */}
       <PageHeader
         title={unitName}
         titleClassName="text-slate-800 font-bold tracking-tight text-lg sm:text-xl"
         description={
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             {unitCode ? (
-              <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 border border-slate-200 shadow-2xs">
+              <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700 shadow-2xs">
                 {unitCode}
               </span>
             ) : null}
@@ -103,13 +103,13 @@ export default async function AssessmentMarkWorkflowPage({
         icon={FileSpreadsheet}
         iconClassName="text-slate-500"
         context={
-          <div className="flex items-center gap-2">
+          <>
             <Badge variant="neutral">{population.length} Candidates</Badge>
             {distinctCohorts.length > 1 ? (
               <span title={distinctCohorts.join(', ')}>
                 <Badge
                   variant="neutral"
-                  className="border-slate-300 bg-slate-50 text-slate-700 font-medium cursor-help"
+                  className="cursor-help border-slate-300 bg-slate-50 font-medium text-slate-700"
                 >
                   <UsersRound className="mr-1 size-3 text-slate-500" />
                   {distinctCohorts.length} Cohorts
@@ -125,7 +125,7 @@ export default async function AssessmentMarkWorkflowPage({
                 Marks Submitted
               </Badge>
             ) : componentSubmissionState.submissions.length > 0 ? (
-              <Badge variant="neutral" className="bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <Badge variant="neutral" className="border border-emerald-200 bg-emerald-50 text-emerald-800">
                 {componentSubmissionState.submissions.map((s) => s.component_key.toUpperCase()).filter((v, i, a) => a.indexOf(v) === i).join(', ')} Submitted ({resultCount})
               </Badge>
             ) : isDraft ? (
@@ -137,30 +137,32 @@ export default async function AssessmentMarkWorkflowPage({
                 Pending Marks
               </Badge>
             )}
-          </div>
+          </>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Link
               href="/assessment"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
             >
               <ArrowLeft className="size-3.5 text-slate-500" />
               <span>All Units</span>
             </Link>
             <Link
               href={`/assessment/analysis/${assessment.id}`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              title="Unit Analysis"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
             >
               <BarChart3 className="size-3.5 text-slate-500" />
-              <span>Unit Analysis</span>
+              <span>Analysis</span>
             </Link>
             <Link
               href={`/assessment/reports?view=unit&unitId=${assessment.unit?.id ?? ''}`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+              title="Consolidated Reports"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
             >
               <FileSpreadsheet className="size-3.5 text-slate-500" />
-              <span>Consolidated Reports</span>
+              <span>Reports</span>
             </Link>
             <DownloadAssessmentMarkbookButton
               assessmentId={assessment.id}
@@ -173,21 +175,22 @@ export default async function AssessmentMarkWorkflowPage({
               <input type="hidden" name="exclude" value={excludedFromAnalysis ? 'false' : 'true'} />
               <button
                 type="submit"
+                title={excludedFromAnalysis ? 'Include in Analysis' : 'Exclude from Analysis'}
                 className={
                   excludedFromAnalysis
-                    ? 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100 cursor-pointer'
-                    : 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 cursor-pointer'
+                    ? 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 shadow-2xs transition hover:bg-amber-100'
+                    : 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50'
                 }
               >
                 {excludedFromAnalysis ? (
                   <>
                     <Eye className="size-3.5 text-amber-700" />
-                    <span>Include in Analysis</span>
+                    <span>Include</span>
                   </>
                 ) : (
                   <>
                     <EyeOff className="size-3.5 text-slate-500" />
-                    <span>Exclude from Analysis</span>
+                    <span>Exclude</span>
                   </>
                 )}
               </button>
@@ -257,95 +260,100 @@ export default async function AssessmentMarkWorkflowPage({
       ) : null}
 
 
-      {componentSubmissionState.submissions.length > 0 ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">Submitted Components</h2>
-            {!componentSubmissionState.canUnlock ? (
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 border border-slate-200">
-                Locked
-              </span>
-            ) : null}
+      {/* Unified Summary Telemetry & Submitted Component Controls */}
+      <section
+        aria-label="Markbook overview"
+        className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs lg:flex-row lg:items-stretch lg:divide-x lg:divide-y-0"
+      >
+        <div className="grid flex-1 grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="flex items-center gap-2.5 px-3.5 py-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+              <UsersRound className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Candidates
+              </p>
+              <p className="text-sm font-bold leading-tight text-slate-900 tabular-nums">
+                {population.length} Registered
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {Array.from(
-              new Set(componentSubmissionState.submissions.map((submission) => submission.component_key)),
-            ).map((componentKey) => {
-              const componentLabel = componentKey.toUpperCase();
-              return (
-                <div
-                  key={componentKey}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 py-1 pl-2.5 pr-1 shadow-2xs"
-                >
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="font-bold text-slate-900">{componentLabel}</span>
-                    <span className="rounded bg-slate-200/90 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+
+          <div className="flex items-center gap-2.5 px-3.5 py-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Recorded Results
+              </p>
+              <p className="text-sm font-bold leading-tight text-slate-900 tabular-nums">
+                {resultCount} / {population.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 px-3.5 py-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+              <FileText className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Markbook Mode
+              </p>
+              <p className="truncate text-sm font-bold leading-tight text-slate-900">
+                Live Online Entry
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {componentSubmissionState.submissions.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/70 px-3.5 py-2 lg:shrink-0 lg:justify-end">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Submitted
+              </span>
+              {!componentSubmissionState.canUnlock ? (
+                <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                  Locked
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Array.from(
+                new Set(componentSubmissionState.submissions.map((submission) => submission.component_key)),
+              ).map((componentKey) => {
+                const componentLabel = componentKey.toUpperCase();
+                return (
+                  <div
+                    key={componentKey}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white py-0.5 pl-2 pr-0.5 shadow-2xs"
+                  >
+                    <span className="text-[11px] font-bold text-slate-900">{componentLabel}</span>
+                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200/70">
                       Submitted
                     </span>
+                    <form action={unlockAssessmentMarkComponentAction} className="inline">
+                      <input type="hidden" name="assessmentId" value={assessment.id} />
+                      <input type="hidden" name="cohortId" value="all" />
+                      <input type="hidden" name="component" value={componentKey} />
+                      <button
+                        type="submit"
+                        disabled={!componentSubmissionState.canUnlock}
+                        className="inline-flex h-6.5 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-2 text-[11px] font-semibold text-amber-900 shadow-2xs transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Unlock {componentLabel}
+                      </button>
+                    </form>
                   </div>
-                  <form action={unlockAssessmentMarkComponentAction} className="inline">
-                    <input type="hidden" name="assessmentId" value={assessment.id} />
-                    <input type="hidden" name="cohortId" value="all" />
-                    <input type="hidden" name="component" value={componentKey} />
-                    <button
-                      type="submit"
-                      disabled={!componentSubmissionState.canUnlock}
-                      className="inline-flex h-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 shadow-2xs transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                    >
-                      Unlock {componentLabel}
-                    </button>
-                  </form>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </section>
-      ) : null}
-
-      {/* Summary Telemetry */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-xl border border-slate-300 bg-white p-3.5 shadow-2xs">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-            <UsersRound className="size-4" />
-          </span>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
-              Total Candidates
-            </p>
-            <p className="text-sm font-bold text-slate-900">
-              {population.length} Registered
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-slate-300 bg-white p-3.5 shadow-2xs">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-            <CheckCircle2 className="size-4" />
-          </span>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
-              Recorded Results
-            </p>
-            <p className="text-sm font-bold text-slate-900">
-              {resultCount} / {population.length}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-slate-300 bg-white p-3.5 shadow-2xs">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-            <FileText className="size-4" />
-          </span>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
-              Markbook Mode
-            </p>
-            <p className="text-sm font-bold text-slate-900">
-              Live Online Entry
-            </p>
-          </div>
-        </div>
-      </div>
+        ) : null}
+      </section>
 
       {/* Candidates Markbook Roster & Marks View */}
       <AssessmentMarkbookViewTable

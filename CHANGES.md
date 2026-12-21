@@ -1,3 +1,35 @@
+### 2026-12-21: Compact Symmetrical PageHeader & Assessment Markbook Layout Optimization
+
+**Summary:**
+- **System-Wide `PageHeader`, `Breadcrumb` & Shell Density (`src/components/ui/page-header.tsx`, `src/components/ui/breadcrumb.tsx`, dashboard shells):**
+  - Moved `context` badges inline beside the `description` metadata row instead of rendering a separate full-width row above every page title.
+  - Lowered the horizontal header action alignment breakpoint from `2xl:flex-nowrap` (`1536px`) to `lg:flex-row lg:items-center` (`1024px+`), eliminating wrapped action button rows across ~116 pages on standard laptop/desktop viewports.
+  - Tightened breadcrumb padding (`size-6`, `py-0.5`, `text-[11px]`) and shell main padding (`py-2.5 sm:py-3.5 lg:py-3.5`, `mb-2` below `AutoBreadcrumb`) across `assessment-shell.tsx`, `platform-shell.tsx`, `student-shell.tsx`, and `timetable-shell.tsx`.
+- **Symmetrical Compact Assessment Markbook View (`/assessment/marks/[assessmentId]`):**
+  - Merged the wide, mostly-empty `Submitted Components` bar and the 3 tall KPI cards into a single unified horizontal summary & component-control strip (`divide-x`).
+  - Normalized action button heights (`h-8`) and concise labels (`All Units`, `Analysis`, `Reports`, `Download` / `Awaiting marks`, `Exclude` / `Include` with full tooltips) so every header action aligns neatly on one row.
+  - Compacted `AssessmentMarkbookViewTable` performance strip and changed the filter/action bar to a single symmetrical horizontal row (`xl:flex-nowrap`) with non-truncated search placeholder and concise counts.
+- **Aligned Sibling Assessment Pages:**
+  - Switched `AssessmentControlCenter` summary KPI cards to a unified compact divided strip (`divide-x`) and tightened vertical spacing on `/assessment/reports`, `/assessment/analysis/[assessmentId]`, and `/assessment/missing-marks`.
+
+**Modified:**
+- `src/components/ui/page-header.tsx`
+- `src/components/ui/breadcrumb.tsx`
+- `src/components/layout/assessment-shell.tsx`
+- `src/components/layout/platform-shell.tsx`
+- `src/components/layout/student-shell.tsx`
+- `src/components/layout/timetable-shell.tsx`
+- `src/features/assessment/markbook-controls.tsx`
+- `src/app/(dashboard)/assessment/marks/[assessmentId]/page.tsx`
+- `src/features/assessment/marks/assessment-markbook-view-table.tsx`
+- `src/features/assessment/assessment-control-center.tsx`
+- `src/app/(dashboard)/assessment/reports/page.tsx`
+- `src/app/(dashboard)/assessment/analysis/[assessmentId]/page.tsx`
+- `src/app/(dashboard)/assessment/missing-marks/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-21: Fix & Harden Phased Marks Entry Pipeline (Open Exam Entry)
 
 **Summary:**

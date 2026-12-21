@@ -649,10 +649,10 @@ export function AssessmentMarkbookViewTable({
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-2.5">
       {/* Performance Summary & Quick Filters */}
       {stats.markedCandidates > 0 || stats.catMarkedCount > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-2xs">
           {/* Status Quick Filter Buttons */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
@@ -752,14 +752,14 @@ export function AssessmentMarkbookViewTable({
       ) : null}
 
       {/* Filter and Action Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-col gap-2 xl:flex-row xl:flex-nowrap xl:items-center xl:justify-between print:hidden">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 xl:flex-nowrap">
           {/* View Mode Toggle */}
-          <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 shadow-2xs">
+          <div className="inline-flex shrink-0 rounded-lg border border-slate-300 bg-slate-100 p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => setViewMode('all')}
-              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                 viewMode === 'all'
                   ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -770,7 +770,7 @@ export function AssessmentMarkbookViewTable({
             <button
               type="button"
               onClick={() => setViewMode('cat')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                 viewMode === 'cat'
                   ? 'bg-amber-600 text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -790,15 +790,15 @@ export function AssessmentMarkbookViewTable({
           </div>
 
           {/* Search box */}
-          <div className="relative min-w-[220px] max-w-xs flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+          <div className="relative min-w-[170px] max-w-[250px] flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={searchInputId}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student or admission no..."
-              className="h-8.5 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+              placeholder="Search name or adm. no..."
+              className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
             />
             {searchQuery ? (
               <button
@@ -814,7 +814,7 @@ export function AssessmentMarkbookViewTable({
 
           {/* Cohort Selector (if multiple cohorts) */}
           {cohorts.length > 1 ? (
-            <div className="relative">
+            <div className="relative shrink-0">
               <label htmlFor={cohortSelectId} className="sr-only">
                 Filter by cohort
               </label>
@@ -823,7 +823,7 @@ export function AssessmentMarkbookViewTable({
                 id={cohortSelectId}
                 value={selectedCohort}
                 onChange={(e) => setSelectedCohort(e.target.value)}
-                className="h-8.5 appearance-none rounded-lg border border-slate-300 bg-white pl-8 pr-8 text-xs font-semibold text-slate-700 shadow-2xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                className="h-8 appearance-none rounded-lg border border-slate-300 bg-white pl-7 pr-7 text-xs font-semibold text-slate-700 shadow-2xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
               >
                 <option value="all">All Cohorts ({rows.length})</option>
                 {cohorts.map((c) => {
@@ -835,12 +835,12 @@ export function AssessmentMarkbookViewTable({
                   );
                 })}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
             </div>
           ) : null}
 
           {/* Status Filter */}
-          <div className="relative">
+          <div className="relative shrink-0">
             <label htmlFor={statusSelectId} className="sr-only">
               Filter by status
             </label>
@@ -849,25 +849,28 @@ export function AssessmentMarkbookViewTable({
               id={statusSelectId}
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="h-8.5 appearance-none rounded-lg border border-slate-300 bg-white pl-8 pr-8 text-xs font-semibold text-slate-700 shadow-2xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+              className="h-8 max-w-[175px] appearance-none rounded-lg border border-slate-300 bg-white pl-7 pr-7 text-xs font-semibold text-slate-700 shadow-2xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
             >
-              <option value="all">All Candidates ({rows.length})</option>
+              <option value="all">All ({rows.length})</option>
               <option value="cat-entered">CAT Recorded ({stats.catMarkedCount})</option>
-              <option value="cat-missing">CAT Pending / Missing ({stats.catMissingCount})</option>
-              <option value="with-marks">With Any Marks Recorded ({stats.markedCandidates})</option>
-              <option value="missing-marks">Incomplete / Missing Marks</option>
+              <option value="cat-missing">CAT Missing ({stats.catMissingCount})</option>
+              <option value="with-marks">With Marks ({stats.markedCandidates})</option>
+              <option value="missing-marks">Missing Marks</option>
               <option value="cat-absent">CAT Absent (AB)</option>
               <option value="absent">All Absent (AB)</option>
             </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
           </div>
         </div>
 
         {/* Right side: Count, Bulk Edit & Print */}
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          <span className="text-xs text-slate-500 whitespace-nowrap">
-            Showing <strong className="text-slate-900">{filteredRows.length}</strong> of{' '}
-            <strong className="text-slate-900">{population.length}</strong> candidates
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-end xl:flex-nowrap xl:self-auto">
+          <span
+            className="mr-0.5 text-[11px] font-medium tabular-nums whitespace-nowrap text-slate-500"
+            title={`Showing ${filteredRows.length} of ${population.length} candidates`}
+          >
+            <strong className="text-slate-900">{filteredRows.length}</strong> /{' '}
+            <strong className="text-slate-900">{population.length}</strong>
           </span>
           {editable ? (
             bulkEditMode ? (
@@ -875,7 +878,7 @@ export function AssessmentMarkbookViewTable({
                 type="button"
                 disabled={isSaving}
                 onClick={exitBulkEditMode}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-900 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-slate-800 disabled:opacity-50 transition cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-slate-900 px-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
               >
                 <X className="size-3.5" />
                 <span>Exit Bulk Edit</span>
@@ -884,18 +887,18 @@ export function AssessmentMarkbookViewTable({
               <button
                 type="button"
                 onClick={enterBulkEditMode}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 transition cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-emerald-700 cursor-pointer"
                 title="Open direct mark entry fields for all visible students"
               >
                 <TableProperties className="size-3.5" />
-                <span>Bulk Edit Marks</span>
+                <span>Bulk Edit</span>
               </button>
             )
           ) : null}
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 cursor-pointer"
             title="Print markbook roster"
           >
             <Printer className="size-3.5 text-slate-500" />

@@ -26,7 +26,7 @@ export function Breadcrumb({
     <nav
       aria-label="Breadcrumb"
       className={cn(
-        'flex flex-wrap items-center gap-1.5 text-xs text-text-muted',
+        'flex flex-wrap items-center gap-1 text-[11px] text-text-muted',
         className,
       )}
     >
@@ -35,7 +35,7 @@ export function Breadcrumb({
           <Link
             href="/dashboard"
             aria-label="Dashboard"
-            className="inline-flex size-7 items-center justify-center rounded-md transition hover:bg-navigation-hover hover:text-primary"
+            className="inline-flex size-6 items-center justify-center rounded-md transition hover:bg-navigation-hover hover:text-primary"
           >
             <Home
               className="size-3.5"
@@ -45,7 +45,7 @@ export function Breadcrumb({
 
           {items.length > 0 ? (
             <ChevronRight
-              className="size-3.5 text-text-subtle"
+              className="size-3 text-text-subtle"
               aria-hidden="true"
             />
           ) : null}
@@ -59,12 +59,12 @@ export function Breadcrumb({
         return (
           <span
             key={`${item.label}-${index}`}
-            className="inline-flex items-center gap-1.5"
+            className="inline-flex items-center gap-1"
           >
             {item.href && !isCurrent ? (
               <Link
                 href={item.href}
-                className="rounded-md px-1.5 py-1 transition hover:bg-navigation-hover hover:text-primary"
+                className="rounded-md px-1 py-0.5 transition hover:bg-navigation-hover hover:text-primary"
               >
                 {item.label}
               </Link>
@@ -77,8 +77,8 @@ export function Breadcrumb({
                 }
                 className={
                   isCurrent
-                    ? 'px-1.5 py-1 font-medium text-text-secondary'
-                    : 'px-1.5 py-1'
+                    ? 'px-1 py-0.5 font-semibold text-text-secondary'
+                    : 'px-1 py-0.5'
                 }
               >
                 {item.label}
@@ -87,7 +87,7 @@ export function Breadcrumb({
 
             {!isCurrent ? (
               <ChevronRight
-                className="size-3.5 text-text-subtle"
+                className="size-3 text-text-subtle"
                 aria-hidden="true"
               />
             ) : null}

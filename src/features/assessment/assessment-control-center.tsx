@@ -324,7 +324,7 @@ export function AssessmentControlCenter({ data }: { data: AssessmentControlCente
   ];
 
   return (
-    <div className="space-y-4 pb-10 text-slate-700">
+    <div className="space-y-3 pb-10 text-slate-700">
       <PageHeader
         title="Exam Control"
         icon={GraduationCap}
@@ -357,11 +357,11 @@ export function AssessmentControlCenter({ data }: { data: AssessmentControlCente
       {/* Department Marks Entry Windows Administration */}
       <section
         aria-label="Department marks entry windows"
-        className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 shadow-2xs lg:flex-row lg:items-center lg:justify-between"
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 border border-teal-200/80">
-            <Lock className="size-4" aria-hidden="true" />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-teal-200/80 bg-teal-50 text-teal-700">
+            <Lock className="size-3.5" aria-hidden="true" />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -384,16 +384,18 @@ export function AssessmentControlCenter({ data }: { data: AssessmentControlCente
       </section>
 
       {/* Summary KPI Cards */}
-      <section aria-label="Assessment summary" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label="Assessment summary" className="grid divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-2xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {statCards.map(({ label, value, note, icon: Icon }) => (
-          <div key={label} className="flex min-h-24 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-2xs">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary">
+          <div key={label} className="flex items-center gap-2.5 px-3.5 py-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary">
               <Icon className="size-4" aria-hidden="true" />
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
-              <p className="mt-0.5 text-xl font-semibold leading-6 tabular-nums text-slate-700">{value}</p>
-              {note ? <p className="mt-0.5 truncate text-[11px] text-slate-500">{note}</p> : null}
+              <div className="flex items-baseline gap-2">
+                <p className="text-lg font-semibold leading-tight tabular-nums text-slate-800">{value}</p>
+                {note ? <p className="truncate text-[11px] text-slate-500">{note}</p> : null}
+              </div>
             </div>
           </div>
         ))}

@@ -41,28 +41,27 @@ export function PageHeader({
   variant = 'flat',
 }: PageHeaderProps) {
   const isCard = variant === 'card';
+  const hasMetaRow = Boolean(description || context);
 
   return (
     <header
       className={cn(
         'admin-page-header',
         isCard
-          ? 'rounded-[0.9rem] border border-border-soft bg-surface px-3 py-3 shadow-sm sm:px-4 sm:py-3.5 xl:px-5 xl:py-4'
-          : 'border-b border-border pb-3',
+          ? 'rounded-[0.9rem] border border-border-soft bg-surface px-3 py-2.5 shadow-sm sm:px-4 sm:py-3 xl:px-5'
+          : 'border-b border-border pb-2.5',
       )}
     >
       {breadcrumbs && breadcrumbs.length > 0 ? (
-        <Breadcrumb items={breadcrumbs} className="mb-1.5" />
+        <Breadcrumb items={breadcrumbs} className="mb-1" />
       ) : null}
 
-      {context ? <div className="mb-3">{context}</div> : null}
-
-      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:justify-between 2xl:flex-nowrap 2xl:items-center">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {backHref ? (
             <Link
               href={backHref}
-              className="touch-target h-9 shrink-0 gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-semibold text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
+              className="touch-target h-8 shrink-0 gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs font-semibold text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               {backLabel || 'Back'}
@@ -78,40 +77,52 @@ export function PageHeader({
 
             <h1
               className={cn(
-                'flex min-w-0 items-start gap-2 text-lg font-semibold leading-snug tracking-tight sm:text-xl',
+                'flex min-w-0 items-center gap-2 text-lg font-semibold leading-tight tracking-tight sm:text-xl',
                 titleClassName ?? 'text-text-primary',
               )}
             >
               {!isCard && Icon ? (
                 <Icon
-                  className={cn('size-5 shrink-0 text-primary mt-0.5', iconClassName)}
+                  className={cn('size-5 shrink-0 text-primary', iconClassName)}
                   aria-hidden="true"
                 />
               ) : null}
               {isCard && !backHref && Icon ? (
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/5 text-primary">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/5 text-primary">
                   <Icon className={cn('size-4', iconClassName)} aria-hidden="true" />
                 </span>
               ) : null}
-              <span className="min-w-0 break-normal">{title}</span>
+              <span className="min-w-0 truncate">{title}</span>
             </h1>
 
-            {description ? (
-              typeof description === 'string' ? (
-                <p className="mt-1 line-clamp-1 text-[13px] leading-normal text-text-muted sm:mt-0.5 sm:line-clamp-2 sm:text-xs">
-                  {description}
-                </p>
-              ) : (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted sm:mt-0.5">
-                  {description}
-                </div>
-              )
+            {hasMetaRow ? (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+                {description ? (
+                  typeof description === 'string' ? (
+                    <span className="line-clamp-1 text-xs leading-snug text-text-muted">
+                      {description}
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+                      {description}
+                    </div>
+                  )
+                ) : null}
+
+                {description && context ? (
+                  <span className="hidden h-3 w-px shrink-0 bg-border sm:inline-block" aria-hidden="true" />
+                ) : null}
+
+                {context ? (
+                  <div className="flex flex-wrap items-center gap-1.5">{context}</div>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
 
         {actions ? (
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 md:justify-start 2xl:w-auto 2xl:justify-end">
+          <div className="flex w-full min-w-0 shrink-0 flex-wrap items-center gap-1.5 lg:w-auto lg:justify-end">
             {actions}
           </div>
         ) : null}

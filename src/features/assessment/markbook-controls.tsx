@@ -297,13 +297,13 @@ export function DownloadAssessmentMarkbookButton({
     return (
       <div
         title="Waiting for trainer to submit marks before the markbook can be downloaded."
-        className="inline-flex h-9 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg bg-slate-200 px-3.5 text-xs font-semibold text-slate-500"
+        className="inline-flex h-8 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg bg-slate-200 px-2.5 text-xs font-semibold whitespace-nowrap text-slate-500"
       >
         <Download
           className="size-3.5"
           aria-hidden="true"
         />
-        Awaiting mark submission
+        <span>Awaiting marks</span>
       </div>
     );
   }
@@ -318,16 +318,18 @@ export function DownloadAssessmentMarkbookButton({
         disabled ||
         busy
       }
-      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-header-blue px-3.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-header-blue px-2.5 text-xs font-semibold whitespace-nowrap text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Download
         className="size-3.5"
         aria-hidden="true"
       />
 
-      {busy
-        ? 'Generating...'
-        : 'Download markbook'}
+      <span>
+        {busy
+          ? 'Generating...'
+          : 'Download'}
+      </span>
     </button>
   );
 }

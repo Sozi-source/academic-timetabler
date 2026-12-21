@@ -32,7 +32,7 @@ export default async function MissingMarksPage({
   const data = await getMissingMarksAndAbsencesData(workingPeriod?.id ?? period);
 
   return (
-    <div className="admin-screen space-y-5">
+    <div className="admin-screen space-y-3">
       <div className="print:hidden">
         <PageHeader
           title="Missing Marks & Absences"

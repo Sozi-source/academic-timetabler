@@ -115,7 +115,7 @@ export default async function AssessmentReportsPage({ searchParams }: PageProps)
   const readiness = getAssessmentReportReadiness(data);
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-3.5 pb-12">
       <PageHeader
         title="Examination Reports & Broadsheets Centre"
         description={`${data.periodName} · Academic Board Broadsheets, Unit Marksheets & Documentation`}

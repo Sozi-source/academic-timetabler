@@ -138,6 +138,7 @@ export const SHARED_UNIT_ALIAS_MAP: Record<string, string> = {
 
   // Basic Biochemistry (Module 2, 26.2.0) & Biochemistry II
   "basicbiochemistry": "basic_biochemistry",
+  "nutritionalbiochemistry": "basic_biochemistry",
   "biochemistryi": "basic_biochemistry",
   "biochemistry1": "basic_biochemistry",
   "biochemistryii": "biochemistry_ii",

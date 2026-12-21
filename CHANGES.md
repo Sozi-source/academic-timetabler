@@ -1,3 +1,40 @@
+### 2026-12-22: Clean Up Leftover `SEP-DEC-29` Draft Offerings
+
+**Summary:**
+- Removed leftover draft rows from the accidental `SEP-DEC-29` (`September-December 2029`) period after verifying zero `teaching_allocations`, `scheduled_sessions`, or cross-period references existed:
+  - Deleted `7` `unit_offering_fixed_slots`, `88` `teaching_offering_participants`, `102` `unit_offerings`, and `39` `teaching_offerings`.
+  - Preserved the `SEP-DEC-29` `academic_periods` row, `working_days`, `time_slots`, and `trainer_availability`.
+  - Confirmed `SEP-DEC-26` (`145` / `65` / `116` / `94`) and `JAN-APR-27` (`91` / `35` / `92` / `70`) are untouched.
+
+**Added / Modified:**
+- `supabase/migrations/20261221221000_cleanup_sep_dec_29_draft_offerings.sql` (added, applied live)
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Rename DND/DNDT Biochemistry I to Nutritional Biochemistry (4 hrs/week)
+
+**Summary:**
+- **Unit & JAN-APR-27 Load Update (`supabase/migrations/20261221215000_rename_dnd_dndt_biochem_i_to_nutritional_biochemistry.sql`):**
+  - Renamed `DND 2305` and `DNDT 1105` from `Biochemistry I` to `Nutritional Biochemistry` and increased their load from `2h theory / 0h practical (1 × 120m)` to `4h theory / 0h practical (2 × 120m = 4 hrs/week)`. Left `DHN 2203` unchanged as `Biochemistry I` (`2/0/1`).
+  - Updated `JAN-APR-27` only (`DNDT 1105` active `unit_offering` and `teaching_allocation`) from `1 × 120m` to `2 × 120m = 4 hrs/week`. Left `SEP-DEC-26`, `SEP-DEC-29`, `scheduled_sessions`, and published `timetable_versions` `v6` untouched so the extra 2-hour session can be scheduled/republished in the timetabler UI.
+  - Added SQL to split `DND 2305` and `DNDT 1105` into an active `Nutritional Biochemistry` equivalence group while leaving `DHN 2203` in `Biochemistry I`.
+- **Curriculum Alias Registry:**
+  - Added `"nutritionalbiochemistry": "basic_biochemistry"` in `src/features/teaching-documents/curriculum-data/shared-map.ts` and `"Nutritional Biochemistry"` to the `basic_biochemistry` aliases array in `src/features/teaching-documents/curriculum-data/module-2.ts` (preserving `Basic Biochemistry`, `Biochemistry I`, and all existing codes).
+
+**Modified / Added:**
+- `supabase/migrations/20261221215000_rename_dnd_dndt_biochem_i_to_nutritional_biochemistry.sql` (added)
+- `src/features/teaching-documents/curriculum-data/shared-map.ts`
+- `src/features/teaching-documents/curriculum-data/module-2.ts`
+- `CHANGES.md`
+
+**Status / Follow-Up:**
+- Both migrations (`20261221215000` and `20261221221000`) are pushed and verified on the linked database via `npx supabase db push --linked`.
+- Updated `20261221215000` to update `equivalence_group_id` on existing already-approved `unit_equivalence_members` rows without modifying `status` (avoiding the `AFTER INSERT OR UPDATE OF status` trigger `auto_merge_on_equivalence_approved` invoking department-scoped merging outside a user session).
+- Schedule the new 2nd 2-hour session for `DNDT 1105 — Nutritional Biochemistry` in `JAN-APR-27` and republish the timetable version in the UI.
+
+---
+
 ### 2026-12-21: Compact Symmetrical PageHeader & Assessment Markbook Layout Optimization
 
 **Summary:**

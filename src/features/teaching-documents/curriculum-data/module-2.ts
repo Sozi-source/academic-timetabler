@@ -700,7 +700,7 @@ export const MODULE_2_CURRICULUM: Record<string, CanonicalCurriculumUnit> = {
     nominalHours: 66,
     theoryHours: 39,
     practicalHours: 27,
-    aliases: ["26.2.0", "Basic Biochemistry", "CND 2105", "DND 2305", "DHN 2203", "DNDT 1105", "Biochemistry I"],
+    aliases: ["26.2.0", "Basic Biochemistry", "Nutritional Biochemistry", "CND 2105", "DND 2305", "DHN 2203", "DNDT 1105", "Biochemistry I"],
     isAvailable: true,
     unitDescription: "This module unit equips the trainee with knowledge and skills to understand the chemical composition, structure, and metabolic functions of biological molecules relevant to human nutrition.",
     overallCompetency: "Describe structure and function of carbohydrates, lipids, proteins, vitamins, minerals, and enzymes; explain digestion, absorption, and metabolism; carry out basic biochemistry laboratory analyses.",

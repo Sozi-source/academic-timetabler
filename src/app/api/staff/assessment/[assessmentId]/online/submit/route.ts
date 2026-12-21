@@ -4,6 +4,9 @@ import {
 } from 'next/server';
 
 import {
+  resolveAssessmentEntryWindow,
+} from '@/features/assessment/marks-entry-window';
+import {
   requireTrainerAccess,
 } from '@/features/auth/authorization';
 import {
@@ -196,8 +199,9 @@ export async function POST(
     .eq('id', targetAssessmentId)
     .maybeSingle();
 
-  const isCatOpen = eventData ? ((eventData.trainer_cat_entry_open ?? eventData.trainer_entry_open) === true && eventData.status !== 'closed') : false;
-  const isExamOpen = eventData ? (Boolean(eventData.trainer_exam_entry_open) && eventData.status !== 'closed' && eventData.exam_marks_finalized_at === null) : false;
+  const entryWindow = resolveAssessmentEntryWindow(eventData);
+  const isCatOpen = entryWindow.trainerCatEntryOpen;
+  const isExamOpen = entryWindow.trainerExamEntryOpen;
 
   if (component === 'cat' && !isCatOpen) {
     return NextResponse.json({

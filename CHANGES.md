@@ -1,3 +1,49 @@
+### 2026-12-21: Fix & Harden Phased Marks Entry Pipeline (Open Exam Entry)
+
+**Summary:**
+- **Fixed Exam Control Center always reporting Exam Entry as closed (`src/features/assessment/control-center-queries.ts`):**
+  - Added `trainer_cat_entry_open` and `trainer_exam_entry_open` to the `assessment_events` select query (with automatic `42703` fallback to the base select if running against an unmigrated database).
+  - Previously neither column was selected, causing `trainerExamEntryOpen` to always resolve to `false`, `examOpenCount` to always be `0`, `marksEntryStatus.exam.isOpen` to stay `false`, and unit rows to show `Closed` even after opening Exam Entry.
+- **Shared Phased Entry Window Helper (`src/features/assessment/marks-entry-window.ts`):**
+  - Added `resolveAssessmentEntryWindow` and `aggregateAssessmentEntryWindows` to centralize phased CAT/Exam window logic: closed or exam-finalized markbooks fail closed, missing `trainer_exam_entry_open` fails closed, and sibling aggregation uses strict `every` semantics with an empty-array guard (fixing the `[].every(...) === true` edge case).
+- **Propagated Phased Flags Across Trainer & Staff Workspaces:**
+  - `src/features/assessment/trainer-mark-entry.ts`: included `trainerCatEntryOpen` and `trainerExamEntryOpen` in unit-scoped and single-invite `cohortPayload` and session responses, and aggregated sibling event windows using `aggregateAssessmentEntryWindows` instead of overwriting per row.
+  - `src/features/assessment/population-workspace.ts`: selected and returned `trainerCatEntryOpen` and `trainerExamEntryOpen` in `getAllocationPopulationWorkspace` and used `resolveAssessmentEntryWindow` consistently.
+  - `src/app/(staff)/staff/units/[allocationId]/assessment/[assessmentId]/marks/page.tsx`: removed `as unknown as` casts for phased entry props.
+  - `src/features/assessment/trainer-mark-entry-portal.tsx`: switched `isDepartmentEntryClosed` and `isExamEntryClosed` checks to fail closed (`!== true` instead of `=== false`).
+- **Hardened Department Marks Entry API, Save/Submit/Reopen Routes & Admin UI:**
+  - `src/app/api/assessment/trainer-entry/department/route.ts`: replaced `requireHodAccess()` redirect with JSON `401`/`403` auth checks via `getAuthenticatedProfile()`, logged RPC failures instead of swallowing them, returned `409` on missing phased columns (`42703`) for single-component requests instead of silently flipping `trainer_entry_open`, preserved `trainer_entry_open = (cat OR exam)` accurately when closing one component in the fallback path, aligned `.is('exam_marks_finalized_at', null)`, and bounded fallback `ensure_unit_markbook_ready` concurrency.
+  - `src/features/assessment/admin-department-marks-entry-control.tsx`: validated response `success` / `updatedCount` and displayed clear inline confirmation or zero-update warning messages before refreshing.
+  - `src/app/api/trainer-mark-entry/save/route.ts`: used `aggregateAssessmentEntryWindows` / `resolveAssessmentEntryWindow` and aligned unit-scoped CAT-before-exam checks with sibling events and `cat_marks_finalized_at`.
+  - `src/app/api/staff/assessment/[assessmentId]/online/submit/route.ts`, `src/app/api/staff/assessment/[assessmentId]/online/reopen/route.ts`, and `src/app/api/trainer-mark-entry/reopen/route.ts`: enforced component-specific CAT/Exam entry windows consistently via `resolveAssessmentEntryWindow`.
+- **Database Migration (`supabase/migrations/20261221213000_harden_department_marks_entry_rpc.sql`):**
+  - Ensured `trainer_cat_entry_open` and `trainer_exam_entry_open` exist, dropped the legacy 2-arg `set_department_trainer_entry(uuid, boolean)` overload to eliminate PostgREST overload ambiguity, hardened the 3-arg RPC with component validation, `exam_marks_finalized_at is null` filtering, and explicit `revoke`/`grant execute` privileges.
+- **Tests:** Added `src/tests/marks-entry-window.test.ts` covering phased resolution, legacy fail-closed behavior, finalized/closed markbooks, empty aggregation, and sibling event aggregation.
+
+**Added:**
+- `src/features/assessment/marks-entry-window.ts`
+- `src/tests/marks-entry-window.test.ts`
+- `supabase/migrations/20261221213000_harden_department_marks_entry_rpc.sql`
+
+**Modified:**
+- `src/features/assessment/control-center-queries.ts`
+- `src/features/assessment/trainer-mark-entry.ts`
+- `src/features/assessment/population-workspace.ts`
+- `src/features/assessment/trainer-mark-entry-portal.tsx`
+- `src/features/assessment/admin-department-marks-entry-control.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/assessment/[assessmentId]/marks/page.tsx`
+- `src/app/api/assessment/trainer-entry/department/route.ts`
+- `src/app/api/trainer-mark-entry/save/route.ts`
+- `src/app/api/trainer-mark-entry/reopen/route.ts`
+- `src/app/api/staff/assessment/[assessmentId]/online/submit/route.ts`
+- `src/app/api/staff/assessment/[assessmentId]/online/reopen/route.ts`
+- `CHANGES.md`
+
+**Manual Follow-up:**
+- Push migration `supabase/migrations/20261221213000_harden_department_marks_entry_rpc.sql` to Supabase (e.g. `supabase db push`).
+
+---
+
 ### 2026-12-14: Remove Planned-Semester Warning Banner
 
 **Summary:**

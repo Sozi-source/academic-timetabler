@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { aggregateAssessmentEntryWindows, resolveAssessmentEntryWindow } from '@/features/assessment/marks-entry-window';
 import { getTrainerMarkInvite } from '@/features/assessment/trainer-mark-entry';
 import { resolveAssessmentIdsWithSiblings } from '@/features/staff-assessment/online-marks-query';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -82,9 +83,10 @@ export async function POST(request: Request) {
         .select('*')
         .in('id', scopes.map((s) => s.assessment_id));
 
-      const isCatOpen = (rawEvents ?? []).every((e) => (e.trainer_cat_entry_open ?? e.trainer_entry_open) === true && e.status !== 'closed');
-      const isExamOpen = (rawEvents ?? []).every((e) => Boolean(e.trainer_exam_entry_open) && e.status !== 'closed' && e.exam_marks_finalized_at === null);
-      const isGeneralOpen = (rawEvents ?? []).some((e) => e.trainer_entry_open && e.status !== 'closed' && e.exam_marks_finalized_at === null);
+      const scopeWindow = aggregateAssessmentEntryWindows(rawEvents ?? []);
+      const isCatOpen = scopeWindow.trainerCatEntryOpen;
+      const isExamOpen = scopeWindow.trainerExamEntryOpen;
+      const isGeneralOpen = scopeWindow.trainerEntryOpen;
 
       if (!isGeneralOpen && !isCatOpen && !isExamOpen) {
         return NextResponse.json({ message: 'Marks entry is currently closed by the department administration.' }, { status: 403 });
@@ -100,12 +102,28 @@ export async function POST(request: Request) {
               message: 'Final examination mark entry is currently closed by the department administration. Only CAT marks may be submitted at this time.',
             }, { status: 403 });
           }
-          const { data: catSubmissions } = await admin
-            .from('assessment_mark_component_submissions')
-            .select('id')
-            .in('assessment_id', scopes.map((s) => s.assessment_id))
-            .eq('component_key', 'cat');
-          if (!catSubmissions || catSubmissions.length === 0) {
+          const scopeAssessmentIds = [...new Set(scopes.map((s) => s.assessment_id))];
+          const allTargetIdsSet = new Set<string>(scopeAssessmentIds);
+          for (const assessmentId of scopeAssessmentIds) {
+            const siblingIds = await resolveAssessmentIdsWithSiblings(admin, assessmentId);
+            for (const sibId of siblingIds) allTargetIdsSet.add(sibId);
+          }
+          const allTargetIds = [...allTargetIdsSet];
+          const [{ data: catSubmissions }, { data: catFinalizedEvents }] = await Promise.all([
+            admin
+              .from('assessment_mark_component_submissions')
+              .select('id')
+              .in('assessment_id', allTargetIds)
+              .eq('component_key', 'cat')
+              .limit(1),
+            admin
+              .from('assessment_events')
+              .select('id')
+              .in('id', allTargetIds)
+              .not('cat_marks_finalized_at', 'is', null)
+              .limit(1),
+          ]);
+          if ((!catSubmissions || catSubmissions.length === 0) && (!catFinalizedEvents || catFinalizedEvents.length === 0)) {
             return NextResponse.json({
               message: 'Continuous assessment (CAT) marks must be submitted before final examination marks can be submitted.',
             }, { status: 409 });
@@ -281,9 +299,10 @@ export async function POST(request: Request) {
         .eq('id', invite.assessment_id)
         .maybeSingle();
 
-      const isCatOpen = eventData ? ((eventData.trainer_cat_entry_open ?? eventData.trainer_entry_open) === true && eventData.status !== 'closed') : false;
-      const isExamOpen = eventData ? (Boolean(eventData.trainer_exam_entry_open) && eventData.status !== 'closed' && eventData.exam_marks_finalized_at === null) : false;
-      const isGeneralOpen = eventData ? (eventData.trainer_entry_open && eventData.status !== 'closed' && eventData.exam_marks_finalized_at === null) : false;
+      const eventWindow = resolveAssessmentEntryWindow(eventData);
+      const isCatOpen = eventWindow.trainerCatEntryOpen;
+      const isExamOpen = eventWindow.trainerExamEntryOpen;
+      const isGeneralOpen = eventWindow.trainerEntryOpen;
 
       if (!isGeneralOpen && !isCatOpen && !isExamOpen) {
         return NextResponse.json({ message: 'Marks entry is currently closed by the department administration.' }, { status: 403 });

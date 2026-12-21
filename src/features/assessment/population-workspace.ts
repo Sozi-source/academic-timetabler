@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { compareAdmissionNumbers } from '@/features/students/admission-number-sort';
 import { getUnifiedUnitRoster } from '@/features/academic-roster/unified-roster';
 import { loadRegisteredStudentIdsForUnits } from '@/features/assessment/unit-sibling-groups';
+import { resolveAssessmentEntryWindow } from '@/features/assessment/marks-entry-window';
 
 type UnknownRow = Record<string, unknown>;
 
@@ -146,11 +147,13 @@ export const getAllocationPopulationWorkspace = cache(
     let resolvedAssessmentId = `alloc-${alloc.id}`;
     let resolvedWorkflowStatus = 'open';
     let trainerEntryOpen = false;
+    let trainerCatEntryOpen = false;
+    let trainerExamEntryOpen = false;
     let marksSubmittedAt: string | null = null;
 
     const { data: existingEvent } = await supabase
       .from('assessment_events')
-      .select('id, operational_workflow_status, trainer_entry_open, marks_submitted_at')
+      .select('*')
       .eq('academic_period_id', alloc.academic_period_id)
       .eq('unit_id', alloc.unit_id)
       .eq('assessment_type', 'exam')
@@ -159,7 +162,10 @@ export const getAllocationPopulationWorkspace = cache(
     if (existingEvent?.id) {
       resolvedAssessmentId = existingEvent.id;
       resolvedWorkflowStatus = (existingEvent.operational_workflow_status as string) || 'open';
-      trainerEntryOpen = existingEvent.trainer_entry_open === true;
+      const entryWindow = resolveAssessmentEntryWindow(existingEvent);
+      trainerEntryOpen = entryWindow.trainerEntryOpen;
+      trainerCatEntryOpen = entryWindow.trainerCatEntryOpen;
+      trainerExamEntryOpen = entryWindow.trainerExamEntryOpen;
       marksSubmittedAt = asString(existingEvent.marks_submitted_at);
     } else {
       const { data: provisionedId } = await supabase.rpc(
@@ -176,7 +182,10 @@ export const getAllocationPopulationWorkspace = cache(
           .select('*')
           .eq('id', resolvedAssessmentId)
           .maybeSingle();
-        trainerEntryOpen = provisionedEvent?.trainer_entry_open === true;
+        const entryWindow = resolveAssessmentEntryWindow(provisionedEvent);
+        trainerEntryOpen = entryWindow.trainerEntryOpen;
+        trainerCatEntryOpen = entryWindow.trainerCatEntryOpen;
+        trainerExamEntryOpen = entryWindow.trainerExamEntryOpen;
         marksSubmittedAt = asString(provisionedEvent?.marks_submitted_at);
       }
     }
@@ -186,6 +195,8 @@ export const getAllocationPopulationWorkspace = cache(
       assessmentType: 'exam',
       workflowStatus: resolvedWorkflowStatus,
       trainerEntryOpen,
+      trainerCatEntryOpen,
+      trainerExamEntryOpen,
       marksSubmittedAt,
       populationGeneratedAt: null,
       populationLockedAt: null,
@@ -487,6 +498,8 @@ export const getAssessmentPopulationWorkspace =
     const registeredPopulation =
       students.length;
 
+    const entryWindow = resolveAssessmentEntryWindow(eventControl);
+
     return {
       assessmentId,
       assessmentType:
@@ -503,9 +516,9 @@ export const getAssessmentPopulationWorkspace =
         asString(
           event.workflow_status,
         ),
-      trainerEntryOpen: eventControl?.trainer_entry_open === true,
-      trainerCatEntryOpen: ((eventControl as Record<string, unknown> | null)?.trainer_cat_entry_open ?? eventControl?.trainer_entry_open) === true,
-      trainerExamEntryOpen: Boolean((eventControl as Record<string, unknown> | null)?.trainer_exam_entry_open),
+      trainerEntryOpen: entryWindow.trainerEntryOpen,
+      trainerCatEntryOpen: entryWindow.trainerCatEntryOpen,
+      trainerExamEntryOpen: entryWindow.trainerExamEntryOpen,
       marksSubmittedAt: asString(eventControl?.marks_submitted_at),
       populationGeneratedAt:
         asString(

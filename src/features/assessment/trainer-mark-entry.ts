@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { aggregateAssessmentEntryWindows, resolveAssessmentEntryWindow } from './marks-entry-window';
 import { loadRegisteredStudentIdsForUnits } from './unit-sibling-groups';
 import type { TrainerMarkComponentKey, TrainerMarkComponentSubmissions, TrainerMarkEntryRow, TrainerMarkInviteRow } from './trainer-mark-entry-types';
 
@@ -147,8 +148,16 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
       scopeRows: typeof scopeRows;
       locked: boolean;
       trainerEntryOpen: boolean;
-      trainerCatEntryOpen?: boolean;
-      trainerExamEntryOpen?: boolean;
+      trainerCatEntryOpen: boolean;
+      trainerExamEntryOpen: boolean;
+      rawEvents: Array<{
+        id: string;
+        status?: string | null;
+        exam_marks_finalized_at?: string | null;
+        trainer_entry_open?: boolean | null;
+        trainer_cat_entry_open?: boolean | null;
+        trainer_exam_entry_open?: boolean | null;
+      }>;
     }>();
     const seenStudentIdsByCohort = new Map<string, Set<string>>();
 
@@ -177,21 +186,25 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
           students: [],
           scopeRows: [],
           locked: false,
-          trainerEntryOpen: true,
-          trainerCatEntryOpen: true,
+          trainerEntryOpen: false,
+          trainerCatEntryOpen: false,
           trainerExamEntryOpen: false,
+          rawEvents: [],
         });
         seenStudentIdsByCohort.set(cohortKey, new Set());
       }
       const cohort = cohorts.get(cohortKey)!;
       if (!cohort.scopeRows.some((row) => row.id === scope.id)) cohort.scopeRows.push(scope);
       const rawEvent = assessmentEventById.get(scope.assessment_id);
-      const isEntryOpen = rawEvent?.trainer_entry_open === true;
-      cohort.trainerEntryOpen = isEntryOpen;
-      const rawEventRecord = rawEvent as (Record<string, unknown> & { trainer_cat_entry_open?: boolean; trainer_exam_entry_open?: boolean }) | undefined;
-      cohort.trainerCatEntryOpen = (rawEventRecord?.trainer_cat_entry_open ?? isEntryOpen) === true;
-      cohort.trainerExamEntryOpen = Boolean(rawEventRecord?.trainer_exam_entry_open);
-      cohort.locked ||= !isEntryOpen || ['submitted', 'finalised', 'archived'].includes(event.workflow_status) || rawEvent?.status === 'closed' || Boolean(rawEvent?.exam_marks_finalized_at) || scope.revoked_at !== null || Date.parse(scope.expires_at) <= Date.now();
+      if (rawEvent && !cohort.rawEvents.some((ev) => ev.id === rawEvent.id)) {
+        cohort.rawEvents.push(rawEvent);
+      }
+      const cohortWindow = aggregateAssessmentEntryWindows(cohort.rawEvents);
+      cohort.trainerEntryOpen = cohortWindow.trainerEntryOpen;
+      cohort.trainerCatEntryOpen = cohortWindow.trainerCatEntryOpen;
+      cohort.trainerExamEntryOpen = cohortWindow.trainerExamEntryOpen;
+      const eventWindow = resolveAssessmentEntryWindow(rawEvent);
+      cohort.locked ||= !eventWindow.trainerEntryOpen || ['submitted', 'finalised', 'archived'].includes(event.workflow_status) || rawEvent?.status === 'closed' || Boolean(rawEvent?.exam_marks_finalized_at) || scope.revoked_at !== null || Date.parse(scope.expires_at) <= Date.now();
 
       const seenStudents = seenStudentIdsByCohort.get(cohortKey)!;
       const draft = draftByKey.get(`${roster.assessment_id}:${roster.student_id}`) ?? draftByStudentId.get(roster.student_id);
@@ -231,6 +244,8 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
       students: cohort.students.sort((first, second) => first.admissionNumber.localeCompare(second.admissionNumber, undefined, { numeric: true })),
       locked: cohort.locked,
       trainerEntryOpen: cohort.trainerEntryOpen,
+      trainerCatEntryOpen: cohort.trainerCatEntryOpen,
+      trainerExamEntryOpen: cohort.trainerExamEntryOpen,
       componentSubmissions: Object.fromEntries((['assignment', 'presentation', 'rat', 'cat', 'exam'] as TrainerMarkComponentKey[]).flatMap((component) => {
         const timestamps = cohort.scopeRows
           .map((scope) => componentSubmissionByKey.get(`${scope.assessment_id}:${scope.cohort_id ?? 'all'}:${component}`))
@@ -249,6 +264,8 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
     if (!firstUnit) throw new Error('Could not load the assigned unit.');
     const allCohortsLocked = cohortPayload.length === 0 || cohortPayload.every((cohort) => cohort.locked);
     const anyEntryOpen = cohortPayload.some((cohort) => cohort.trainerEntryOpen);
+    const anyCatEntryOpen = cohortPayload.some((cohort) => cohort.trainerCatEntryOpen);
+    const anyExamEntryOpen = cohortPayload.some((cohort) => cohort.trainerExamEntryOpen);
     return {
       trainerName: invite.trainer_name,
       trainerEmail: invite.trainer_email,
@@ -256,6 +273,8 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
       submittedAt: null,
       locked: allCohortsLocked,
       trainerEntryOpen: anyEntryOpen,
+      trainerCatEntryOpen: anyCatEntryOpen,
+      trainerExamEntryOpen: anyExamEntryOpen,
       unit: { code: firstUnit.code, name: firstUnit.name },
       academicPeriod: periodNames[0],
       cohorts: cohortPayload,
@@ -288,7 +307,13 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
     admin.from('assessment_events')
       .select('*')
       .eq('id', invite.assessment_id)
-      .maybeSingle<{ status: string; exam_marks_finalized_at: string | null; trainer_entry_open: boolean }>(),
+      .maybeSingle<{
+        status: string;
+        exam_marks_finalized_at: string | null;
+        trainer_entry_open: boolean;
+        trainer_cat_entry_open?: boolean | null;
+        trainer_exam_entry_open?: boolean | null;
+      }>(),
   ]);
   const rosterRows = rosterResult.data ?? [];
   if (unitResult.error || periodResult.error || rosterResult.error || assessmentResult.error) {
@@ -359,23 +384,30 @@ export async function loadTrainerMarkSession(invite: TrainerMarkInviteRow) {
   }).sort((first, second) => first.admissionNumber.localeCompare(second.admissionNumber, undefined, { numeric: true }));
 
   const componentSubmissions = Object.fromEntries((componentRows ?? []).map((row) => [row.component_key, row.submitted_at])) as TrainerMarkComponentSubmissions;
-  const isTrainerEntryOpen = assessmentResult.data?.trainer_entry_open === true;
-  const singleEventRecord = assessmentResult.data as Record<string, unknown> | null;
-  const isTrainerCatOpen = (singleEventRecord?.trainer_cat_entry_open ?? isTrainerEntryOpen) === true;
-  const isTrainerExamOpen = Boolean(singleEventRecord?.trainer_exam_entry_open);
-  const locked = !isTrainerEntryOpen || ['submitted', 'finalised', 'archived'].includes(event.workflow_status) || assessmentResult.data?.status === 'closed' || Boolean(assessmentResult.data?.exam_marks_finalized_at);
+  const entryWindow = resolveAssessmentEntryWindow(assessmentResult.data);
+  const locked = !entryWindow.trainerEntryOpen || ['submitted', 'finalised', 'archived'].includes(event.workflow_status) || assessmentResult.data?.status === 'closed' || Boolean(assessmentResult.data?.exam_marks_finalized_at);
   return {
     trainerName: invite.trainer_name,
     trainerEmail: invite.trainer_email,
     expiresAt: invite.expires_at,
     submittedAt: invite.submitted_at,
     locked,
-    trainerEntryOpen: isTrainerEntryOpen,
-    trainerCatEntryOpen: isTrainerCatOpen,
-    trainerExamEntryOpen: isTrainerExamOpen,
+    trainerEntryOpen: entryWindow.trainerEntryOpen,
+    trainerCatEntryOpen: entryWindow.trainerCatEntryOpen,
+    trainerExamEntryOpen: entryWindow.trainerExamEntryOpen,
     unit: { code: unitResult.data.code, name: unitResult.data.name },
     academicPeriod: periodResult.data.name,
     students: roster,
-    cohorts: [{ id: invite.cohort_id ?? null, name: 'All cohorts', students: roster, submittedAt: invite.submitted_at, locked, trainerEntryOpen: isTrainerEntryOpen, componentSubmissions }],
+    cohorts: [{
+      id: invite.cohort_id ?? null,
+      name: 'All cohorts',
+      students: roster,
+      submittedAt: invite.submitted_at,
+      locked,
+      trainerEntryOpen: entryWindow.trainerEntryOpen,
+      trainerCatEntryOpen: entryWindow.trainerCatEntryOpen,
+      trainerExamEntryOpen: entryWindow.trainerExamEntryOpen,
+      componentSubmissions,
+    }],
   };
 }

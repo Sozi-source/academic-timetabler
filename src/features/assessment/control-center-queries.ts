@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { resolveAssessmentEntryWindow } from './marks-entry-window';
 
 type Relation<T> = T | T[] | null;
 function one<T>(value: Relation<T>): T | null {
@@ -188,33 +189,71 @@ export const getAssessmentControlCenterData = cache(
     }
 
     // 2. Fetch assessment events for the department and academic period
-    const { data: events, error: eventsError } = await admin
+    const baseEventSelect = `
+      id,
+      title,
+      unit_id,
+      academic_period_id,
+      cohort_id,
+      status,
+      operational_assessment_type,
+      operational_workflow_status,
+      population_locked_at,
+      marks_submitted_at,
+      finalised_at,
+      published_at,
+      attendance_finalized_at,
+      cat_marks_finalized_at,
+      exam_marks_finalized_at,
+      trainer_entry_open,
+      unit:units(id, code, name),
+      cohort:cohorts(id, name),
+      academic_period:academic_periods(id, code, name)
+    `;
+
+    const phasedEventSelect = `
+      id,
+      title,
+      unit_id,
+      academic_period_id,
+      cohort_id,
+      status,
+      operational_assessment_type,
+      operational_workflow_status,
+      population_locked_at,
+      marks_submitted_at,
+      finalised_at,
+      published_at,
+      attendance_finalized_at,
+      cat_marks_finalized_at,
+      exam_marks_finalized_at,
+      trainer_entry_open,
+      trainer_cat_entry_open,
+      trainer_exam_entry_open,
+      unit:units(id, code, name),
+      cohort:cohorts(id, name),
+      academic_period:academic_periods(id, code, name)
+    `;
+
+    let { data: events, error: eventsError } = await admin
       .from('assessment_events')
-      .select(`
-        id,
-        title,
-        unit_id,
-        academic_period_id,
-        cohort_id,
-        status,
-        operational_assessment_type,
-        operational_workflow_status,
-        population_locked_at,
-        marks_submitted_at,
-        finalised_at,
-        published_at,
-        attendance_finalized_at,
-        cat_marks_finalized_at,
-        exam_marks_finalized_at,
-        trainer_entry_open,
-        unit:units(id, code, name),
-        cohort:cohorts(id, name),
-        academic_period:academic_periods(id, code, name)
-      `)
+      .select(phasedEventSelect)
       .eq('department_id', profile.activeDepartmentId)
       .eq('academic_period_id', activePeriod.id)
       .eq('title', 'Unit Markbook')
       .order('created_at', { ascending: false });
+
+    if (eventsError && eventsError.code === '42703') {
+      const fallbackResult = await admin
+        .from('assessment_events')
+        .select(baseEventSelect)
+        .eq('department_id', profile.activeDepartmentId)
+        .eq('academic_period_id', activePeriod.id)
+        .eq('title', 'Unit Markbook')
+        .order('created_at', { ascending: false });
+      events = fallbackResult.data as typeof events;
+      eventsError = fallbackResult.error;
+    }
 
     if (eventsError) {
       throw new Error(`Unable to load assessment events: ${eventsError.message}`);
@@ -587,6 +626,7 @@ export const getAssessmentControlCenterData = cache(
 
       const catMarksFinalizedAt = event.cat_marks_finalized_at ?? siblingEvents.find((s) => s.cat_marks_finalized_at)?.cat_marks_finalized_at ?? null;
 
+      const entryWindow = resolveAssessmentEntryWindow(event);
       items.push({
         id: event.id,
         unitId: event.unit_id,
@@ -619,9 +659,9 @@ export const getAssessmentControlCenterData = cache(
         finalisedAt: event.finalised_at ?? event.exam_marks_finalized_at,
         isPublished,
         publishedAt: event.published_at,
-        trainerEntryOpen: Boolean(event.trainer_entry_open),
-        trainerCatEntryOpen: Boolean((event as Record<string, unknown>).trainer_cat_entry_open ?? event.trainer_entry_open),
-        trainerExamEntryOpen: Boolean((event as Record<string, unknown>).trainer_exam_entry_open ?? false),
+        trainerEntryOpen: entryWindow.trainerEntryOpen,
+        trainerCatEntryOpen: entryWindow.trainerCatEntryOpen,
+        trainerExamEntryOpen: entryWindow.trainerExamEntryOpen,
       });
     }
 

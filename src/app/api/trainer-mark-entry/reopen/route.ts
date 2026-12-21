@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { resolveAssessmentEntryWindow } from '@/features/assessment/marks-entry-window';
 import { getTrainerMarkInvite } from '@/features/assessment/trainer-mark-entry';
 import { resolveAssessmentIdsWithSiblings } from '@/features/staff-assessment/online-marks-query';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -40,16 +41,31 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
 
-    // Verify marks entry is open on assessment_events
+    // Verify phased marks entry window is open on assessment_events
     const { data: currentEvent } = await admin
       .from('assessment_events')
-      .select('id, trainer_entry_open, status, exam_marks_finalized_at')
+      .select('*')
       .eq('id', invite.assessment_id)
       .maybeSingle();
 
-    if (!currentEvent?.trainer_entry_open) {
+    const entryWindow = resolveAssessmentEntryWindow(currentEvent);
+    if (!currentEvent || !entryWindow.trainerEntryOpen) {
       return NextResponse.json(
         { message: 'Marks entry is currently closed by the department administration.' },
+        { status: 403 },
+      );
+    }
+
+    if (component === 'cat' && !entryWindow.trainerCatEntryOpen) {
+      return NextResponse.json(
+        { message: 'CAT mark entry is currently closed by the department administration.' },
+        { status: 403 },
+      );
+    }
+
+    if ((component === 'exam' || component === 'all') && !entryWindow.trainerExamEntryOpen) {
+      return NextResponse.json(
+        { message: 'Final exam mark entry is currently closed by the department administration.' },
         { status: 403 },
       );
     }

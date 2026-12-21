@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { resolveAssessmentEntryWindow } from '@/features/assessment/marks-entry-window';
 import { requireTrainerAccess } from '@/features/auth/authorization';
 import { trainerCanAccessAssessment } from '@/features/staff-assessment/authorization';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -74,7 +75,7 @@ export async function POST(
   const targetAssessmentIds = [targetAssessmentId];
   const { data: currentEvent } = await admin
     .from('assessment_events')
-    .select('id, unit_id, academic_period_id, trainer_entry_open, status, exam_marks_finalized_at')
+    .select('*')
     .eq('id', targetAssessmentId)
     .maybeSingle();
 
@@ -82,14 +83,28 @@ export async function POST(
     return NextResponse.json({ message: 'Markbook assessment not found.' }, { status: 404 });
   }
 
-  if (!currentEvent.trainer_entry_open) {
+  const entryWindow = resolveAssessmentEntryWindow(currentEvent);
+  const isHodOrAdmin = profile.role === 'hod' || profile.role === 'system_admin';
+
+  if (component === 'cat' && !entryWindow.trainerCatEntryOpen && !isHodOrAdmin) {
+    return NextResponse.json(
+      { message: 'CAT mark entry is currently closed by the department administration.' },
+      { status: 403 },
+    );
+  }
+  if ((component === 'exam' || component === 'all') && !entryWindow.trainerExamEntryOpen && !isHodOrAdmin) {
+    return NextResponse.json(
+      { message: 'Final exam mark entry is currently closed by the department administration.' },
+      { status: 403 },
+    );
+  }
+  if (!entryWindow.trainerEntryOpen && !isHodOrAdmin) {
     return NextResponse.json(
       { message: 'Marks entry is currently closed by the department administration.' },
       { status: 403 },
     );
   }
 
-  const isHodOrAdmin = profile.role === 'hod' || profile.role === 'system_admin';
   if ((currentEvent.status === 'closed' || currentEvent.exam_marks_finalized_at !== null) && !isHodOrAdmin) {
     return NextResponse.json(
       { message: 'This markbook has been finalised and can no longer be revised.' },

@@ -32,6 +32,7 @@ export function AdminDepartmentMarksEntryControl({
   const router = useRouter();
   const [busyComponent, setBusyComponent] = useState<'cat' | 'exam' | 'all' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   // Defaults if sub-component telemetry isn't supplied
   const catStatus: ComponentEntryStatus = cat ?? {
@@ -50,9 +51,11 @@ export function AdminDepartmentMarksEntryControl({
 
     setBusyComponent(targetComponent);
     setError(null);
+    setStatusMessage(null);
 
     const isCurrentlyOpen = targetComponent === 'cat' ? catStatus.isOpen : examStatus.isOpen;
     const targetOpen = !isCurrentlyOpen;
+    const label = targetComponent === 'cat' ? 'CAT' : 'Exam';
 
     try {
       const response = await fetch('/api/assessment/trainer-entry/department', {
@@ -65,15 +68,27 @@ export function AdminDepartmentMarksEntryControl({
         }),
       });
 
-      const payload = await response.json().catch(() => null);
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        updatedCount?: number;
+      } | null;
 
-      if (!response.ok) {
-        throw new Error(payload?.message ?? `Could not update ${targetComponent.toUpperCase()} entry status.`);
+      if (!response.ok || payload?.success === false) {
+        throw new Error(payload?.message ?? `Could not update ${label} entry status.`);
+      }
+
+      if (typeof payload?.updatedCount === 'number' && payload.updatedCount === 0) {
+        setError(`No active unit markbooks were updated for ${label} entry. Confirm markbooks exist and are not finalised.`);
+      } else if (typeof payload?.updatedCount === 'number') {
+        setStatusMessage(
+          `${label} entry ${targetOpen ? 'opened' : 'locked'} for ${payload.updatedCount} markbook${payload.updatedCount === 1 ? '' : 's'}.`,
+        );
       }
 
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Unable to update ${targetComponent.toUpperCase()} entry status.`);
+      setError(cause instanceof Error ? cause.message : `Unable to update ${label} entry status.`);
     } finally {
       setBusyComponent(null);
     }
@@ -187,6 +202,11 @@ export function AdminDepartmentMarksEntryControl({
         </div>
       </div>
 
+      {statusMessage && !error ? (
+        <p role="status" className="text-[11px] font-medium text-emerald-700">
+          {statusMessage}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="flex items-center gap-1 text-[11px] text-red-600">
           <AlertCircle className="size-3 shrink-0" aria-hidden="true" />

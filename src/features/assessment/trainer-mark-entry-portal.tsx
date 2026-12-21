@@ -365,12 +365,12 @@ export function TrainerMarkEntryPortal() {
   }
 
   const isDepartmentEntryClosed = selectedCohort
-    ? selectedCohort.trainerEntryOpen === false
-    : session?.trainerEntryOpen === false;
+    ? selectedCohort.trainerEntryOpen !== true
+    : session?.trainerEntryOpen !== true;
 
   const isExamEntryClosed = selectedCohort
-    ? selectedCohort.trainerExamEntryOpen === false
-    : session?.trainerExamEntryOpen === false;
+    ? selectedCohort.trainerExamEntryOpen !== true
+    : session?.trainerExamEntryOpen !== true;
 
   const handleRequestEditMarks = (_targetComp: MarkView = selectedView) => {
     if (isDepartmentEntryClosed) {

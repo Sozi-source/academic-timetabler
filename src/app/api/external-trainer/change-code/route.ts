@@ -9,7 +9,8 @@ const changeCodeSchema = z
   .object({
     newCode: z
       .string()
-      .regex(/^\d{6,16}$/, 'Enter a numeric code with at least 6 digits (up to 16 digits).'),
+      .min(6, 'Use at least 6 characters.')
+      .max(32, 'Use at most 32 characters.'),
     confirmCode: z.string(),
   })
   .refine((data) => data.newCode === data.confirmCode, {
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
 
   const parsed = changeCodeSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0]?.message ?? 'Please enter a valid 6+ digit numeric code.';
+    const firstIssue = parsed.error.issues[0]?.message ?? 'Use at least 6 characters.';
     return NextResponse.json({ message: firstIssue }, { status: 400 });
   }
 
@@ -60,9 +61,9 @@ export async function POST(request: Request) {
     );
   }
 
-  if (trainer.staff_number && parsed.data.newCode === trainer.staff_number.trim()) {
+  if (trainer.staff_number && parsed.data.newCode.trim() === trainer.staff_number.trim()) {
     return NextResponse.json(
-      { message: 'Your new code cannot be the same as your staff number.' },
+      { message: 'New code cannot match your staff number.' },
       { status: 400 },
     );
   }
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
 
   if (updateError) {
     console.error('[change-code] update failed:', updateError);
-    return NextResponse.json({ message: 'Unable to save your new access code. Please try again.' }, { status: 500 });
+    return NextResponse.json({ message: 'Unable to save code. Try again.' }, { status: 500 });
   }
 
   return NextResponse.json({ success: true });

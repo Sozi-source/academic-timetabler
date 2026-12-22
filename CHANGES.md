@@ -1,3 +1,18 @@
+### 2026-12-22: Premium Minimal External Login & Code Update Cards
+
+**Summary:**
+- Restyled the external trainer sign-in page and first-login code update card with a matching centered `rounded-3xl` card layout, deep-teal/gold hairline accent, subtle radial wash background, clean icon header, compact inline requirement pills (`6+ chars`, `Codes match`), and minimal copy.
+- Updated first-login code change validation (`ExternalTrainerForceCodeChange` and `POST /api/external-trainer/change-code`) to accept **any 6–32 characters** (letters, digits, or symbols) instead of silently stripping non-digit keystrokes.
+
+**Modified:**
+- `src/app/(auth)/external-trainer/login/page.tsx`
+- `src/features/trainer-access/external-trainer-pin-form.tsx`
+- `src/features/trainer-access/external-trainer-force-code-change.tsx`
+- `src/app/api/external-trainer/change-code/route.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Surface `Trainer Access` Strategically on `/trainers`
 
 **Summary:**

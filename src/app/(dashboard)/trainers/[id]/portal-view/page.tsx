@@ -142,9 +142,9 @@ export default async function AdminTrainerPortalViewPage({ params, searchParams 
   const openMarksCount = workspaceAllocations.filter((a) => a.exam?.trainerEntryOpen).length;
 
   const ATTENDANCE_SHEETS = [
-    { type: 'class', label: 'Class', fullLabel: 'Class attendance' },
-    { type: 'cat', label: 'CAT', fullLabel: 'CAT attendance' },
-    { type: 'exam', label: 'Exam', fullLabel: 'Exam attendance' },
+    { type: 'class', label: 'Class', sublabel: 'Lesson roll', fullLabel: 'Class attendance sheet' },
+    { type: 'cat', label: 'CAT', sublabel: 'Signing sheet', fullLabel: 'CAT attendance sheet' },
+    { type: 'exam', label: 'Exam', sublabel: 'Signing sheet', fullLabel: 'Exam attendance sheet' },
   ] as const;
 
   const completedSessions = attendanceHistory.filter((s) => s.status === 'completed').length;
@@ -473,21 +473,21 @@ export default async function AdminTrainerPortalViewPage({ params, searchParams 
                                 </div>
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="space-y-1.5 border-t border-border/60 pt-2.5">
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
                                   <ClipboardCheck className="size-3 text-primary" aria-hidden="true" />
-                                  PDFs
+                                  Printable attendance sheets (PDF)
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
                                   {ATTENDANCE_SHEETS.map((sheet) => (
                                     <a
                                       key={sheet.type}
                                       href={`/api/staff/units/${alloc.allocationId}/attendance-sheet/${sheet.type}?format=pdf`}
-                                      title={`Download ${sheet.fullLabel} PDF for ${alloc.cohortName}`}
-                                      className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-surface-subtle/60 px-2.5 text-[11px] font-semibold text-text-secondary transition hover:border-primary/40 hover:bg-primary-soft hover:text-primary"
+                                      title={`Download ${sheet.fullLabel} (PDF) for ${alloc.cohortName}`}
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-subtle/60 px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition hover:border-primary/40 hover:bg-primary-soft hover:text-primary"
                                     >
-                                      <span>{sheet.label}</span>
-                                      <ArrowDownToLine className="size-3" aria-hidden="true" />
+                                      <span>{sheet.label} · {sheet.sublabel}</span>
+                                      <ArrowDownToLine className="size-3 shrink-0" aria-hidden="true" />
                                     </a>
                                   ))}
                                 </div>

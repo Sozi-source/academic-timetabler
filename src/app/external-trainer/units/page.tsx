@@ -14,9 +14,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { cn } from '@/lib/utils/cn';
 
 const ATTENDANCE_SHEETS = [
-  { type: 'class', label: 'Class', fullLabel: 'Class attendance' },
-  { type: 'cat', label: 'CAT', fullLabel: 'CAT attendance' },
-  { type: 'exam', label: 'Exam', fullLabel: 'Exam attendance' },
+  { type: 'class', label: 'Class', sublabel: 'Lesson roll', fullLabel: 'Class attendance sheet' },
+  { type: 'cat', label: 'CAT', sublabel: 'Signing sheet', fullLabel: 'CAT attendance sheet' },
+  { type: 'exam', label: 'Exam', sublabel: 'Signing sheet', fullLabel: 'Exam attendance sheet' },
 ] as const;
 
 interface PeriodMeta {
@@ -263,24 +263,29 @@ export default async function ExternalTrainerUnitsPage() {
                           </Link>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#5c726c]">
-                            <ClipboardCheck className="size-3 text-[#0f766e]" aria-hidden="true" />
-                            PDFs
+                        <div className="space-y-2 border-t border-[#ebf1ef] pt-3">
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#5c726c]">
+                            <ClipboardCheck className="size-3.5 text-[#0f766e]" aria-hidden="true" />
+                            Printable attendance sheets (PDF)
                           </span>
-                          <div className="grid flex-1 grid-cols-3 gap-2">
+                          <div className="grid grid-cols-3 gap-2">
                             {ATTENDANCE_SHEETS.map((sheet) => (
                               <a
                                 key={sheet.type}
                                 href={`/api/staff/units/${allocation.allocationId}/attendance-sheet/${sheet.type}?format=pdf`}
-                                title={`Download ${sheet.fullLabel} PDF for ${allocation.cohortName}`}
-                                className="group inline-flex min-h-8.5 items-center justify-center gap-1 rounded-lg border border-[#d9e4e1] bg-[#f8fbfa] px-2 py-1 text-[11px] font-semibold text-[#173b35] transition hover:border-[#0f766e]/40 hover:bg-[#eef6f4] hover:text-[#0f766e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f766e]"
+                                title={`Download ${sheet.fullLabel} (PDF) for ${allocation.cohortName}`}
+                                className="group flex min-h-12 flex-col items-center justify-center rounded-xl border border-[#d9e4e1] bg-[#f8fbfa] px-2 py-1.5 text-center transition hover:border-[#0f766e]/40 hover:bg-[#eef6f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f766e]"
                               >
-                                <span className="truncate">{sheet.label}</span>
-                                <ArrowDownToLine
-                                  className="size-3 shrink-0 text-[#0f766e] transition-transform group-hover:translate-y-0.5"
-                                  aria-hidden="true"
-                                />
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold leading-tight text-[#173b35] group-hover:text-[#0f766e]">
+                                  <span>{sheet.label}</span>
+                                  <ArrowDownToLine
+                                    className="size-3 shrink-0 text-[#0f766e] transition-transform group-hover:translate-y-0.5"
+                                    aria-hidden="true"
+                                  />
+                                </span>
+                                <span className="mt-0.5 text-[10px] leading-tight text-[#5c726c]">
+                                  {sheet.sublabel}
+                                </span>
                               </a>
                             ))}
                           </div>

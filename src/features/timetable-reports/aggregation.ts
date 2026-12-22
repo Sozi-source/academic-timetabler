@@ -57,6 +57,54 @@ function groupRows(
     .sort((left, right) => left.label.localeCompare(right.label));
 }
 
+function groupByParticipatingCohort(
+  rows: TimetableReportRow[],
+): TimetableReportGroup[] {
+  const buckets = new Map<string, {
+    label: string;
+    rowsBySession: Map<string, TimetableReportRow>;
+    ownerSize: number | null;
+  }>();
+
+  for (const row of rows) {
+    const participants = row.participantCohorts.length > 0
+      ? row.participantCohorts
+      : [{ id: row.cohort, code: row.cohort, name: row.cohort }];
+
+    for (const participant of participants) {
+      const label = participant.name || participant.code || row.cohort;
+      const key = label.trim().toLowerCase();
+      const bucket = buckets.get(key) ?? {
+        label,
+        rowsBySession: new Map<string, TimetableReportRow>(),
+        ownerSize: null,
+      };
+      bucket.rowsBySession.set(row.sessionId, row);
+      if (row.cohort.trim().toLowerCase() === key && bucket.ownerSize === null) {
+        bucket.ownerSize = row.cohortSize;
+      }
+      buckets.set(key, bucket);
+    }
+  }
+
+  return [...buckets.entries()]
+    .map(([key, bucket]) => {
+      const groupedRows = sortRows([...bucket.rowsBySession.values()]);
+      const totalMinutes = groupedRows.reduce((sum, row) => sum + row.durationMinutes, 0);
+      const size = bucket.ownerSize ?? groupedRows[0]?.cohortSize ?? 0;
+
+      return {
+        key,
+        label: bucket.label,
+        secondaryLabel: `${size} learners`,
+        sessionCount: groupedRows.length,
+        contactHours: roundHours(totalMinutes),
+        rows: groupedRows,
+      };
+    })
+    .sort((left, right) => compareCohortsChronologically(left.label, right.label));
+}
+
 export function buildTimetableReports(
   rows: TimetableReportRow[],
 ): TimetableReportsData {
@@ -70,6 +118,8 @@ export function buildTimetableReports(
     (row): row is TimetableReportRow & { trainerId: string } => Boolean(row.trainerId),
   );
 
+  const byCohort = groupByParticipatingCohort(rows);
+
   const byTrainer = groupRows(
     assignedRows,
     (row) => row.trainerId,
@@ -79,7 +129,7 @@ export function buildTimetableReports(
     return {
       ...group,
       targetHours,
-      extraHours: Math.max(0, roundHours((group.contactHours - targetHours) * 60)),
+      extraHours: Math.max(0, roundHours((group.contactHours - targetHours) * 10)),
     };
   });
 
@@ -88,17 +138,12 @@ export function buildTimetableReports(
     summary: {
       totalSessions: rows.length,
       totalContactHours: roundHours(totalMinutes),
-      distinctCohorts: new Set(rows.map((row) => row.cohort)).size,
+      distinctCohorts: byCohort.length,
       distinctTrainers: new Set(assignedRows.map((row) => row.trainerId)).size,
       distinctRooms: new Set(rows.map((row) => row.roomCode).filter(Boolean)).size,
       lockedSessions: rows.filter((row) => row.isLocked).length,
     },
-    byCohort: groupRows(
-      rows,
-      (row) => row.cohort,
-      (row) => row.cohort,
-      (row) => `${row.cohortSize} learners`,
-    ).sort((left, right) => compareCohortsChronologically(left.label, right.label)),
+    byCohort,
     byTrainer,
     byRoom: groupRows(
       rows,

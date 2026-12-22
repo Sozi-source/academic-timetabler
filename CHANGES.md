@@ -1,3 +1,17 @@
+### 2026-12-22: Show Shared Classes Under Every Participating Cohort in Cohort Reports
+
+**Summary:**
+- Updated `buildTimetableReports` (`src/features/timetable-reports/aggregation.ts`) to group `byCohort` via `groupByParticipatingCohort` across all `participantCohorts` (deduplicated per session, preferring the cohort's own `cohortSize` when available, sorted with `compareCohortsChronologically`), and updated `summary.distinctCohorts` accordingly.
+- Ensures cohorts like `CHN MAY 25` display **all 7 units / 8 sessions** on `/timetable/reports?report=cohort` (including shared classes owned by another cohort: `CHN 2302` / `DND 1306`, `CHN 2304` / `DHN 3204`, and `CHN 2307` / `DND 1305`).
+- Added unit test verifying shared-class expansion and learner count preference in `src/tests/timetable-reports/cohort-order.test.ts`.
+
+**Modified:**
+- `src/features/timetable-reports/aggregation.ts`
+- `src/tests/timetable-reports/cohort-order.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Chronological Oldest-to-Newest Cohort Ordering on Reports & Word Export
 
 **Summary:**

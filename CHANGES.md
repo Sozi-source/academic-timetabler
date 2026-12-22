@@ -1,3 +1,15 @@
+### 2026-12-22: Surface `Trainer Access` Strategically on `/trainers`
+
+**Summary:**
+- Added a **`Trainer Access`** header action button linking to `/trainers/access` right beside `Bulk PINs` on `/trainers` (visible on mobile and desktop, with a red badge showing the count of locked accounts when `lockedCount > 0`).
+- Converted the **`Workspaces Linked`** KPI card into a clickable link to `/trainers/access` (`Manage access →`) that also highlights any locked accounts.
+
+**Modified:**
+- `src/app/(dashboard)/trainers/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: External Trainer Email + Staff Number Login, Forced 6+ Digit Code Change, and 3-Attempt Lockout
 
 **Summary:**

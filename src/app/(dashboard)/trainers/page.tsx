@@ -60,6 +60,7 @@ export default async function StaffManagementPage() {
   );
 
   const summary = summarizeTrainerAccess(accessRecords);
+  const lockedCount = accessRecords.filter((record) => record.externalPinLocked).length;
   const bulkPinTrainers = accessRecords.flatMap((record) =>
     record.trainerActive &&
     record.email &&
@@ -83,6 +84,17 @@ export default async function StaffManagementPage() {
               <Link href="/timetable/trainers/availability">
                 <CalendarCheck className="size-4" aria-hidden="true" />
                 Availability
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/trainers/access">
+                <KeyRound className="size-4" aria-hidden="true" />
+                <span>Trainer Access</span>
+                {lockedCount > 0 ? (
+                  <span className="ml-0.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {lockedCount}
+                  </span>
+                ) : null}
               </Link>
             </Button>
             <CrudModal
@@ -153,9 +165,13 @@ export default async function StaffManagementPage() {
           <div className="mt-2 sm:mt-3 h-0.5 w-7 rounded-full bg-[#F59E0B]" />
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-border/90 bg-white p-3 sm:p-4 shadow-xs transition hover:border-[#033B36]/30 hover:shadow-sm">
+        <Link
+          href="/trainers/access"
+          className="group flex flex-col justify-between rounded-xl border border-border/90 bg-white p-3 sm:p-4 shadow-xs transition hover:border-[#033B36]/40 hover:bg-primary-subtle/20 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          title="Open Trainer Access (unlock accounts & reset PN)"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted group-hover:text-primary-deep transition-colors">
               Workspaces Linked
             </span>
             <span className="flex size-7 sm:size-7.5 shrink-0 items-center justify-center rounded-lg bg-[#033B36]/10 text-primary-deep">
@@ -163,13 +179,22 @@ export default async function StaffManagementPage() {
             </span>
           </div>
           <div className="mt-2">
-            <p className="text-lg sm:text-xl font-bold text-text-primary tracking-tight">
-              {summary.linked}
+            <div className="flex items-baseline gap-2">
+              <p className="text-lg sm:text-xl font-bold text-text-primary tracking-tight">
+                {summary.linked}
+              </p>
+              {lockedCount > 0 ? (
+                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                  {lockedCount} locked
+                </span>
+              ) : null}
+            </div>
+            <p className="truncate text-[10px] sm:text-[11px] text-primary font-medium mt-0.5 group-hover:underline">
+              Manage access →
             </p>
-            <p className="truncate text-[10px] sm:text-[11px] text-text-muted mt-0.5">Portal authenticated</p>
           </div>
           <div className="mt-2 sm:mt-3 h-0.5 w-7 rounded-full bg-[#033B36]" />
-        </div>
+        </Link>
 
         <div className="flex flex-col justify-between rounded-xl border border-border/90 bg-white p-3 sm:p-4 shadow-xs transition hover:border-[#15803D]/30 hover:shadow-sm">
           <div className="flex items-center justify-between">

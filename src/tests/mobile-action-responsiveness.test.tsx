@@ -14,6 +14,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/features/trainer-access/actions', () => ({
   provisionTrainerAccessAction: vi.fn(),
   generateTrainerAccessPinAction: vi.fn(),
+  unlockExternalTrainerAction: vi.fn(),
 }));
 
 import { OnlineMarksEditor } from '@/features/staff-assessment/online-marks-editor';
@@ -92,7 +93,9 @@ describe('mobile action responsiveness and trainer access PIN visibility', () =>
 
     expect(html).toContain('Final Exam Entry closed by HOD');
     expect(html).toContain('Submit CAT marks');
-    expect(html).toContain('Download Draft Marksheet (.xlsx)');
+    expect(html).toContain('Excel Template');
+    expect(html).toContain('Upload Excel');
+    expect(html).not.toContain('Download Draft Marksheet (.xlsx)');
     expect(html).toContain('flex-col-reverse items-stretch gap-2');
     expect(html).toContain('sm:flex-row sm:flex-wrap sm:items-center sm:justify-end');
     expect(html).toContain('min-h-11 sm:min-h-8');
@@ -137,7 +140,7 @@ describe('mobile action responsiveness and trainer access PIN visibility', () =>
       />,
     );
 
-    expect(html).toContain('Download CAT Marksheet (.xlsx)');
+    expect(html).not.toContain('Download CAT Marksheet (.xlsx)');
     expect(html).toContain('Final Exam Entry closed by HOD');
     expect(html).not.toContain('Submit CAT marks');
   });

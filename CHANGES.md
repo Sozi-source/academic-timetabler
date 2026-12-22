@@ -1,3 +1,17 @@
+### 2026-12-22: Remove Redundant CAT / Draft Marksheet Download Buttons
+
+**Summary:**
+- Removed the duplicate top marksheet download button and the bottom `Download CAT Marksheet` / disabled `Submit to download` buttons from `OnlineMarksEditor` (`src/features/staff-assessment/online-marks-editor.tsx`).
+- Trainers now see only purposeful actions: **`Excel Template`** and **`Upload Excel`** in the top bar while editing, plus **`Download Final Marksheet (.xlsx)`** once final marks are submitted.
+- Updated `src/tests/mobile-action-responsiveness.test.tsx` (also adding the `unlockExternalTrainerAction` mock).
+
+**Modified:**
+- `src/features/staff-assessment/online-marks-editor.tsx`
+- `src/tests/mobile-action-responsiveness.test.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Enable Offline Excel Marks Template Download & Upload in Online Marks Editor
 
 **Summary:**

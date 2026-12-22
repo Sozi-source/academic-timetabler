@@ -1032,23 +1032,6 @@ export function OnlineMarksEditor({
               />
             </>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-10 sm:min-h-8 h-auto flex-1 py-1.5 sm:flex-initial"
-            disabled={busy !== null || (!catSubmitted && !finalSubmitted && (!allowDraftDownload || !editable || !hasEnteredMarks))}
-            onClick={() => void downloadExcel()}
-            leadingIcon={
-              busy === 'download' ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <Download className="size-3.5" />
-              )
-            }
-          >
-            {finalSubmitted ? 'Download Final Marksheet' : catSubmitted ? 'Download CAT Marksheet' : allowDraftDownload && hasEnteredMarks ? 'Download Draft Marksheet' : 'Marksheet (Submit to download)'}
-          </Button>
         </div>
       </section>
 
@@ -1455,14 +1438,14 @@ export function OnlineMarksEditor({
 
       {/* Action Buttons */}
       <div className="flex w-full flex-col-reverse items-stretch gap-2 border-t border-slate-200 pt-3 pb-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-        {visibleComponent === 'cat' ? (
+        {finalSubmitted ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="min-h-11 sm:min-h-8 h-auto w-full py-2 sm:w-auto sm:py-1.5"
-            disabled={busy !== null || (!catSubmitted && (!allowDraftDownload || !editable || !hasEnteredMarks))}
-            onClick={() => void downloadExcel('cat')}
+            disabled={busy !== null}
+            onClick={() => void downloadExcel('final')}
             leadingIcon={
               busy === 'download' ? (
                 <LoaderCircle className="size-3.5 animate-spin" />
@@ -1471,33 +1454,9 @@ export function OnlineMarksEditor({
               )
             }
           >
-            {catSubmitted ? 'Download CAT Marksheet (.xlsx)' : allowDraftDownload && hasEnteredMarks ? 'Download Draft CAT Marksheet (.xlsx)' : 'Submit CAT to download'}
+            Download Final Marksheet (.xlsx)
           </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 sm:min-h-8 h-auto w-full py-2 sm:w-auto sm:py-1.5"
-            disabled={busy !== null || (!finalSubmitted && !catSubmitted && (!allowDraftDownload || !editable || !hasEnteredMarks))}
-            onClick={() => void downloadExcel(finalSubmitted ? 'final' : 'cat')}
-            leadingIcon={
-              busy === 'download' ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <Download className="size-3.5" />
-              )
-            }
-          >
-            {finalSubmitted
-              ? 'Download Final Marksheet (.xlsx)'
-              : catSubmitted
-                ? 'Download CAT Marksheet (.xlsx)'
-                : allowDraftDownload && hasEnteredMarks
-                  ? 'Download Draft Marksheet (.xlsx)'
-                  : 'Submit marks to download'}
-          </Button>
-        )}
+        ) : null}
 
         {canEditOnlineMarks(workflowStatus) ? (
           <>

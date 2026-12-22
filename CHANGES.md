@@ -1,3 +1,15 @@
+### 2026-12-22: Group External Trainer Unit Cards Across Cohorts
+
+**Summary:**
+- Updated `/external-trainer/units` (`src/app/external-trainer/units/page.tsx`) to consolidate allocations via `groupStaffUnitAllocations`, so shared units taught across multiple cohorts (e.g. `DND 1301` + `CND 1301` — `Basic Mathematics`) render as **one unit card** with clean per-cohort rows inside for **marks** (`Enter marks` / `Review marks` + individual `Entry open` / `Entry locked` status) and **PDF attendance sheets** (`Class`, `CAT`, `Exam`).
+- Updated the summary strip to show **`Units`**, **`Cohorts`**, and **`Open`** counts, and based the adaptive 1/2/3-column grid on grouped unit count.
+
+**Modified:**
+- `src/app/external-trainer/units/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Premium Minimal External Login & Code Update Cards
 
 **Summary:**

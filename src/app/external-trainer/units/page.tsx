@@ -9,6 +9,7 @@ import Link from 'next/link';
 
 import { getAuthenticatedProfile } from '@/features/auth/queries';
 import { getStaffWorkspace } from '@/features/staff-assessment/queries';
+import { groupStaffUnitAllocations } from '@/features/staff-assessment/unit-grouping';
 import { cn } from '@/lib/utils/cn';
 
 const ATTENDANCE_SHEETS = [
@@ -23,9 +24,11 @@ export default async function ExternalTrainerUnitsPage() {
 
   const workspace = await getStaffWorkspace(profile.id);
   const allocations = workspace.allocations;
+  const allocationById = new Map(allocations.map((item) => [item.allocationId, item]));
+  const units = groupStaffUnitAllocations(allocations);
   const openEntryCount = allocations.filter((item) => item.exam?.trainerEntryOpen).length;
-  const isSingle = allocations.length === 1;
-  const isPair = allocations.length === 2;
+  const isSingle = units.length === 1;
+  const isPair = units.length === 2;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -41,22 +44,30 @@ export default async function ExternalTrainerUnitsPage() {
             My Units
           </h1>
           <p className="mt-0.5 text-xs text-[#5c726c]">
-            Enter marks or download printable attendance sheets for your assigned classes.
+            Enter marks or download printable attendance sheets.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
-          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#e3ece9] bg-[#f7faf9] px-3 py-2 sm:flex-col sm:items-start sm:gap-0.5 sm:px-3.5">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:items-center">
+          <div className="flex flex-col rounded-xl border border-[#e3ece9] bg-[#f7faf9] px-3 py-2 sm:px-3.5">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c726c]">
-              Assigned
+              Units
+            </span>
+            <span className="text-sm font-bold text-[#1c3a34] sm:text-base">
+              {units.length}
+            </span>
+          </div>
+          <div className="flex flex-col rounded-xl border border-[#e3ece9] bg-[#f7faf9] px-3 py-2 sm:px-3.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c726c]">
+              Cohorts
             </span>
             <span className="text-sm font-bold text-[#1c3a34] sm:text-base">
               {allocations.length}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#e3ece9] bg-[#f7faf9] px-3 py-2 sm:flex-col sm:items-start sm:gap-0.5 sm:px-3.5">
+          <div className="flex flex-col rounded-xl border border-[#e3ece9] bg-[#f7faf9] px-3 py-2 sm:px-3.5">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c726c]">
-              Entry open
+              Open
             </span>
             <span
               className={cn(
@@ -70,7 +81,7 @@ export default async function ExternalTrainerUnitsPage() {
         </div>
       </header>
 
-      {allocations.length === 0 ? (
+      {units.length === 0 ? (
         <section className="mx-auto max-w-xl rounded-2xl border border-[#e8e4dc] bg-white px-5 py-12 text-center shadow-xs sm:px-8">
           <BookOpenCheck className="mx-auto size-9 text-[#879691]" aria-hidden="true" />
           <h2 className="mt-4 text-base font-bold text-[#1c3a34]">No units assigned</h2>
@@ -90,97 +101,114 @@ export default async function ExternalTrainerUnitsPage() {
                 : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
           )}
         >
-          {allocations.map((allocation) => {
-            const isOpen = Boolean(allocation.exam?.trainerEntryOpen);
-            const marksHref = `/external-trainer/units/${allocation.allocationId}/assessment/${allocation.exam?.assessmentId ?? 'exam'}/marks`;
+          {units.map((unit) => {
+            const cohortAllocations = unit.allAllocationIds
+              .map((id) => allocationById.get(id))
+              .filter((item): item is NonNullable<typeof item> => Boolean(item));
+            const uniqueCodes = [...new Set(cohortAllocations.map((item) => item.unitCode).filter(Boolean))];
+            const hasAnyOpen = cohortAllocations.some((item) => item.exam?.trainerEntryOpen);
+            const cohortCount = cohortAllocations.length;
 
             return (
               <article
-                key={allocation.allocationId}
-                className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[#dce7e4] bg-white shadow-sm transition duration-200 hover:border-[#9ec4bc] hover:shadow-md"
+                key={unit.primaryAllocationId}
+                className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#dce7e4] bg-white shadow-sm transition duration-200 hover:border-[#9ec4bc] hover:shadow-md"
               >
                 <div
                   className={cn(
                     'h-1 w-full',
-                    isOpen ? 'bg-[#0f766e]' : 'bg-slate-200',
+                    hasAnyOpen ? 'bg-[#0f766e]' : 'bg-slate-200',
                   )}
                   aria-hidden="true"
                 />
 
-                {/* Main Unit Details & Primary CTA */}
-                <div
-                  className={cn(
-                    'flex flex-1 flex-col gap-4 p-4 sm:p-5',
-                    isSingle && 'md:flex-row md:items-center md:justify-between md:gap-6 md:p-6',
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e8f4f2] text-[#0f766e]">
-                        <GraduationCap className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0f766e]">
-                        {allocation.unitCode}
-                      </span>
-                      {isOpen ? (
-                        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 sm:ml-0">
-                          <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
-                          Entry open
-                        </span>
-                      ) : (
-                        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 sm:ml-0">
-                          <span className="size-1.5 rounded-full bg-slate-400" aria-hidden="true" />
-                          Entry locked
-                        </span>
-                      )}
+                {/* Consolidated Unit Header */}
+                <header className="flex items-start justify-between gap-3 border-b border-[#ebf1ef] p-4 sm:p-5">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f4f2] text-[#0f766e]">
+                      <GraduationCap className="size-4.5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0f766e]">
+                        {uniqueCodes.join(' · ') || unit.unitCode}
+                      </p>
+                      <h2 className="mt-0.5 text-base font-bold leading-snug tracking-tight text-[#173b35] sm:text-lg">
+                        {unit.unitName}
+                      </h2>
                     </div>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-[#dce7e4] bg-[#f7faf9] px-2.5 py-0.5 text-[10px] font-semibold text-[#5c726c]">
+                    {cohortCount} {cohortCount === 1 ? 'cohort' : 'cohorts'}
+                  </span>
+                </header>
 
-                    <h2
-                      className={cn(
-                        'mt-3 font-bold leading-snug tracking-tight text-[#173b35]',
-                        isSingle ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
-                      )}
-                    >
-                      {allocation.unitName}
-                    </h2>
-                    <p className="mt-1 text-xs font-medium text-[#60736e]">
-                      {allocation.cohortName}
-                    </p>
-                  </div>
+                {/* Per-Cohort Rows Inside One Card */}
+                <div className="flex-1 divide-y divide-[#ebf1ef]">
+                  {cohortAllocations.map((allocation) => {
+                    const isOpen = Boolean(allocation.exam?.trainerEntryOpen);
+                    const marksHref = `/external-trainer/units/${allocation.allocationId}/assessment/${allocation.exam?.assessmentId ?? 'exam'}/marks`;
 
-                  <div className={cn('shrink-0', isSingle ? 'md:w-44' : 'w-full')}>
-                    <Link
-                      href={marksHref}
-                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0f766e] px-4 text-xs font-semibold text-white shadow-xs transition duration-150 hover:bg-[#0b625b] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f766e] active:scale-[0.99]"
-                    >
-                      <span>{isOpen ? 'Enter marks' : 'Review marks'}</span>
-                      <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
+                    return (
+                      <div key={allocation.allocationId} className="space-y-3 p-4 sm:p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-bold text-[#173b35]">
+                                {allocation.cohortName}
+                              </span>
+                              {uniqueCodes.length > 1 ? (
+                                <span className="rounded-md bg-[#f2f6f5] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#5c726c]">
+                                  {allocation.unitCode}
+                                </span>
+                              ) : null}
+                              {isOpen ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                  <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                                  Entry open
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  <span className="size-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+                                  Entry locked
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                {/* Inline Printable Attendance Sheets */}
-                <div className="border-t border-[#ebf1ef] bg-[#f8fbfa] px-4 py-3 sm:px-5">
-                  <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#5c726c]">
-                    <ClipboardCheck className="size-3.5 text-[#0f766e]" aria-hidden="true" />
-                    <span>Attendance sheets (PDF)</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {ATTENDANCE_SHEETS.map((sheet) => (
-                      <a
-                        key={sheet.type}
-                        href={`/api/staff/units/${allocation.allocationId}/attendance-sheet/${sheet.type}?format=pdf`}
-                        title={`Download ${sheet.fullLabel} PDF`}
-                        className="group inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#d9e4e1] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#173b35] transition hover:border-[#0f766e]/40 hover:bg-[#eef6f4] hover:text-[#0f766e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f766e]"
-                      >
-                        <span className="truncate">{sheet.label}</span>
-                        <ArrowDownToLine
-                          className="size-3.5 shrink-0 text-[#0f766e] transition-transform group-hover:translate-y-0.5"
-                          aria-hidden="true"
-                        />
-                      </a>
-                    ))}
-                  </div>
+                          <Link
+                            href={marksHref}
+                            className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0f766e] px-4 text-xs font-semibold text-white shadow-xs transition duration-150 hover:bg-[#0b625b] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f766e] active:scale-[0.99] sm:w-auto"
+                          >
+                            <span>{isOpen ? 'Enter marks' : 'Review marks'}</span>
+                            <ChevronRight className="size-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#5c726c]">
+                            <ClipboardCheck className="size-3 text-[#0f766e]" aria-hidden="true" />
+                            PDFs
+                          </span>
+                          <div className="grid flex-1 grid-cols-3 gap-2">
+                            {ATTENDANCE_SHEETS.map((sheet) => (
+                              <a
+                                key={sheet.type}
+                                href={`/api/staff/units/${allocation.allocationId}/attendance-sheet/${sheet.type}?format=pdf`}
+                                title={`Download ${sheet.fullLabel} PDF for ${allocation.cohortName}`}
+                                className="group inline-flex min-h-8.5 items-center justify-center gap-1 rounded-lg border border-[#d9e4e1] bg-[#f8fbfa] px-2 py-1 text-[11px] font-semibold text-[#173b35] transition hover:border-[#0f766e]/40 hover:bg-[#eef6f4] hover:text-[#0f766e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f766e]"
+                              >
+                                <span className="truncate">{sheet.label}</span>
+                                <ArrowDownToLine
+                                  className="size-3 shrink-0 text-[#0f766e] transition-transform group-hover:translate-y-0.5"
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </article>
             );

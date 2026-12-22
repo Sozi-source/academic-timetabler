@@ -1,3 +1,16 @@
+### 2026-12-22: Group External Trainer Units & Registers by Semester with Clear Badges
+
+**Summary:**
+- Grouped `/external-trainer/units` and `/external-trainer/documents` under clear **semester section headers** (`SEP-DEC-26`, `JAN-APR-27`, etc.) with live status pills (`Active` first, then `Planned`, then `Closed`).
+- Added a compact semester code badge inside each unit card header so cards from different semesters are immediately distinguishable.
+
+**Modified:**
+- `src/app/external-trainer/units/page.tsx`
+- `src/app/external-trainer/documents/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Upgrade Admin Trainer Portal View with Direct Marks Entry & PDF Sheets
 
 **Summary:**

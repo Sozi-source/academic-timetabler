@@ -1,4 +1,4 @@
-import { requireTrainerAccess } from '@/features/auth/authorization';
+import { requireHodAccess } from '@/features/auth/authorization';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   IndividualUploadForm,
@@ -22,7 +22,7 @@ interface PageProps {
 }
 
 export default async function IndividualUploadPage({ searchParams }: PageProps) {
-  const profile = await requireTrainerAccess();
+  const profile = await requireHodAccess();
   const resolvedParams = searchParams ? (await searchParams) ?? {} : {};
   const unitId = typeof resolvedParams.unitId === 'string' ? resolvedParams.unitId : undefined;
   const unitCode = typeof resolvedParams.unitCode === 'string' ? resolvedParams.unitCode : undefined;

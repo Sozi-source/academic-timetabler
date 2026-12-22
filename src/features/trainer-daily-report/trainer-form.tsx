@@ -9,11 +9,13 @@ import {
   Clock,
   ExternalLink,
   LoaderCircle,
+  Plus,
   Send,
+  Trash2,
   UsersRound,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -750,15 +752,40 @@ function AbsenteesTableSection({ lessons }: { lessons: TrainerDailyReportLesson[
   );
 }
 
+interface ActivityItem {
+  id: string;
+  text: string;
+}
+
+function parseInitialActivities(raw: string | undefined): ActivityItem[] {
+  if (!raw?.trim()) return [];
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:•|-|\*|\d+\.)\s*/, '').trim())
+    .filter(Boolean)
+    .map((text, index) => ({ id: `init-${index}`, text }));
+}
+
+function serializeActivities(items: ActivityItem[]): string {
+  const cleaned = items.map((item) => item.text.trim()).filter(Boolean);
+  if (cleaned.length === 0) return '';
+  if (cleaned.length === 1) return cleaned[0];
+  return cleaned.map((text) => `• ${text}`).join('\n');
+}
+
 export function TrainerDailyReportForm({
   workspace,
 }: {
   workspace: TrainerDailyReportWorkspace;
 }) {
   const router = useRouter();
+  const activityKeyRef = useRef(0);
 
-  const [otherActivity, setOtherActivity] = useState(workspace?.otherActivity || '');
+  const [activities, setActivities] = useState<ActivityItem[]>(() =>
+    parseInitialActivities(workspace?.otherActivity),
+  );
   const [concern, setConcern] = useState(workspace?.concern || '');
+  const [showConcern, setShowConcern] = useState(Boolean(workspace?.concern?.trim()));
   const [openingSessionId, setOpeningSessionId] = useState<string | null>(null);
 
   const [exceptionSession, setExceptionSession] = useState<ExceptionTargetSession | null>(null);
@@ -885,11 +912,36 @@ export function TrainerDailyReportForm({
     setExceptionDialogOpen(true);
   }
 
+  const serializedOtherActivity = serializeActivities(activities);
+  const trimmedConcern = showConcern ? concern.trim() : '';
+  const otherActivityTooLong = serializedOtherActivity.length > 800;
+
   const isNonTeachingDay = (workspace?.lessons ?? []).length === 0;
-  const hasText = otherActivity.trim().length > 0 || concern.trim().length > 0;
-  const isSubmittable = isNonTeachingDay
-    ? hasText
-    : Boolean(workspace?.readyToSubmit);
+  const hasText = serializedOtherActivity.length > 0 || trimmedConcern.length > 0;
+  const isSubmittable =
+    !otherActivityTooLong &&
+    (isNonTeachingDay ? hasText : Boolean(workspace?.readyToSubmit));
+
+  function handleAddActivity() {
+    activityKeyRef.current += 1;
+    const nextId = `activity-${activityKeyRef.current}`;
+    setActivities((prev) => [...prev, { id: nextId, text: '' }]);
+  }
+
+  function handleUpdateActivity(id: string, text: string) {
+    setActivities((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, text } : item)),
+    );
+  }
+
+  function handleRemoveActivity(id: string) {
+    setActivities((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function handleRemoveConcern() {
+    setConcern('');
+    setShowConcern(false);
+  }
 
   if (workspace.status === 'submitted') {
     return (
@@ -947,13 +999,15 @@ export function TrainerDailyReportForm({
       <form
         action={action}
         onSubmit={(e) => {
-          if (isNonTeachingDay && !hasText) {
+          if ((isNonTeachingDay && !hasText) || otherActivityTooLong) {
             e.preventDefault();
           }
         }}
         className="space-y-4"
       >
         <input type="hidden" name="reportDate" value={workspace.reportDate} />
+        <input type="hidden" name="otherActivity" value={serializedOtherActivity} />
+        <input type="hidden" name="concern" value={trimmedConcern} />
 
         {state.status === 'error' && state.message ? (
           <section className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 shadow-xs">
@@ -999,47 +1053,115 @@ export function TrainerDailyReportForm({
           </section>
         ) : null}
 
-        {/* Form Inputs */}
-        <section className="grid gap-3 md:grid-cols-2">
-          <label className="block rounded-2xl border border-border/80 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-text-primary">
-                Activity Log
-              </span>
-              <span className="text-[10px] text-text-muted">
-                {otherActivity.length}/800 {isNonTeachingDay ? '(Required)' : '(Optional)'}
-              </span>
+        {/* Dynamic Activities & Optional Concern Note */}
+        <section className="space-y-3">
+          {activities.map((item, idx) => (
+            <div
+              key={item.id}
+              className="rounded-2xl border border-border/80 bg-white p-4 shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`daily-activity-${item.id}`}
+                  className="text-xs font-bold text-text-primary"
+                >
+                  Other Activity {activities.length > 1 ? idx + 1 : ''}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveActivity(item.id)}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-text-muted transition hover:bg-rose-50 hover:text-rose-700"
+                  aria-label={`Remove activity ${idx + 1}`}
+                >
+                  <Trash2 className="size-3.5" />
+                  Remove
+                </button>
+              </div>
+              <textarea
+                id={`daily-activity-${item.id}`}
+                rows={2}
+                maxLength={800}
+                value={item.text}
+                onChange={(e) => handleUpdateActivity(item.id, e.target.value)}
+                className="mt-2 w-full resize-y rounded-lg border border-border bg-slate-50/50 p-2.5 text-xs text-text-primary outline-none focus:border-primary focus:bg-white focus:ring-1 focus:ring-primary/20"
+                placeholder="Meetings, exam prep, lab setup, project supervision..."
+              />
             </div>
-            <textarea
-              name="otherActivity"
-              rows={3}
-              maxLength={800}
-              value={otherActivity}
-              onChange={(e) => setOtherActivity(e.target.value)}
-              className="mt-2 w-full resize-y rounded-lg border border-border bg-slate-50/50 p-2.5 text-xs text-text-primary outline-none focus:border-primary focus:bg-white focus:ring-1 focus:ring-primary/20"
-              placeholder="Meetings, exam prep, lab setup, project supervision..."
-            />
-          </label>
+          ))}
 
-          <label className="block rounded-2xl border border-border/80 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-text-primary">
-                Concerns & Academic Notes
-              </span>
-              <span className="text-[10px] text-text-muted">
-                {concern.length}/1200 (Optional)
-              </span>
+          {showConcern ? (
+            <div className="rounded-2xl border border-border/80 bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="daily-concern"
+                  className="text-xs font-bold text-text-primary"
+                >
+                  Concerns & Academic Notes
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-text-muted">
+                    {concern.length}/1200
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRemoveConcern}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-text-muted transition hover:bg-rose-50 hover:text-rose-700"
+                    aria-label="Remove concern note"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <textarea
+                id="daily-concern"
+                rows={3}
+                maxLength={1200}
+                value={concern}
+                onChange={(e) => setConcern(e.target.value)}
+                className="mt-2 w-full resize-y rounded-lg border border-border bg-slate-50/50 p-2.5 text-xs text-text-primary outline-none focus:border-primary focus:bg-white focus:ring-1 focus:ring-primary/20"
+                placeholder="Student attendance, timetable conflicts, room or equipment issues..."
+              />
             </div>
-            <textarea
-              name="concern"
-              rows={3}
-              maxLength={1200}
-              value={concern}
-              onChange={(e) => setConcern(e.target.value)}
-              className="mt-2 w-full resize-y rounded-lg border border-border bg-slate-50/50 p-2.5 text-xs text-text-primary outline-none focus:border-primary focus:bg-white focus:ring-1 focus:ring-primary/20"
-              placeholder="Student attendance, timetable conflicts, room or equipment issues..."
-            />
-          </label>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAddActivity}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-dashed border-primary/40 bg-white px-3.5 text-xs font-semibold text-primary shadow-2xs transition hover:border-primary hover:bg-primary-subtle/50"
+            >
+              <Plus className="size-3.5" />
+              Add activity
+            </button>
+
+            {!showConcern ? (
+              <button
+                type="button"
+                onClick={() => setShowConcern(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-dashed border-border bg-white px-3.5 text-xs font-semibold text-text-secondary shadow-2xs transition hover:border-primary/40 hover:bg-surface-subtle hover:text-text-primary"
+              >
+                <Plus className="size-3.5" />
+                Add concern / note
+              </button>
+            ) : null}
+
+            {activities.length > 0 ? (
+              <span
+                className={`ml-auto text-[10px] font-medium ${
+                  otherActivityTooLong ? 'text-rose-700' : 'text-text-muted'
+                }`}
+              >
+                {serializedOtherActivity.length}/800 chars
+              </span>
+            ) : null}
+          </div>
+
+          {otherActivityTooLong ? (
+            <p className="text-[11px] font-medium text-rose-700">
+              Combined activity notes exceed 800 characters. Please shorten them before submitting.
+            </p>
+          ) : null}
         </section>
 
         {state.message ? (
@@ -1059,7 +1181,7 @@ export function TrainerDailyReportForm({
           <div className="text-[11px] text-text-muted">
             {isNonTeachingDay && !hasText ? (
               <span className="font-medium text-amber-800">
-                * Enter an activity log or note above to submit.
+                * Click + Add activity or + Add concern / note to submit.
               </span>
             ) : null}
           </div>

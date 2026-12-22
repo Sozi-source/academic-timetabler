@@ -3,6 +3,7 @@ import { ArrowDownToLine, ClipboardCheck, FileText } from 'lucide-react';
 import { getAuthenticatedProfile } from '@/features/auth/queries';
 import { getStaffWorkspace } from '@/features/staff-assessment/queries';
 import { groupStaffUnitAllocations } from '@/features/staff-assessment/unit-grouping';
+import { cn } from '@/lib/utils/cn';
 
 const attendanceRegisters = [
   { type: 'class', label: 'Class attendance', detail: 'Teaching sessions' },
@@ -16,23 +17,35 @@ export default async function ExternalTrainerDocumentsPage() {
 
   const workspace = await getStaffWorkspace(profile.id);
   const units = groupStaffUnitAllocations(workspace.allocations);
+  const isSingle = units.length === 1;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <header className="px-1">
-        <h1 className="text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">Attendance registers</h1>
+    <div className="space-y-5 sm:space-y-6">
+      <header className={cn('px-1', isSingle && 'mx-auto max-w-3xl')}>
+        <h1 className="text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
+          Attendance registers
+        </h1>
+        <p className="mt-0.5 text-xs text-text-muted">
+          Download printable PDF signing sheets for your assigned classes.
+        </p>
       </header>
 
       {units.length === 0 ? (
-        <section className="rounded-2xl border border-border bg-white px-5 py-14 text-center shadow-xs sm:px-8">
+        <section className="mx-auto max-w-xl rounded-2xl border border-border bg-white px-5 py-14 text-center shadow-xs sm:px-8">
           <FileText className="mx-auto size-9 text-text-muted" aria-hidden="true" />
           <h2 className="mt-4 text-base font-bold text-text-primary">No registers available</h2>
           <p className="mt-2 text-sm text-text-muted">Registers will appear here when teaching units are assigned.</p>
         </section>
       ) : (
-        <section aria-label="Unit attendance registers" className="grid gap-4 xl:grid-cols-2 2xl:gap-5">
+        <section
+          aria-label="Unit attendance registers"
+          className={cn(
+            'grid items-stretch gap-4',
+            isSingle ? 'mx-auto max-w-3xl grid-cols-1' : 'grid-cols-1 md:grid-cols-2',
+          )}
+        >
           {units.map((unit) => (
-            <article key={unit.primaryAllocationId} className="overflow-hidden rounded-2xl border border-border/80 bg-white shadow-xs">
+            <article key={unit.primaryAllocationId} className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-white shadow-xs">
               <header className="flex items-start gap-3 border-b border-border/70 bg-surface-subtle/70 p-5 sm:p-6">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-xs">
                   <ClipboardCheck className="size-5" aria-hidden="true" />
@@ -49,7 +62,7 @@ export default async function ExternalTrainerDocumentsPage() {
                       <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                       <h3 className="text-sm font-bold text-text-primary">{unit.cohortNames[index] ?? unit.cohortName}</h3>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {attendanceRegisters.map((register) => (
                         <a
                           key={register.type}

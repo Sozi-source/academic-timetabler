@@ -13,7 +13,8 @@ interface PageProps {
 }
 
 export default async function TVETRecordOfWorkViewerPage({ params }: PageProps) {
-  await requireTrainerAccess();
+  const profile = await requireTrainerAccess();
+  const canEditCurriculum = profile.role === 'hod' || profile.role === 'system_admin';
   const { allocationId } = await params;
   const header = await getDocumentHeaderContext(allocationId);
   if (!header) notFound();
@@ -34,6 +35,7 @@ export default async function TVETRecordOfWorkViewerPage({ params }: PageProps) 
       allocationId={allocationId}
       recordOfWork={recordOfWork}
       initialStatus={initialStatus}
+      canEditCurriculum={canEditCurriculum}
     />
   );
 }

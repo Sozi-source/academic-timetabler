@@ -6,12 +6,10 @@ import {
   ArrowLeft,
   BookOpen,
   BookOpenCheck,
-  CalendarCheck2,
   CalendarDays,
   ClipboardList,
   Download,
   FileText,
-  FileUp,
   History,
   LayoutDashboard,
   LogOut,
@@ -52,7 +50,6 @@ const NAV_SECTIONS: NavSection[] = [
       { label: 'Overview', href: '/staff', icon: LayoutDashboard, exact: true },
       { label: 'My Units', href: '/staff/units', icon: BookOpenCheck },
       { label: 'Weekly Timetable', href: '/staff/timetable', icon: CalendarDays },
-      { label: 'Attendance Register', href: '/staff/attendance', icon: CalendarCheck2 },
       { label: 'Daily Report', href: '/staff/daily-report', icon: ClipboardList },
     ],
   },
@@ -60,7 +57,6 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'Curriculum & Documents',
     items: [
       { label: 'Teaching Documents', href: '/staff/documents', icon: FileText },
-      { label: 'Upload Curriculum', href: '/teaching-documents/curriculum/individual-upload', icon: FileUp },
     ],
   },
   {
@@ -75,7 +71,7 @@ const NAV_SECTIONS: NavSection[] = [
 const MOBILE_BOTTOM_NAV: NavItem[] = [
   { label: 'Overview', href: '/staff', icon: LayoutDashboard, exact: true },
   { label: 'Timetable', href: '/staff/timetable', icon: CalendarDays },
-  { label: 'Attendance', href: '/staff/attendance', icon: CalendarCheck2 },
+  { label: 'Daily Report', href: '/staff/daily-report', icon: ClipboardList },
 ];
 
 function getInitials(fullName: string) {

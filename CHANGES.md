@@ -1,3 +1,43 @@
+### 2026-12-22: Responsive External Trainer Dashboard & Combined Unit Cards
+
+**Summary:**
+- Narrowed `ExternalTrainerShell` (`max-w-7xl` → `max-w-5xl`) so sparse external trainer dashboards look balanced and intentional on wide desktop screens.
+- Redesigned `/external-trainer/units` with a compact header status strip (`Assigned` and `Entry open` counts), an **adaptive grid** (`1` unit → centered full-width feature card; `2` units → balanced 2-column grid; `3+` units → 2/3-column grid), stacked mobile-first unit cards (eliminating horizontal squeezing), and inline **Class / CAT / Exam PDF attendance sheet** download buttons inside each unit card.
+- Updated `/external-trainer/documents` with the same adaptive 1/2-column layout and responsive register button grid.
+
+**Modified:**
+- `src/features/trainer-access/external-trainer-shell.tsx`
+- `src/app/external-trainer/units/page.tsx`
+- `src/app/external-trainer/documents/page.tsx`
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Trim Trainer Portal, Lock Curriculum Uploads to HOD/Admin, and Add Dynamic Daily Report Activities
+
+**Summary:**
+- **HOD/Admin-only Curriculum Uploads**: Locked `/teaching-documents/curriculum/individual-upload` and both Server Actions (`parseIndividualCurriculumAction`, `publishIndividualCurriculumAction`) to `requireHodAccess()` (`source_type: 'admin_import'`). Removed all trainer-facing upload links from `StaffShell`, `StaffUnitPage`, and `StaffUnitDocumentsPage`, and gated `Update Document` and `Assessment Schedule` links in `TVETDocumentViewer` behind `canEditCurriculum` (true only for `hod` / `system_admin`).
+- **Removed Standalone Class Attendance Navigation (Preserved Daily Report Marking)**: Removed `Attendance Register` from the trainer sidebar, replaced `Attendance` in mobile bottom nav and `manifest.ts` shortcuts with `Daily Report`, removed the standalone `Attendance` quick-access card on `/staff` (balanced 4-column grid), and redirected trainers hitting `/staff/attendance` directly to `/staff/daily-report`. The Daily Report's **present/absent** attendance picker (`/staff/attendance/[sessionId]` and `/api/staff/attendance/*`), printable attendance sheets, and HOD/admin attendance views remain fully intact.
+- **Dynamic Daily Report Activities**: Replaced the two permanently empty `Activity Log` and `Concerns & Academic Notes` textareas in `TrainerDailyReportForm` with compact **`+ Add activity`** and **`+ Add concern / note`** buttons (starting empty with `[]` when no draft text exists, with per-row remove buttons). Serializes seamlessly into the existing `otherActivity` and `concern` form fields — no DB migration required and full compatibility with HOD report views, print view, and DOCX export.
+
+**Modified:**
+- `src/app/(dashboard)/teaching-documents/curriculum/individual-upload/page.tsx`
+- `src/features/teaching-documents/individual-curriculum-actions.ts`
+- `src/features/teaching-documents/tvet-document-viewer.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/course-outline/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/scheme-of-work/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/record-of-work/viewer/page.tsx`
+- `src/components/staff/staff-shell.tsx`
+- `src/app/(staff)/staff/page.tsx`
+- `src/app/manifest.ts`
+- `src/app/(staff)/staff/attendance/page.tsx`
+- `src/features/trainer-daily-report/trainer-form.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Count Full-Day Clinical Rotations as 6 Teaching Hours (360 min)
 
 **Summary:**

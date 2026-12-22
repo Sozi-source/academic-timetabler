@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireTrainerAccess } from '@/features/auth/authorization';
+import { requireHodAccess } from '@/features/auth/authorization';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   isCurriculumDocumentType,
@@ -53,7 +53,7 @@ export interface ParsedIndividualResult {
 export async function parseIndividualCurriculumAction(
   formData: FormData,
 ): Promise<ParsedIndividualResult> {
-  await requireTrainerAccess();
+  await requireHodAccess();
 
   const file = formData.get('file') as File | null;
   if (!file || file.size === 0) {
@@ -259,7 +259,7 @@ export interface PublishIndividualCurriculumResult {
 export async function publishIndividualCurriculumAction(
   payload: IndividualCurriculumPayload,
 ): Promise<PublishIndividualCurriculumResult> {
-  const profile = await requireTrainerAccess();
+  const profile = await requireHodAccess();
   const documentType = payload.documentType ?? 'course_outline';
 
   // NOTE: every validation and DB-error branch below RETURNS a structured
@@ -399,12 +399,8 @@ export async function publishIndividualCurriculumAction(
     // 4. Insert active version
     // IMPORTANT: `curriculum_document_versions.source_type` has a DB check
     // constraint that only allows 'admin_import' | 'legacy_import' |
-    // 'trainer_upload'. This screen is a trainer uploading a single
-    // document, so 'trainer_upload' is both allowed AND the semantically
-    // correct value. Using 'individual_upload' here (the previous value)
-    // violates the constraint and fails EVERY insert -- that was the actual
-    // cause of the generic "Server Components render" error. Do not change
-    // this back without also migrating the DB constraint.
+    // 'trainer_upload'. Curriculum uploads are HOD/admin-only so
+    // 'admin_import' is both allowed AND semantically correct.
     const { data: newDoc, error: insertError } = await admin
       .from('curriculum_document_versions')
       .insert({
@@ -413,7 +409,7 @@ export async function publishIndividualCurriculumAction(
         document_type: documentType,
         version_number: nextVersion,
         status: 'active',
-        source_type: 'trainer_upload',
+        source_type: 'admin_import',
         source_file_name: 'Individual Upload',
         created_by: profile.id,
         payload: documentPayload,

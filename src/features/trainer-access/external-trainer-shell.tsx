@@ -15,7 +15,7 @@ export function ExternalTrainerShell({
   return (
     <div className="external-trainer min-h-screen bg-[#fbfaf7] text-text-primary">
       <header className="sticky top-0 z-20 border-b border-[#ece7de] bg-white/95 shadow-xs backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
               <BookOpen className="size-4.5" aria-hidden="true" />
@@ -40,7 +40,7 @@ export function ExternalTrainerShell({
           </form>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-12 sm:pt-6 lg:px-8">
+      <main className="mx-auto max-w-5xl px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-12 sm:pt-6 lg:px-8">
         {children}
       </main>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ece7de] bg-white/95 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-[0_-6px_20px_rgba(28,57,51,0.06)] backdrop-blur-md lg:hidden">

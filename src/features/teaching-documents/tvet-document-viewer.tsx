@@ -54,6 +54,7 @@ interface ViewerProps {
   schemeOfWork?: TVETSchemeOfWorkData;
   recordOfWork?: TVETRecordOfWorkData;
   initialStatus?: TeachingDocumentStatusInfo | null;
+  canEditCurriculum?: boolean;
 }
 
 function formatStatusTimestamp(isoString: string | null | undefined): string {
@@ -78,6 +79,7 @@ export function TVETDocumentViewer({
   schemeOfWork,
   recordOfWork,
   initialStatus,
+  canEditCurriculum = false,
 }: ViewerProps) {
   const [statusInfo, setStatusInfo] = useState<TeachingDocumentStatusInfo | null>(
     initialStatus ?? null,
@@ -203,15 +205,17 @@ export function TVETDocumentViewer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/teaching-documents/curriculum"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-text-secondary shadow-2xs transition hover:bg-surface-subtle"
-            title="Configure college-wide CAT and End-Term assessment dates"
-          >
-            <CalendarCheck className="size-3.5 text-primary" aria-hidden="true" />
-            <span className="sm:hidden">Dates</span>
-            <span className="hidden sm:inline">Assessment Schedule</span>
-          </Link>
+          {canEditCurriculum ? (
+            <Link
+              href="/teaching-documents/curriculum"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-text-secondary shadow-2xs transition hover:bg-surface-subtle"
+              title="Configure college-wide CAT and End-Term assessment dates"
+            >
+              <CalendarCheck className="size-3.5 text-primary" aria-hidden="true" />
+              <span className="sm:hidden">Dates</span>
+              <span className="hidden sm:inline">Assessment Schedule</span>
+            </Link>
+          ) : null}
 
           {type === 'record_of_work' ? (
             <Link
@@ -222,7 +226,7 @@ export function TVETDocumentViewer({
               <span className="sm:hidden">Log</span>
               <span className="hidden sm:inline">Log Lessons</span>
             </Link>
-          ) : isDocumentReady ? (
+          ) : canEditCurriculum && isDocumentReady ? (
             <Link
               href={`/teaching-documents/curriculum/individual-upload?unitCode=${encodeURIComponent(header.unitCode)}`}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"

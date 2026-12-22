@@ -1,6 +1,5 @@
 import {
   BookOpenCheck,
-  CalendarCheck2,
   CalendarDays,
   ChevronRight,
   ClipboardCheck,
@@ -116,22 +115,7 @@ export default async function StaffHomePage() {
         <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
           Quick Access
         </h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 xl:grid-cols-5">
-          <Link
-            href="/staff/attendance"
-            className="group flex items-center justify-between rounded-xl border border-border border-l-4 border-l-primary bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-primary-subtle/30 active:scale-[0.98]"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary font-bold">
-                <CalendarCheck2 className="size-4" />
-              </span>
-              <p className="text-xs font-bold text-text-primary group-hover:text-primary transition-colors">
-                Attendance
-              </p>
-            </div>
-            <ChevronRight className="size-3.5 text-text-subtle group-hover:text-primary" />
-          </Link>
-
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           <Link
             href="/staff/daily-report"
             className="group flex items-center justify-between rounded-xl border border-border border-l-4 border-l-emerald-600 bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-emerald-500 hover:bg-emerald-50/40 active:scale-[0.98]"
@@ -179,7 +163,7 @@ export default async function StaffHomePage() {
 
           <Link
             href="/staff/units"
-            className="group col-span-2 flex items-center justify-between rounded-xl border border-border border-l-4 border-l-amber-500 bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-amber-500 hover:bg-amber-50/40 sm:col-span-1 active:scale-[0.98]"
+            className="group flex items-center justify-between rounded-xl border border-border border-l-4 border-l-amber-500 bg-surface p-3.5 shadow-2xs transition-all duration-150 hover:border-amber-500 hover:bg-amber-50/40 active:scale-[0.98]"
           >
             <div className="flex items-center gap-2.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100/80 text-amber-900 font-bold">

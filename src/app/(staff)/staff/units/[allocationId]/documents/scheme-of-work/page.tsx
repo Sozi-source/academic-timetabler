@@ -10,7 +10,8 @@ import { getTeachingDocumentAllocationStatus } from '@/features/teaching-documen
 interface PageProps { params: Promise<{ allocationId: string }>; }
 
 export default async function TVETSchemeOfWorkPage({ params }: PageProps) {
-  await requireTrainerAccess();
+  const profile = await requireTrainerAccess();
+  const canEditCurriculum = profile.role === 'hod' || profile.role === 'system_admin';
   const { allocationId } = await params;
   const header = await getDocumentHeaderContext(allocationId);
   if (!header) notFound();
@@ -31,6 +32,7 @@ export default async function TVETSchemeOfWorkPage({ params }: PageProps) {
       allocationId={allocationId}
       schemeOfWork={schemeOfWork}
       initialStatus={initialStatus}
+      canEditCurriculum={canEditCurriculum}
     />
   );
 }

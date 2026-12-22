@@ -4,7 +4,6 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  UploadCloud,
   PlusCircle,
   UsersRound,
 } from 'lucide-react';
@@ -112,14 +111,6 @@ export default async function StaffUnitDocumentsPage({ params }: PageProps) {
                     ? 'Confirm & Submit'
                     : 'View Outline'}
               </Link>
-              <Link
-                href={`/teaching-documents/curriculum/individual-upload?unitId=${context.allocation.unitId}&documentType=course_outline`}
-                className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-border bg-white px-2.5 text-xs font-semibold text-text-secondary hover:bg-surface-subtle"
-                title="Upload or replace Course Outline"
-              >
-                <UploadCloud className="size-3.5" />
-                Upload
-              </Link>
             </div>
           </Card>
 
@@ -164,14 +155,6 @@ export default async function StaffUnitDocumentsPage({ params }: PageProps) {
                   : !sowStatus || sowStatus.status === 'draft'
                     ? 'Confirm & Submit'
                     : 'View Scheme'}
-              </Link>
-              <Link
-                href={`/teaching-documents/curriculum/individual-upload?unitId=${context.allocation.unitId}&documentType=scheme_of_work`}
-                className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-border bg-white px-2.5 text-xs font-semibold text-text-secondary hover:bg-surface-subtle"
-                title="Upload or replace Scheme of Work"
-              >
-                <UploadCloud className="size-3.5" />
-                Upload
               </Link>
             </div>
           </Card>

@@ -1,3 +1,16 @@
+### 2026-12-22: Fix Timetable Editor Missing-Sessions Unit Filter
+
+**Summary:**
+- **Fixed `Units missing from timetable` hiding under-scheduled units (`src/features/timetable-editor/queries.ts`):**
+  - Previously, `missingAllocations` counted every active `scheduled_session` overlapping a cohort's `participant_cohort_ids` regardless of `unit_id`, causing unrelated units taken by the same cohort to satisfy `weekly_sessions` (e.g. `DNDT 1105 — Nutritional Biochemistry` counted all 7 sessions of `DNDT JAN 27` instead of only 1).
+  - Updated `getTimetableEditorData` to select `unit_id` on `scheduled_sessions`, load approved `unit_equivalence_members`, and require a unit match (`unit_id`, shared approved `equivalence_group_id`, or normalized unit title) when counting participant-cohort coverage. Exact `teaching_allocation_id` matches continue to count directly.
+
+**Modified:**
+- `src/features/timetable-editor/queries.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Clean Up Leftover `SEP-DEC-29` Draft Offerings
 
 **Summary:**

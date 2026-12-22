@@ -32,6 +32,7 @@ export const getTimetableEditorData = cache(async (
     cohortResult,
     trainerResult,
     workloadResult,
+    equivalenceResult,
   ] = await Promise.all([
     getAuthenticatedProfile(),
     supabase
@@ -45,6 +46,7 @@ export const getTimetableEditorData = cache(async (
         id,
         teaching_allocation_id,
         academic_period_id,
+        unit_id,
         working_day_id,
         start_time_slot_id,
         end_time_slot_id,
@@ -98,6 +100,10 @@ export const getTimetableEditorData = cache(async (
     supabase.rpc('get_institution_trainer_workloads', {
       target_academic_period_id: academicPeriodId,
     }),
+    supabase
+      .from('unit_equivalence_members')
+      .select('unit_id, equivalence_group_id')
+      .eq('status', 'approved'),
   ]);
 
   const failure = periodResult.error
@@ -107,7 +113,8 @@ export const getTimetableEditorData = cache(async (
     ?? roomResult.error
     ?? cohortResult.error
     ?? trainerResult.error
-    ?? workloadResult.error;
+    ?? workloadResult.error
+    ?? equivalenceResult.error;
   if (failure) {
     throw new Error(`Unable to load the timetable editor: ${failure.message}`);
   }
@@ -230,6 +237,12 @@ export const getTimetableEditorData = cache(async (
     return cohortDirectory.has(allocation.cohortId) || !allocation.cohort;
   });
 
+  const equivalenceGroupByUnitId = new Map<string, string>(
+    (equivalenceResult.data ?? []).map((row) => [row.unit_id, row.equivalence_group_id]),
+  );
+  const normalizeUnitTitle = (value?: string | null) =>
+    (value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
   const missingAllocations = activeTimetableAllocations.flatMap((allocation) => {
     // Resolved before the session count: a cohort's own teaching_allocation can be
     // fully covered by a session owned by a shared-class partner (e.g. Food Production
@@ -245,9 +258,27 @@ export const getTimetableEditorData = cache(async (
         allocation.cohortId,
       ])),
     );
+    const allocationEquivGroup = equivalenceGroupByUnitId.get(allocation.unitId) ?? null;
+    const allocationUnitTitle = normalizeUnitTitle(allocation.unit?.name);
 
     const activeSessionCount = activeSessionRows.filter((session) => {
       if (session.teaching_allocation_id === allocation.id) return true;
+
+      // Participant-cohort overlap only covers this allocation when the scheduled
+      // session is for the SAME unit (or an equivalent shared unit). Otherwise
+      // every unrelated class taken by the cohort falsely counted toward this unit.
+      const sessionUnitId = (session.unit_id as string | null) ?? null;
+      const sessionUnit = first(session.units as Relation<{ name: string; code: string }>);
+      const sessionEquivGroup = sessionUnitId
+        ? equivalenceGroupByUnitId.get(sessionUnitId) ?? null
+        : null;
+      const sameUnit = Boolean(
+        (sessionUnitId && sessionUnitId === allocation.unitId) ||
+        (allocationEquivGroup && sessionEquivGroup && allocationEquivGroup === sessionEquivGroup) ||
+        (allocationUnitTitle && allocationUnitTitle === normalizeUnitTitle(sessionUnit?.name)),
+      );
+      if (!sameUnit) return false;
+
       const sessionOwnerCohort = first(session.cohorts as Relation<{
         id: string;
         code: string;

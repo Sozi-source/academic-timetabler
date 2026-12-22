@@ -1,3 +1,15 @@
+### 2026-12-22: Reactivate `DND 2105` & `DND 2106` Shared Allocations on `JAN-APR-27`
+
+**Summary:**
+- Reactivated `DND 2105 — Diet therapy II` (`8c150fb1-...`, Milkah Wambui Kinuthia, shared with `DNDT JAN 27`) and `DND 2106 — Principles of Food Processing and Preservation` (`61b91406-...`, Martin Wang'ombe Wanjohi, shared with `DNDT JAN 27`) on `JAN-APR-27` (`status = 'active'`, `is_timetable_enabled = true`, `2 × 120m = 4 hrs/week`).
+- Both were previously auto-retired on `2026-11-26` as `suspended` while their `DNDT` partner allocations (`DNDT 1104`, `DNDT 1106`) were archived, leaving neither cohort scheduled. They now appear under **`Review & Edit` → `Units missing from timetable`** for placement and republishing.
+
+**Added / Modified:**
+- `supabase/migrations/20261222072000_reactivate_dnd_2105_2106_shared_allocations_jan_apr_27.sql` (added, pushed live)
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Show Shared Classes Under Every Participating Cohort in Cohort Reports
 
 **Summary:**

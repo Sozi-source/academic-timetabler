@@ -124,7 +124,7 @@ export function NativeConfirmDialog({
         }
         pressedOutsideRef.current = false;
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-surface p-0 text-left shadow-2xl"
+      className="m-auto w-[min(calc(100vw-2rem),24rem)] max-w-sm rounded-2xl border border-border bg-surface p-0 text-left shadow-2xl"
     >
       <div className="relative overflow-hidden">
         <button
@@ -137,27 +137,27 @@ export function NativeConfirmDialog({
           <X className="size-4" aria-hidden="true" />
         </button>
 
-        <div className="px-5 pt-6 pb-5 text-center sm:px-6">
+        <div className="px-5 pt-5 pb-4 text-center">
           <div className="mx-auto flex justify-center">
             <span
-              className={`flex size-12 items-center justify-center rounded-full ${iconTone}`}
+              className={`flex size-10 items-center justify-center rounded-full ${iconTone}`}
             >
-              <Icon className="size-6" aria-hidden="true" />
+              <Icon className="size-5" aria-hidden="true" />
             </span>
           </div>
 
           <h1
             id={titleId}
-            className="mt-3 text-base font-extrabold tracking-tight text-text-primary"
+            className="mt-2.5 text-sm font-extrabold tracking-tight text-text-primary"
           >
             {title}
           </h1>
 
-          <div className="mt-2.5 text-xs leading-5 text-text-secondary">
+          <div className="mt-2 text-xs leading-5 text-text-secondary">
             {description}
           </div>
 
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-center sm:gap-2.5">
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-center sm:gap-2">
             <button
               ref={cancelRef}
               type="button"

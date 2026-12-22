@@ -1,3 +1,46 @@
+### 2026-12-22: Chronological Oldest-to-Newest Cohort Ordering on Reports & Word Export
+
+**Summary:**
+- Added shared helper `compareCohortsChronologically` in `src/lib/timetable/cohort-order.ts` to sort cohorts by programme prefix (`CHN`, `CND`, `DHN`, `DND`, `DNDT`, ...) and then chronologically by intake year and month (oldest → newest), handling both display names (`CND JAN/MAR 26`, `CND SEPT 25`) and hyphenated codes (`CND-JAN-MAR-2026`, `CND-SEP-2025`).
+- Applied in `src/features/timetable-reports/aggregation.ts` (`byCohort` on `/timetable/reports?report=cohort`) and `src/features/timetable-reports/template-docx.ts` (`buildCohortGroups` in cohort Word `.docx` exports).
+- Added unit tests in `src/tests/timetable-reports/cohort-order.test.ts`.
+
+**Added / Modified:**
+- `src/lib/timetable/cohort-order.ts` (added)
+- `src/tests/timetable-reports/cohort-order.test.ts` (added)
+- `src/features/timetable-reports/aggregation.ts`
+- `src/features/timetable-reports/template-docx.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Hide Redundant Trainer Column on Personal Trainer Timetable Cards
+
+**Summary:**
+- Hidden the redundant `Trainer` column on `report === 'trainer'` cards in `src/features/timetable-reports/report-workspace.tsx` (`hideTrainer` / `hideTrainerColumn`), since the trainer name and PN number already appear in each card header. This also eliminates horizontal clipping so the `Status` column stays visible.
+- `master`, `cohort`, and `room` reports continue showing the `Trainer` column unchanged.
+
+**Modified:**
+- `src/features/timetable-reports/report-workspace.tsx`
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Fix Stretched Confirmation Dialog & Make Card Compact
+
+**Summary:**
+- **Root cause (`src/app/globals.css`):** Unlayered `.admin-screen .rounded-2xl { max-width: 100% }` overrode Tailwind v4's layered `max-w-*` utilities on native `<dialog>` modals inside `.admin-screen`, stretching `NativeConfirmDialog` across the full viewport width.
+- Excluded `dialog` (`:not(dialog)`) from that unlayered rule so native modal width constraints apply properly without altering any existing non-dialog cards.
+- Tightened `NativeConfirmDialog` (`src/components/ui/native-confirm-dialog.tsx`) to a compact centered card (`w-[min(calc(100vw-2rem),24rem)] max-w-sm`, `size-10` icon, `px-5 pt-5 pb-4`) and removed the `text-left` override in `src/features/timetable-publication/publication-action-forms.tsx`.
+
+**Modified:**
+- `src/app/globals.css`
+- `src/components/ui/native-confirm-dialog.tsx`
+- `src/features/timetable-publication/publication-action-forms.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Add Personal Timetable Trainer Filtering (All / Department / Specific Trainer)
 
 **Summary:**

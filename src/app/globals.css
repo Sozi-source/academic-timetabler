@@ -355,8 +355,8 @@ code, kbd, samp, pre {
 }
 .admin-screen > *{min-width:0}
 .admin-screen article{min-width:0}
-.admin-screen .rounded-2xl,
-.admin-screen .rounded-xl{max-width:100%}
+.admin-screen .rounded-2xl:not(dialog),
+.admin-screen .rounded-xl:not(dialog){max-width:100%}
 
 /* Metric cards — Microsoft Dynamics 365 Business Central Activity Cues */
 .admin-metric-card{

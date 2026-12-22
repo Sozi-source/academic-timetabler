@@ -90,7 +90,7 @@ export function PublishCurrentTimetableForm({
         variant="warning"
         title={`Publish ${nextVersionTitle}?`}
         description={
-          <p className="text-left">
+          <p>
             Publishing makes <span className="font-bold text-text-primary">{nextVersionTitle}</span> the live timetable snapshot for this semester and archives any previously published version.
           </p>
         }

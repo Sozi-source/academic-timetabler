@@ -42,11 +42,13 @@ import { formatVenueLabel } from './venue-label';
 function SessionTable({
   rows,
   master = false,
+  hideTrainer = false,
   academicPeriodId,
   manualEntryOptions,
 }: {
   rows: TimetableReportRow[];
   master?: boolean;
+  hideTrainer?: boolean;
   academicPeriodId?: string;
   manualEntryOptions?: ManualEntryOptions;
 }) {
@@ -58,7 +60,7 @@ function SessionTable({
             <TableHead>Day &amp; time</TableHead>
             <TableHead>Unit</TableHead>
             <TableHead>Cohort</TableHead>
-            <TableHead>Trainer</TableHead>
+            {hideTrainer ? null : <TableHead>Trainer</TableHead>}
             <TableHead>{master ? 'Venue' : 'Room'}</TableHead>
             <TableHead>Status</TableHead>
           </TableRow>
@@ -88,15 +90,17 @@ function SessionTable({
                   ) : null}
                 </TableCell>
                 <TableCell className="text-text-secondary">{row.cohort}</TableCell>
-                <TableCell className="text-text-secondary">
-                  {row.trainerId ? (
-                    <span className="font-medium text-text-primary">
-                      {formatTrainerNameAndNumber(row.trainer, row.trainerStaffNumber)}
-                    </span>
-                  ) : (
-                    <Badge variant="warning">Unassigned</Badge>
-                  )}
-                </TableCell>
+                {hideTrainer ? null : (
+                  <TableCell className="text-text-secondary">
+                    {row.trainerId ? (
+                      <span className="font-medium text-text-primary">
+                        {formatTrainerNameAndNumber(row.trainer, row.trainerStaffNumber)}
+                      </span>
+                    ) : (
+                      <Badge variant="warning">Unassigned</Badge>
+                    )}
+                  </TableCell>
+                )}
                 <TableCell className={master ? 'italic text-text-muted' : 'text-text-secondary'}>
                   <div className="inline-flex items-center gap-2">
                     <span>{master ? presentation.venue : formatVenueLabel(row.roomCode, row.roomName)}</span>
@@ -130,12 +134,14 @@ function GroupedReport({
   manualEntryOptions,
   cohortWordExport = false,
   trainerSingleExport = false,
+  hideTrainerColumn = false,
 }: {
   groups: TimetableReportGroup[];
   academicPeriodId?: string;
   manualEntryOptions?: ManualEntryOptions;
   cohortWordExport?: boolean;
   trainerSingleExport?: boolean;
+  hideTrainerColumn?: boolean;
 }) {
   if (groups.length === 0) {
     return (
@@ -190,7 +196,12 @@ function GroupedReport({
               ) : null}
             </div>
           </div>
-          <SessionTable rows={group.rows} academicPeriodId={academicPeriodId} manualEntryOptions={manualEntryOptions} />
+          <SessionTable
+            rows={group.rows}
+            hideTrainer={hideTrainerColumn}
+            academicPeriodId={academicPeriodId}
+            manualEntryOptions={manualEntryOptions}
+          />
         </section>
       ))}
     </div>
@@ -307,6 +318,7 @@ export function TimetableReportsWorkspace({
           academicPeriodId={academicPeriodId}
           manualEntryOptions={manualEntryOptions}
           trainerSingleExport
+          hideTrainerColumn
         />
       ) : null}
       {report === 'room' ? <GroupedReport groups={data.byRoom} /> : null}

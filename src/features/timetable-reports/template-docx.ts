@@ -19,6 +19,7 @@ import {
   WidthType,
 } from 'docx';
 
+import { compareCohortsChronologically } from '@/lib/timetable/cohort-order';
 import { getMasterSessionPresentation } from './master-presentation';
 import { formatVenueLabel } from './venue-label';
 import type {
@@ -863,7 +864,7 @@ export function buildCohortGroups(
         || group.code.trim().toLowerCase() === normalizedFilter
         || group.name.trim().toLowerCase() === normalizedFilter;
     })
-    .sort((left, right) => left.code.localeCompare(right.code));
+    .sort((left, right) => compareCohortsChronologically(left.name || left.code, right.name || right.code));
 }
 
 function cohortSessionParagraphs(

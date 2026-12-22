@@ -1,3 +1,4 @@
+import { compareCohortsChronologically } from '@/lib/timetable/cohort-order';
 import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
 
 import type {
@@ -97,7 +98,7 @@ export function buildTimetableReports(
       (row) => row.cohort,
       (row) => row.cohort,
       (row) => `${row.cohortSize} learners`,
-    ),
+    ).sort((left, right) => compareCohortsChronologically(left.label, right.label)),
     byTrainer,
     byRoom: groupRows(
       rows,

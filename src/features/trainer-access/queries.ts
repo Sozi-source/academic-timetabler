@@ -1,8 +1,7 @@
 import 'server-only';
 
-import {
-  createClient,
-} from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 
 import type {
   TrainerAccessRecord,
@@ -19,6 +18,13 @@ interface TrainerAccessRow {
   profile_role: string | null;
   profile_active: boolean | null;
   access_state: string;
+}
+
+interface ExternalPinMetaRow {
+  trainer_id: string;
+  must_change_code: boolean | null;
+  failed_attempts: number | null;
+  locked_at: string | null;
 }
 
 const validStates =
@@ -63,35 +69,43 @@ Promise<TrainerAccessRecord[]> {
     );
   }
 
-  return (
-    (
-      data ??
-      []
-    ) as TrainerAccessRow[]
-  ).map(
-    (
-      row,
-    ) => ({
-      trainerId:
-        row.trainer_id,
-      fullName:
-        row.full_name,
-      email:
-        row.email,
-      trainerActive:
-        row.trainer_active,
-      linkedProfileId:
-        row.linked_profile_id,
-      matchedProfileId:
-        row.matched_profile_id,
-      profileRole:
-        row.profile_role,
-      profileActive:
-        row.profile_active,
-      accessState:
-        accessState(
-          row.access_state,
-        ),
-    }),
-  );
+  const rows = (data ?? []) as TrainerAccessRow[];
+  const trainerIds = rows.map((row) => row.trainer_id);
+
+  const pinMetaByTrainerId = new Map<string, ExternalPinMetaRow>();
+  if (trainerIds.length > 0) {
+    try {
+      const admin = createAdminClient({ timeoutMs: 10_000 });
+      const { data: pinRows } = await admin
+        .from('external_trainer_access_pins')
+        .select('trainer_id,must_change_code,failed_attempts,locked_at')
+        .in('trainer_id', trainerIds);
+
+      for (const pinRow of (pinRows ?? []) as ExternalPinMetaRow[]) {
+        pinMetaByTrainerId.set(pinRow.trainer_id, pinRow);
+      }
+    } catch {
+      // Non-blocking: access table still renders if pin metadata query fails.
+    }
+  }
+
+  return rows.map((row) => {
+    const pinMeta = pinMetaByTrainerId.get(row.trainer_id);
+    return {
+      trainerId: row.trainer_id,
+      fullName: row.full_name,
+      email: row.email,
+      trainerActive: row.trainer_active,
+      linkedProfileId: row.linked_profile_id,
+      matchedProfileId: row.matched_profile_id,
+      profileRole: row.profile_role,
+      profileActive: row.profile_active,
+      accessState: accessState(row.access_state),
+      externalPinHasRecord: Boolean(pinMeta),
+      externalPinLocked: Boolean(pinMeta?.locked_at),
+      externalPinFailedAttempts: Number(pinMeta?.failed_attempts ?? 0),
+      externalPinMustChange: Boolean(pinMeta?.must_change_code),
+      externalPinLockedAt: pinMeta?.locked_at ?? null,
+    };
+  });
 }

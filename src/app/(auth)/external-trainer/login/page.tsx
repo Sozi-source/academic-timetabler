@@ -24,6 +24,9 @@ export default function ExternalTrainerLoginPage() {
             </div>
           </div>
           <h1 id="pin-login-title" className="text-xl font-bold tracking-tight text-[#173b35]">Sign in</h1>
+          <p className="mt-1 text-xs text-[#5c726c]">
+            Use your registered email and exact uppercase staff number for first sign-in.
+          </p>
         </header>
         <ExternalTrainerPinForm />
       </section>

@@ -17,6 +17,11 @@ export interface TrainerAccessRecord {
   profileRole: string | null;
   profileActive: boolean | null;
   accessState: TrainerAccessState;
+  externalPinHasRecord?: boolean;
+  externalPinLocked?: boolean;
+  externalPinFailedAttempts?: number;
+  externalPinMustChange?: boolean;
+  externalPinLockedAt?: string | null;
 }
 
 export interface TrainerAccessActionState {

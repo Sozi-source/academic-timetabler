@@ -1,3 +1,32 @@
+### 2026-12-22: External Trainer Email + Staff Number Login, Forced 6+ Digit Code Change, and 3-Attempt Lockout
+
+**Summary:**
+- Upgraded external trainer authentication (`/external-trainer/login`) from a single numeric PIN field to **registered email + exact uppercase staff number** (e.g. `ICM/PN194`) for initial sign-in.
+- Added **mandatory first-login code change**: when `must_change_code = true`, `ExternalTrainerLayout` blocks all portal pages and renders `ExternalTrainerForceCodeChange`, requiring trainers to set a private **6–16 digit numeric code** hashed with **salted `scrypt`** (`POST /api/external-trainer/change-code`).
+- Added **strict 3-attempt account lockout** via atomic PostgreSQL RPC `record_external_trainer_failed_attempt`: 3 consecutive wrong entries lock the account (`locked_at` set, HTTP `423`), requiring HOD/admin intervention to unlock or reset. Kept IP-level rate limiting (`consume_external_trainer_pin_login_attempt`) as defense-in-depth.
+- Added **HOD Unlock / Reset to PN** controls in `TrainerAccessTable` (`unlockExternalTrainerAction` + `TrainerAccessUnlockAction`) with `Locked` and `PN setup pending` badges.
+- Dropped the unique constraint on `external_trainer_access_pins.pin_hash` so trainers never collide on chosen codes, and seeded active linked `role = 'trainer'` accounts (`23` trainers; `system_admin`/`hod` and unlinked trainers excluded) with their exact uppercase `staff_number`.
+- Added unit tests in `src/tests/trainer-access/external-trainer-credential.test.ts`.
+
+**Added / Modified:**
+- `supabase/migrations/20261222124500_external_trainer_email_pn_lockout.sql` (added)
+- `src/features/trainer-access/external-trainer-credential.ts` (added)
+- `src/app/api/external-trainer/change-code/route.ts` (added)
+- `src/features/trainer-access/external-trainer-force-code-change.tsx` (added)
+- `src/features/trainer-access/trainer-access-unlock-action.tsx` (added)
+- `src/tests/trainer-access/external-trainer-credential.test.ts` (added)
+- `src/app/api/external-trainer/pin-login/route.ts`
+- `src/features/trainer-access/external-trainer-pin-form.tsx`
+- `src/app/(auth)/external-trainer/login/page.tsx`
+- `src/app/external-trainer/layout.tsx`
+- `src/features/trainer-access/types.ts`
+- `src/features/trainer-access/queries.ts`
+- `src/features/trainer-access/actions.ts`
+- `src/features/trainer-access/trainer-access-table.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Responsive External Trainer Dashboard & Combined Unit Cards
 
 **Summary:**

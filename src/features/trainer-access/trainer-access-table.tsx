@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Users } from 'lucide-react';
+import { CheckCircle2, Lock, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -16,6 +16,7 @@ import {
 import { TrainerAccessAction } from './trainer-access-action';
 import { ResetTrainerPassword } from '@/features/trainers/reset-trainer-password';
 import { TrainerAccessPinAction } from './trainer-access-pin-action';
+import { TrainerAccessUnlockAction } from './trainer-access-unlock-action';
 import type { TrainerAccessRecord } from './types';
 
 interface TrainerAccessTableProps {
@@ -98,22 +99,34 @@ export function TrainerAccessTable({
         minSize: 130,
         cell: ({ row, getValue }) => {
           const state = row.original.accessState;
+          const isLocked = Boolean(row.original.externalPinLocked);
+          const mustChange = Boolean(row.original.externalPinHasRecord && row.original.externalPinMustChange);
 
           return (
-            <Badge
-              variant={
-                state === 'linked'
-                  ? 'success'
-                  : state === 'ready_to_link'
-                    ? 'primary'
-                    : 'neutral'
-              }
-            >
-              {state === 'linked' ? (
-                <CheckCircle2 className="size-3" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant={
+                  state === 'linked'
+                    ? 'success'
+                    : state === 'ready_to_link'
+                      ? 'primary'
+                      : 'neutral'
+                }
+              >
+                {state === 'linked' ? (
+                  <CheckCircle2 className="size-3" aria-hidden="true" />
+                ) : null}
+                {getValue<string>()}
+              </Badge>
+              {isLocked ? (
+                <Badge variant="danger">
+                  <Lock className="size-3" aria-hidden="true" />
+                  Locked
+                </Badge>
+              ) : mustChange && variant === 'pin' ? (
+                <Badge variant="warning">PN setup pending</Badge>
               ) : null}
-              {getValue<string>()}
-            </Badge>
+            </div>
           );
         },
       },
@@ -149,11 +162,18 @@ export function TrainerAccessTable({
               ) : null}
 
               {canGenerateExternalPin ? (
-                <TrainerAccessPinAction
-                  trainerId={record.trainerId}
-                  trainerName={record.fullName}
-                  trainerEmail={record.email}
-                />
+                <>
+                  <TrainerAccessUnlockAction
+                    trainerId={record.trainerId}
+                    trainerName={record.fullName}
+                    isLocked={Boolean(record.externalPinLocked)}
+                  />
+                  <TrainerAccessPinAction
+                    trainerId={record.trainerId}
+                    trainerName={record.fullName}
+                    trainerEmail={record.email}
+                  />
+                </>
               ) : null}
 
               {variant === 'password' && record.email ? (
@@ -276,11 +296,18 @@ export function TrainerAccessTable({
                 ) : null}
 
                 {canGenerateExternalPin ? (
-                  <TrainerAccessPinAction
-                    trainerId={record.trainerId}
-                    trainerName={record.fullName}
-                    trainerEmail={record.email}
-                  />
+                  <>
+                    <TrainerAccessUnlockAction
+                      trainerId={record.trainerId}
+                      trainerName={record.fullName}
+                      isLocked={Boolean(record.externalPinLocked)}
+                    />
+                    <TrainerAccessPinAction
+                      trainerId={record.trainerId}
+                      trainerName={record.fullName}
+                      trainerEmail={record.email}
+                    />
+                  </>
                 ) : null}
 
                 {variant === 'password' && record.email ? (

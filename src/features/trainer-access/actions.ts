@@ -15,6 +15,7 @@ import {
   createClient,
 } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { hashLegacySha256 } from './external-trainer-credential';
 
 import type {
   TrainerAccessActionState,
@@ -296,11 +297,19 @@ async function generateTrainerAccessPin(
 
   const pin = randomInt(0, 100_000_000).toString().padStart(8, '0');
   const pinHash = createHash('sha256').update(pin).digest('hex');
+  const nowIso = new Date().toISOString();
   const pinValues = {
     trainer_id: trainer.id,
     pin_hash: pinHash,
     issued_by: hod.id,
-    updated_at: new Date().toISOString(),
+    must_change_code: true,
+    failed_attempts: 0,
+    locked_at: null,
+    locked_reason: null,
+    credential_changed_at: null,
+    unlocked_by: hod.id,
+    unlocked_at: nowIso,
+    updated_at: nowIso,
   };
   const { error: pinError } = options.replaceExisting === false
     ? await admin.from('external_trainer_access_pins').insert(pinValues)
@@ -315,6 +324,117 @@ async function generateTrainerAccessPin(
   }
 
   return { status: 'success', message: 'Share this PIN with the trainer. It will not be shown again.', pin };
+}
+
+export async function unlockExternalTrainerAction(
+  _previousState: TrainerAccessActionState,
+  formData: FormData,
+): Promise<TrainerAccessActionState> {
+  try {
+    const hod = await requireHodAccess();
+    const parsed = trainerIdSchema.safeParse(formData.get('trainerId'));
+    if (!parsed.success) {
+      return { status: 'error', message: 'Invalid trainer.' };
+    }
+
+    const mode = formData.get('mode') === 'reset_pn' ? 'reset_pn' : 'unlock';
+    const admin = createAdminClient({ timeoutMs: 15_000 });
+
+    const { data: trainer, error: trainerError } = await admin
+      .from('trainers')
+      .select('id,full_name,staff_number,profile_id,is_active')
+      .eq('id', parsed.data)
+      .maybeSingle();
+
+    if (trainerError || !trainer || !trainer.is_active) {
+      return { status: 'error', message: 'Active trainer not found.' };
+    }
+
+    if (!trainer.profile_id) {
+      return { status: 'error', message: 'Trainer does not have a linked account yet.' };
+    }
+
+    const { data: linkedProfile } = await admin
+      .from('profiles')
+      .select('role,is_active')
+      .eq('id', trainer.profile_id)
+      .maybeSingle();
+
+    if (!linkedProfile || !linkedProfile.is_active || linkedProfile.role !== 'trainer') {
+      return {
+        status: 'error',
+        message: 'External access actions are only available for active trainer accounts.',
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+
+    if (mode === 'reset_pn') {
+      const staffNumber = (trainer.staff_number ?? '').trim();
+      if (!staffNumber || staffNumber !== staffNumber.toUpperCase()) {
+        return {
+          status: 'error',
+          message: 'Trainer must have a valid uppercase staff number before resetting.',
+        };
+      }
+
+      const { error: upsertError } = await admin
+        .from('external_trainer_access_pins')
+        .upsert(
+          {
+            trainer_id: trainer.id,
+            pin_hash: hashLegacySha256(staffNumber),
+            issued_by: hod.id,
+            must_change_code: true,
+            failed_attempts: 0,
+            locked_at: null,
+            locked_reason: null,
+            credential_changed_at: null,
+            unlocked_by: hod.id,
+            unlocked_at: nowIso,
+            updated_at: nowIso,
+          },
+          { onConflict: 'trainer_id' },
+        );
+
+      if (upsertError) {
+        return { status: 'error', message: `Unable to reset trainer access: ${upsertError.message}` };
+      }
+
+      revalidatePath('/trainers/access');
+      revalidatePath('/timetable/trainers/access');
+      return {
+        status: 'success',
+        message: `${trainer.full_name}'s account was unlocked and reset to their exact uppercase staff number (${staffNumber}). They will be prompted to set a new 6+ digit code on sign-in.`,
+      };
+    }
+
+    const { error: updateError } = await admin
+      .from('external_trainer_access_pins')
+      .update({
+        failed_attempts: 0,
+        locked_at: null,
+        locked_reason: null,
+        unlocked_by: hod.id,
+        unlocked_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq('trainer_id', trainer.id);
+
+    if (updateError) {
+      return { status: 'error', message: `Unable to unlock account: ${updateError.message}` };
+    }
+
+    revalidatePath('/trainers/access');
+    revalidatePath('/timetable/trainers/access');
+    return {
+      status: 'success',
+      message: `${trainer.full_name}'s account has been unlocked. Failed attempt count was reset to 0.`,
+    };
+  } catch (error: unknown) {
+    console.error('[unlockExternalTrainerAction] failed:', error);
+    return { status: 'error', message: 'Unable to update trainer lock status. Please try again.' };
+  }
 }
 
 async function mapWithConcurrency<T, TResult>(

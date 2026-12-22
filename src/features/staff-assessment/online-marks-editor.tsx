@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -29,6 +30,8 @@ import {
 import {
   Button,
 } from '@/components/ui/button';
+import { BulkUploadDialog } from '@/features/assessment/marks/bulk-upload-dialog';
+import type { MatchedBulkStudentResult } from '@/features/assessment/marks/bulk-upload-parser';
 
 import {
   calculateOnlineFinalTotal,
@@ -905,6 +908,44 @@ export function OnlineMarksEditor({
     }
   }
 
+  function applyBulkUploadedMarks(matched: MatchedBulkStudentResult[]) {
+    if (matched.length === 0) return;
+    const studentCohortById = new Map(
+      students.map((student) => [student.studentId, student.cohortId]),
+    );
+    const studentAttendanceById = new Map(
+      students.map((student) => [student.studentId, student.attendanceStatus]),
+    );
+
+    setValues((prev) => {
+      const next: InputValues = { ...prev };
+      for (const row of matched) {
+        const current = next[row.studentId];
+        if (!current) continue;
+        const cohortId = studentCohortById.get(row.studentId) ?? null;
+        const isAbsentExam = studentAttendanceById.get(row.studentId) === 'absent';
+        const assignmentLocked = !trainerCatEntryOpen || componentIsSubmitted('assignment', cohortId);
+        const presentationLocked = !trainerCatEntryOpen || componentIsSubmitted('presentation', cohortId);
+        const ratLocked = !trainerCatEntryOpen || componentIsSubmitted('rat', cohortId);
+        const catLocked = !trainerCatEntryOpen || componentIsSubmitted('cat', cohortId);
+        const examLocked = !trainerExamEntryOpen || componentIsSubmitted('exam', cohortId) || isAbsentExam;
+
+        next[row.studentId] = {
+          assignment: assignmentLocked ? current.assignment : (row.assignment === null ? current.assignment : String(row.assignment)),
+          presentation: presentationLocked ? current.presentation : (row.presentation === null ? current.presentation : String(row.presentation)),
+          rat: ratLocked ? current.rat : (row.rat === null ? current.rat : String(row.rat)),
+          cat: catLocked ? current.cat : (row.cat === null ? current.cat : String(row.cat)),
+          exam: examLocked ? current.exam : (row.exam === null ? current.exam : String(row.exam)),
+        };
+      }
+      return next;
+    });
+    setIsDirty(true);
+    setSaveStatus('unsaved');
+    setError(null);
+    setMessage(`Loaded marks for ${matched.length} student${matched.length === 1 ? '' : 's'} from spreadsheet. Review and save changes.`);
+  }
+
   return (
     <div className="space-y-3.5">
       {!trainerEntryOpen ? (
@@ -960,6 +1001,37 @@ export function OnlineMarksEditor({
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           <Badge variant="neutral" className="shrink-0 rounded-none border border-slate-300 bg-[#fffdf5] font-semibold text-slate-800">Scale /100</Badge>
+          {editable ? (
+            <>
+              <a
+                href={`/api/staff/assessment/${assessmentId}/online/template`}
+                download
+                className="inline-flex min-h-10 sm:min-h-8 h-auto flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
+                title="Download pre-filled Excel marks template"
+              >
+                <Download className="size-3.5 text-primary" aria-hidden="true" />
+                <span>Excel Template</span>
+              </a>
+              <BulkUploadDialog
+                assessmentId={assessmentId}
+                mode="staff"
+                onAppliedToEditor={applyBulkUploadedMarks}
+                onSaveSuccess={() => router.refresh()}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy !== null}
+                    className="min-h-10 sm:min-h-8 h-auto flex-1 py-1.5 sm:flex-initial gap-1.5 border-primary/30 bg-white text-xs font-semibold text-primary shadow-2xs hover:bg-primary-soft"
+                  >
+                    <Upload className="size-3.5" aria-hidden="true" />
+                    <span>Upload Excel</span>
+                  </Button>
+                }
+              />
+            </>
+          ) : null}
           <Button
             type="button"
             variant="outline"

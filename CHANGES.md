@@ -1,3 +1,20 @@
+### 2026-12-22: Enable Offline Excel Marks Template Download & Upload in Online Marks Editor
+
+**Summary:**
+- Added `GET /api/staff/assessment/[assessmentId]/online/template` generating a pre-populated ExcelJS `.xlsx` marks entry template with roster rows, existing saved marks, live formulas (`RAT/CAT Avg`, `Coursework`, `Final Total`), data validation ranges (`0–5`, `0–10`, `0–15`), and locked visual shading when `Exam` entry is closed.
+- Wired the existing `BulkUploadDialog` (`Upload Excel`) and a direct **`Excel Template`** download button into `OnlineMarksEditor` — enabling offline marksheet entry for internal staff trainers, external trainers, and HOD/admin portal views.
+- Fixed `BulkUploadDialog`'s staff template link (previously pointed to `POST`-only `/markbook`, returning HTTP 405).
+- Hardened `POST /api/staff/assessment/[assessmentId]/online/bulk-upload` (`commit`) to enforce `trainerEntryOpen`, `trainerCatEntryOpen`, `trainerExamEntryOpen`, and already-submitted component locks while preserving existing DB marks for locked columns.
+
+**Added / Modified:**
+- `src/app/api/staff/assessment/[assessmentId]/online/template/route.ts` (added)
+- `src/app/api/staff/assessment/[assessmentId]/online/bulk-upload/route.ts`
+- `src/features/assessment/marks/bulk-upload-dialog.tsx`
+- `src/features/staff-assessment/online-marks-editor.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Symmetrical Side-by-Side External Trainer Cards with Clear Attendance Sheet Labels
 
 **Summary:**

@@ -88,7 +88,7 @@ export function BulkUploadDialog({
 
   const downloadEndpoint =
     mode === 'staff'
-      ? `/api/staff/assessment/${assessmentId}/markbook`
+      ? `/api/staff/assessment/${assessmentId}/online/template`
       : `/api/assessment/markbooks/${assessmentId}/download`;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -226,7 +226,7 @@ export function BulkUploadDialog({
               className="ml-3 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <Download className="size-3 text-slate-400" />
-              <span>Download Blank Template</span>
+              <span>Download Template (.xlsx)</span>
             </a>
           </div>
 

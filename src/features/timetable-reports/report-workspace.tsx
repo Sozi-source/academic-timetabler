@@ -3,6 +3,8 @@ import {
   Building2,
   CalendarClock,
   Clock3,
+  Download,
+  FileText,
   LockKeyhole,
   UsersRound,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import {
 
 import { TimetableReportActions } from './report-actions';
 import { getMasterSessionPresentation } from './master-presentation';
+import type { TrainerTimetableScope } from './trainer-filter';
 import type {
   TimetableReportGroup,
   TimetableReportKind,
@@ -121,10 +124,18 @@ function SessionTable({
   );
 }
 
-function GroupedReport({ groups, academicPeriodId, manualEntryOptions }: {
+function GroupedReport({
+  groups,
+  academicPeriodId,
+  manualEntryOptions,
+  cohortWordExport = false,
+  trainerSingleExport = false,
+}: {
   groups: TimetableReportGroup[];
   academicPeriodId?: string;
   manualEntryOptions?: ManualEntryOptions;
+  cohortWordExport?: boolean;
+  trainerSingleExport?: boolean;
 }) {
   if (groups.length === 0) {
     return (
@@ -150,6 +161,33 @@ function GroupedReport({ groups, academicPeriodId, manualEntryOptions }: {
               <Badge variant="primary">{group.contactHours} hrs</Badge>
               {group.targetHours !== undefined ? <Badge variant="neutral">Target {group.targetHours} hrs</Badge> : null}
               {(group.extraHours ?? 0) > 0 ? <Badge variant="warning">Extra +{group.extraHours} hrs</Badge> : null}
+              {cohortWordExport && academicPeriodId ? (
+                <a
+                  href={`/api/timetable/reports/export?academicPeriodId=${encodeURIComponent(academicPeriodId)}&report=cohort&format=docx&cohort=${encodeURIComponent(group.label)}`}
+                  className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 text-xs font-semibold text-text-primary shadow-sm transition hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring/35 print:hidden"
+                >
+                  <FileText className="size-3.5" aria-hidden="true" />
+                  Word
+                </a>
+              ) : null}
+              {trainerSingleExport && academicPeriodId ? (
+                <>
+                  <a
+                    href={`/api/timetable/reports/export?academicPeriodId=${encodeURIComponent(academicPeriodId)}&report=trainer&format=docx&trainerScope=single&trainerId=${encodeURIComponent(group.key)}`}
+                    className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 text-xs font-semibold text-text-primary shadow-sm transition hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring/35 print:hidden"
+                  >
+                    <FileText className="size-3.5" aria-hidden="true" />
+                    Word
+                  </a>
+                  <a
+                    href={`/api/timetable/reports/export?academicPeriodId=${encodeURIComponent(academicPeriodId)}&report=trainer&format=pdf&trainerScope=single&trainerId=${encodeURIComponent(group.key)}`}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-transparent bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring/35 print:hidden"
+                  >
+                    <Download className="size-3.5" aria-hidden="true" />
+                    PDF
+                  </a>
+                </>
+              ) : null}
             </div>
           </div>
           <SessionTable rows={group.rows} academicPeriodId={academicPeriodId} manualEntryOptions={manualEntryOptions} />
@@ -207,11 +245,17 @@ export function TimetableReportsWorkspace({
   data,
   report,
   manualEntryOptions,
+  trainerScope = 'all',
+  trainerId,
+  trainerScopeLabel,
 }: {
   academicPeriodId: string;
   data: TimetableReportsData;
   report: TimetableReportKind;
   manualEntryOptions?: ManualEntryOptions;
+  trainerScope?: TrainerTimetableScope;
+  trainerId?: string | null;
+  trainerScopeLabel?: string;
 }) {
   return (
     <div className="space-y-6">
@@ -229,13 +273,22 @@ export function TimetableReportsWorkspace({
           <p className="text-sm font-semibold text-text-primary">Report output</p>
           <p className="mt-1 text-xs text-text-muted">
             {report === 'trainer'
-              ? 'Export trainer timetables as Word or PDF.'
-              : report === 'master'
-                ? 'Export master timetable as Word, PDF or CSV.'
-                : 'Print report or download CSV data.'}
+              ? trainerScopeLabel
+                ? `Showing ${trainerScopeLabel}. Export as Word, PDF or CSV.`
+                : 'Export trainer timetables as Word, PDF or CSV.'
+              : report === 'cohort'
+                ? 'Export all cohort timetables as editable Word (one page per cohort), or download any cohort individually below.'
+                : report === 'master'
+                  ? 'Export master timetable as Word, PDF or CSV.'
+                  : 'Print report or download CSV data.'}
           </p>
         </div>
-        <TimetableReportActions academicPeriodId={academicPeriodId} report={report} />
+        <TimetableReportActions
+          academicPeriodId={academicPeriodId}
+          report={report}
+          trainerScope={trainerScope}
+          trainerId={trainerId}
+        />
       </div>
 
       {report === 'trainer' && manualEntryOptions ? (
@@ -247,8 +300,15 @@ export function TimetableReportsWorkspace({
           <SessionTable rows={data.rows} master />
         </div>
       ) : null}
-      {report === 'cohort' ? <GroupedReport groups={data.byCohort} /> : null}
-      {report === 'trainer' ? <GroupedReport groups={data.byTrainer} academicPeriodId={academicPeriodId} manualEntryOptions={manualEntryOptions} /> : null}
+      {report === 'cohort' ? <GroupedReport groups={data.byCohort} academicPeriodId={academicPeriodId} cohortWordExport /> : null}
+      {report === 'trainer' ? (
+        <GroupedReport
+          groups={data.byTrainer}
+          academicPeriodId={academicPeriodId}
+          manualEntryOptions={manualEntryOptions}
+          trainerSingleExport
+        />
+      ) : null}
       {report === 'room' ? <GroupedReport groups={data.byRoom} /> : null}
       {report === 'workload' ? <WorkloadReport groups={data.workload} /> : null}
     </div>

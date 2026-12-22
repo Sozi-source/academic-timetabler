@@ -12,6 +12,11 @@ import {
   getTimetableReportsData,
 } from '@/features/timetable-reports/queries';
 import { TimetableReportsWorkspace } from '@/features/timetable-reports/report-workspace';
+import {
+  filterTrainerTimetableData,
+  getTrainerFilterOptions,
+  normalizeTrainerScope,
+} from '@/features/timetable-reports/trainer-filter';
 import type { TimetableReportKind } from '@/features/timetable-reports/types';
 
 export const dynamic = 'force-dynamic';
@@ -35,9 +40,14 @@ function isReportKind(value: string | undefined): value is TimetableReportKind {
 export default async function TimetableReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ academicPeriodId?: string; report?: string }>;
+  searchParams: Promise<{
+    academicPeriodId?: string;
+    report?: string;
+    trainerScope?: string;
+    trainerId?: string;
+  }>;
 }) {
-  const [, params, workingContext] = await Promise.all([
+  const [profile, params, workingContext] = await Promise.all([
     requireHodAccess(),
     searchParams,
     getWorkingAcademicPeriodContext(),
@@ -51,11 +61,36 @@ export default async function TimetableReportsPage({
   const report: TimetableReportKind = isReportKind(params.report)
     ? params.report
     : 'master';
-  const data = selectedId
+  const rawTrainerScope = report === 'trainer' ? normalizeTrainerScope(params.trainerScope) : 'all';
+  const requestedTrainerId = report === 'trainer' ? params.trainerId?.trim() || null : null;
+  const rawData = selectedId
     ? report === 'trainer' || report === 'workload'
       ? await getInstitutionTrainerTimetableReportsData(selectedId)
       : await getTimetableReportsData(selectedId)
     : null;
+  const trainerOptions = report === 'trainer' && rawData
+    ? getTrainerFilterOptions(rawData)
+    : [];
+  const effectiveTrainerScope = requestedTrainerId && rawTrainerScope === 'all'
+    ? 'single'
+    : rawTrainerScope === 'single' && !requestedTrainerId
+      ? 'all'
+      : rawTrainerScope;
+  const data = rawData && report === 'trainer'
+    ? filterTrainerTimetableData(rawData, {
+        scope: effectiveTrainerScope,
+        departmentId: profile.activeDepartmentId,
+        departmentName: profile.departmentName,
+        trainerId: requestedTrainerId,
+      })
+    : rawData;
+  const trainerScopeLabel = report === 'trainer'
+    ? effectiveTrainerScope === 'department'
+      ? `${profile.departmentName} trainers only`
+      : effectiveTrainerScope === 'single'
+        ? (data?.byTrainer[0]?.label ?? 'selected trainer')
+        : 'all trainers'
+    : undefined;
   const manualEntryOptions = selectedId && report === 'trainer'
     ? await getManualTrainerEntryOptions(selectedId)
     : undefined;
@@ -89,7 +124,14 @@ export default async function TimetableReportsPage({
         />
       ) : null}
 
-      <form method="get" className="grid gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_1fr_auto] md:items-end">
+      <form
+        method="get"
+        className={`grid gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm md:items-end ${
+          report === 'trainer'
+            ? 'md:grid-cols-[1fr_1fr_1fr_1fr_auto]'
+            : 'md:grid-cols-[1fr_1fr_auto]'
+        }`}
+      >
         <div className="space-y-2">
           <span className="block text-xs font-semibold uppercase tracking-wide text-text-muted">
             Working semester
@@ -108,13 +150,56 @@ export default async function TimetableReportsPage({
           </select>
         </label>
 
+        {report === 'trainer' ? (
+          <>
+            <label className="text-xs font-semibold uppercase tracking-wide text-text-muted" htmlFor="trainerScope">
+              Trainer scope
+              <select
+                id="trainerScope"
+                name="trainerScope"
+                defaultValue={rawTrainerScope}
+                className="mt-2 h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm font-normal"
+              >
+                <option value="all">All trainers</option>
+                <option value="department">{profile.departmentName} only</option>
+                <option value="single">Specific trainer</option>
+              </select>
+            </label>
+
+            <label className="text-xs font-semibold uppercase tracking-wide text-text-muted" htmlFor="trainerId">
+              Specific trainer
+              <select
+                id="trainerId"
+                name="trainerId"
+                defaultValue={requestedTrainerId ?? ''}
+                className="mt-2 h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm font-normal"
+              >
+                <option value="">All / select trainer</option>
+                {trainerOptions.map((trainer) => (
+                  <option key={trainer.id} value={trainer.id}>
+                    {trainer.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : null}
+
         <button className="h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground" type="submit">
           Load
         </button>
       </form>
 
       {selectedId && data ? (
-        <TimetableReportsWorkspace academicPeriodId={selectedId} data={data} report={report} manualEntryOptions={manualEntryOptions} />
+        <TimetableReportsWorkspace
+          academicPeriodId={selectedId}
+          data={data}
+          report={report}
+          manualEntryOptions={manualEntryOptions}
+          trainerScope={effectiveTrainerScope}
+          trainerId={requestedTrainerId}
+          trainerScopeLabel={trainerScopeLabel}
+        />
       ) : (
         <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-text-muted">
           No Academic Period is available for reporting.

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { buildTimetableReports } from '@/features/timetable-reports/aggregation';
 import {
+  buildCohortGroups,
+  buildCohortTimetablesDocx,
   buildMasterTimetableDocx,
   buildPersonalTimetablesDocx,
 } from '@/features/timetable-reports/template-docx';
@@ -59,8 +61,8 @@ const rows: TimetableReportRow[] = [
   },
 ];
 
-describe('buildMasterTimetableDocx', () => {
-  it('creates an editable Word timetable', async () => {
+describe('timetable DOCX exports', () => {
+  it('creates an editable Word master timetable', async () => {
     const buffer = await buildMasterTimetableDocx({
       data: buildTimetableReports(rows),
       departmentName: 'Human Nutrition and Dietetics',
@@ -114,6 +116,38 @@ describe('buildMasterTimetableDocx', () => {
         path.join(outputDirectory, 'personal-trainer-timetables.docx'),
         buffer,
       );
+    }
+  });
+
+  it('expands shared sessions across all participating cohorts and supports single-cohort filtering', async () => {
+    const allGroups = buildCohortGroups(rows);
+    expect(allGroups.map((group) => group.code)).toEqual(['CND-SEP-2026', 'DND-SEP-2026']);
+    expect(allGroups[0].sessionCount).toBe(1);
+    expect(allGroups[1].sessionCount).toBe(2);
+    expect(allGroups[1].contactHours).toBe(4);
+
+    const singleByCode = buildCohortGroups(rows, 'DND-SEP-2026');
+    expect(singleByCode).toHaveLength(1);
+    expect(singleByCode[0].code).toBe('DND-SEP-2026');
+
+    const singleByName = buildCohortGroups(rows, 'DND September 2026');
+    expect(singleByName).toHaveLength(1);
+    expect(singleByName[0].code).toBe('DND-SEP-2026');
+
+    const buffer = await buildCohortTimetablesDocx({
+      data: buildTimetableReports(rows),
+      departmentName: 'Human Nutrition and Dietetics',
+      periodLabel: 'September-December 2026 (SEP-DEC-26)',
+      generatedOn: '22 December 2026',
+    });
+
+    expect(buffer.length).toBeGreaterThan(5_000);
+    expect(buffer.subarray(0, 2).toString('ascii')).toBe('PK');
+
+    if (process.env.DOCX_QA_OUTPUT_DIR) {
+      const outputDirectory = path.resolve(process.env.DOCX_QA_OUTPUT_DIR);
+      await mkdir(outputDirectory, { recursive: true });
+      await writeFile(path.join(outputDirectory, 'cohort-timetables.docx'), buffer);
     }
   });
 });

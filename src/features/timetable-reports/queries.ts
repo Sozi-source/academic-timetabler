@@ -125,7 +125,7 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
       { target_academic_period_id: academicPeriodId },
     ),
     supabase.from('trainers')
-      .select('id, full_name, staff_number, normal_weekly_hours')
+      .select('id, full_name, staff_number, normal_weekly_hours, department_id, home_department')
       .eq('is_active', true),
   ]);
 
@@ -136,11 +136,17 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
     );
   }
 
+  const trainerDirectory = new Map((trainerResult.data ?? []).map((trainer) => [
+    trainer.id,
+    trainer,
+  ]));
+
   const rows: TimetableReportRow[] = (
     (sessionResult.data ?? []) as InstitutionTrainerTimetableRow[]
   ).map((row) => {
     const startsAt = row.starts_at.slice(0, 5);
     const endsAt = row.ends_at.slice(0, 5);
+    const trainerMeta = trainerDirectory.get(row.trainer_id);
 
     return {
       sessionId: row.session_id,
@@ -166,6 +172,8 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
       trainerId: row.trainer_id,
       trainer: row.trainer_name,
       trainerStaffNumber: row.trainer_staff_number,
+      trainerDepartmentId: trainerMeta?.department_id ?? null,
+      trainerDepartmentName: trainerMeta?.home_department ?? null,
       trainerTargetHours: Number(row.trainer_target_hours),
       roomCode: row.room_code,
       roomName: row.room_name,
@@ -177,10 +185,7 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
   });
 
   const report = buildTimetableReports(rows);
-  const trainers = new Map((trainerResult.data ?? []).map((trainer) => [
-    trainer.id,
-    trainer,
-  ]));
+  const trainers = trainerDirectory;
   const scheduledByTrainer = new Map(report.byTrainer.map((group) => [
     group.key,
     group,

@@ -4,23 +4,31 @@ import { Download, FileText, Printer } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
+import type { TrainerTimetableScope } from './trainer-filter';
 import type { TimetableReportKind } from './types';
 
 export function TimetableReportActions({
   academicPeriodId,
   report,
+  trainerScope = 'all',
+  trainerId,
 }: {
   academicPeriodId: string;
   report: TimetableReportKind;
+  trainerScope?: TrainerTimetableScope;
+  trainerId?: string | null;
 }) {
+  const trainerParams = report === 'trainer' && trainerScope !== 'all'
+    ? `&trainerScope=${encodeURIComponent(trainerScope)}${trainerScope === 'single' && trainerId ? `&trainerId=${encodeURIComponent(trainerId)}` : ''}`
+    : '';
   const exportBase = `/api/timetable/reports/export?academicPeriodId=${encodeURIComponent(
     academicPeriodId,
-  )}&report=${encodeURIComponent(report)}`;
+  )}&report=${encodeURIComponent(report)}${trainerParams}`;
   const csvHref = `${exportBase}&format=csv`;
   const pdfHref = `${exportBase}&format=pdf`;
   const docxHref = `${exportBase}&format=docx`;
   const hasTemplatePdf = report === 'master' || report === 'trainer';
-  const hasEditableDocx = report === 'master' || report === 'trainer';
+  const hasEditableDocx = report === 'master' || report === 'cohort' || report === 'trainer';
 
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">

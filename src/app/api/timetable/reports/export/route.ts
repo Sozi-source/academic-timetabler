@@ -9,10 +9,15 @@ import {
   getTimetableReportsData,
 } from '@/features/timetable-reports/queries';
 import {
+  buildCohortTimetablesDocx,
   buildMasterTimetableDocx,
   buildPersonalTimetablesDocx,
 } from '@/features/timetable-reports/template-docx';
 import { TimetableTemplateDocument } from '@/features/timetable-reports/template-pdf';
+import {
+  filterTrainerTimetableData,
+  normalizeTrainerScope,
+} from '@/features/timetable-reports/trainer-filter';
 import type { TimetableReportKind, TimetableReportRow } from '@/features/timetable-reports/types';
 
 const reportKinds = new Set<TimetableReportKind>([
@@ -83,14 +88,47 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid timetable report request.' }, { status: 400 });
   }
 
-  const data = requestedReport === 'trainer' || requestedReport === 'workload'
+  const rawTrainerScope = requestedReport === 'trainer'
+    ? normalizeTrainerScope(request.nextUrl.searchParams.get('trainerScope'))
+    : 'all';
+  const trainerId = requestedReport === 'trainer'
+    ? request.nextUrl.searchParams.get('trainerId')?.trim() || null
+    : null;
+  const trainerScope = trainerId && rawTrainerScope === 'all'
+    ? 'single'
+    : rawTrainerScope === 'single' && !trainerId
+      ? 'all'
+      : rawTrainerScope;
+  const rawData = requestedReport === 'trainer' || requestedReport === 'workload'
     ? await getInstitutionTrainerTimetableReportsData(academicPeriodId)
     : await getTimetableReportsData(academicPeriodId);
+  const data = requestedReport === 'trainer'
+    ? filterTrainerTimetableData(rawData, {
+        scope: trainerScope,
+        departmentId: profile.activeDepartmentId,
+        departmentName: profile.departmentName,
+        trainerId,
+      })
+    : rawData;
+  const trainerExportSlug = (() => {
+    if (requestedReport !== 'trainer' || trainerScope === 'all') return null;
+    if (trainerScope === 'department') {
+      return profile.departmentName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'department';
+    }
+    const label = data.byTrainer[0]?.label ?? trainerId ?? 'trainer';
+    return label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'trainer';
+  })();
 
   if (format === 'docx') {
-    if (requestedReport !== 'master' && requestedReport !== 'trainer') {
+    if (requestedReport !== 'master' && requestedReport !== 'trainer' && requestedReport !== 'cohort') {
       return NextResponse.json(
-        { message: 'Editable Word export is available for master and trainer timetables.' },
+        { message: 'Editable Word export is available for master, cohort, and trainer timetables.' },
         { status: 400 },
       );
     }
@@ -107,6 +145,9 @@ export async function GET(request: NextRequest) {
       timeZone: 'Africa/Nairobi',
     }).format(new Date());
     const periodLabel = `${period.name} (${period.code})`;
+    const cohortFilter = requestedReport === 'cohort'
+      ? request.nextUrl.searchParams.get('cohort')?.trim() || null
+      : null;
     const docx = requestedReport === 'master'
       ? await buildMasterTimetableDocx({
           data,
@@ -114,14 +155,31 @@ export async function GET(request: NextRequest) {
           periodLabel,
           generatedOn,
         })
-      : await buildPersonalTimetablesDocx({
-          data,
-          periodLabel,
-          generatedOn,
-        });
+      : requestedReport === 'cohort'
+        ? await buildCohortTimetablesDocx({
+            data,
+            departmentName: profile.departmentName,
+            periodLabel,
+            generatedOn,
+            cohortFilter,
+          })
+        : await buildPersonalTimetablesDocx({
+            data,
+            periodLabel,
+            generatedOn,
+          });
+    const safeCohortSlug = cohortFilter
+      ? cohortFilter.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      : null;
     const exportName = requestedReport === 'master'
       ? 'department-master-timetable'
-      : 'personal-trainer-timetables';
+      : requestedReport === 'cohort'
+        ? safeCohortSlug
+          ? `cohort-timetable-${safeCohortSlug}`
+          : 'cohort-timetables'
+        : trainerExportSlug
+          ? `personal-timetable-${trainerExportSlug}`
+          : 'personal-trainer-timetables';
 
     return new NextResponse(new Uint8Array(docx), {
       headers: {
@@ -163,7 +221,9 @@ export async function GET(request: NextRequest) {
     );
     const exportName = requestedReport === 'master'
       ? 'department-master-timetable'
-      : 'personal-timetables';
+      : trainerExportSlug
+        ? `personal-timetable-${trainerExportSlug}`
+        : 'personal-timetables';
 
     return new NextResponse(new Uint8Array(pdf), {
       headers: {

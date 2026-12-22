@@ -1,3 +1,43 @@
+### 2026-12-22: Add Personal Timetable Trainer Filtering (All / Department / Specific Trainer)
+
+**Summary:**
+- Added `src/features/timetable-reports/trainer-filter.ts` (`normalizeTrainerScope`, `getTrainerFilterOptions`, `filterTrainerTimetableData`) so personal trainer timetable views and exports (Word `.docx`, PDF, and CSV) share a single department-isolated filter contract: `All trainers`, `<Active Department> only` (matched via `trainers.department_id` with `home_department` fallback), or a specific trainer.
+- Extended `TimetableReportRow` with `trainerDepartmentId` and `trainerDepartmentName`, populated in `getInstitutionTrainerTimetableReportsData` (`src/features/timetable-reports/queries.ts`).
+- Added `Trainer scope` and `Specific trainer` dropdowns on `/timetable/reports?report=trainer`, per-trainer one-click `Word` / `PDF` download buttons in `src/features/timetable-reports/report-workspace.tsx`, and filter forwarding in `src/features/timetable-reports/report-actions.tsx` and `src/app/api/timetable/reports/export/route.ts` with descriptive filenames.
+- Added unit tests in `src/tests/timetable-reports/trainer-filter.test.ts`.
+
+**Added / Modified:**
+- `src/features/timetable-reports/trainer-filter.ts` (added)
+- `src/tests/timetable-reports/trainer-filter.test.ts` (added)
+- `src/features/timetable-reports/types.ts`
+- `src/features/timetable-reports/queries.ts`
+- `src/features/timetable-reports/report-actions.tsx`
+- `src/features/timetable-reports/report-workspace.tsx`
+- `src/app/(dashboard)/timetable/reports/page.tsx`
+- `src/app/api/timetable/reports/export/route.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Add Clean Cohort Timetable Word (`.docx`) Export
+
+**Summary:**
+- Added `buildCohortTimetablesDocx` and `buildCohortGroups` in `src/features/timetable-reports/template-docx.ts` using a clean Landscape Letter noticeboard template (1 page per cohort, institutional header + crimson accent rule, cohort title/summary line with unit/session/weekly hour counts, navy time-slot header, subtle `#CBD5E1` grid borders, light empty-slot tint, shared-class partner notes, trainer + PN, venue, and footer note).
+- Groups sessions across **all** `participantCohorts` (not only owner cohort) so combined/shared classes appear accurately on every participating cohort's Word timetable.
+- Enabled `format=docx&report=cohort` (plus optional `&cohort=<nameOrCode>` for single-cohort export) in `src/app/api/timetable/reports/export/route.ts`.
+- Added the `Export editable Word` button on `Cohort timetables` in `src/features/timetable-reports/report-actions.tsx` and per-cohort `Word` download links in `src/features/timetable-reports/report-workspace.tsx`.
+- Added unit tests for shared-class expansion, single-cohort filtering, and DOCX generation in `src/tests/timetable-reports/template-docx.test.ts`.
+
+**Modified:**
+- `src/features/timetable-reports/template-docx.ts`
+- `src/app/api/timetable/reports/export/route.ts`
+- `src/features/timetable-reports/report-actions.tsx`
+- `src/features/timetable-reports/report-workspace.tsx`
+- `src/tests/timetable-reports/template-docx.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Fix Timetable Editor Missing-Sessions Unit Filter
 
 **Summary:**

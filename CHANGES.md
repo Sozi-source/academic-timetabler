@@ -1,3 +1,16 @@
+### 2026-12-22: Symmetrical Side-by-Side External Trainer Cards with Semester Badges
+
+**Summary:**
+- Flattened `/external-trainer/units` and `/external-trainer/documents` back into a single **symmetrical side-by-side grid** (`1` → centered `max-w-3xl`, `2` → balanced 2-column row, `3+` → 2/3-column grid), sorted **`Active` → `Planned` → `Closed`**.
+- Kept the clear **`SEP-DEC-26 · Active`** / **`JAN-APR-27 · Planned`** pill right inside each card header so cards stay side by side with zero wasted whitespace and no vertical semester stacking.
+
+**Modified:**
+- `src/app/external-trainer/units/page.tsx`
+- `src/app/external-trainer/documents/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Group External Trainer Units & Registers by Semester with Clear Badges
 
 **Summary:**

@@ -219,7 +219,7 @@ function detectWorkloadConflicts(
         (total, session) => {
           const rawDuration = minutes(session.endTime) - minutes(session.startTime);
           const effectiveDuration = (session.isFullDaySession || rawDuration >= 480)
-            ? 120
+            ? 360
             : rawDuration;
           return total + effectiveDuration;
         },
@@ -249,7 +249,7 @@ function detectWorkloadConflicts(
       (total, session) => {
         const rawDuration = minutes(session.endTime) - minutes(session.startTime);
         const effectiveDuration = (session.isFullDaySession || rawDuration >= 480)
-          ? 120
+          ? 360
           : rawDuration;
         return total + effectiveDuration;
       },

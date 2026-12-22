@@ -369,7 +369,7 @@ export function analyzeTrainerWorkloads({
           );
 
         const teachingMinutes = hasFullDaySession
-          ? (rawTeachingMinutes >= 480 ? rawTeachingMinutes - 480 + 120 : rawTeachingMinutes)
+          ? (rawTeachingMinutes >= 480 ? rawTeachingMinutes - 480 + 360 : rawTeachingMinutes)
           : rawTeachingMinutes;
 
         return {

@@ -718,25 +718,25 @@ export async function saveGeneratedTimetableDraftAction(
         .neq('session_duration_minutes', 120);
     }
 
-    const sessionAllocations480 = Array.from(
+    const sessionAllocationsFullDay = Array.from(
       new Set(
         preview.sessions
-          .filter((s) => s.durationMinutes >= 480)
+          .filter((s) => s.durationMinutes >= 360)
           .map((s) => s.teachingAllocationId)
           .filter((id): id is string => Boolean(id)),
       ),
     );
 
-    if (sessionAllocations480.length > 0) {
+    if (sessionAllocationsFullDay.length > 0) {
       await supabase
         .from('teaching_allocations')
         .update({
-          session_duration_minutes: 480,
+          session_duration_minutes: 360,
           is_full_day_session: true,
           updated_at: new Date().toISOString(),
         })
-        .in('id', sessionAllocations480)
-        .neq('session_duration_minutes', 480);
+        .in('id', sessionAllocationsFullDay)
+        .neq('session_duration_minutes', 360);
     }
 
     const activeAllocationsById = new Map(

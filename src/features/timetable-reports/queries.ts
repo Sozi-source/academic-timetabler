@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 
 import { formatTrainerNameAndNumber } from '@/lib/timetable/labels';
+import { computeSessionTeachingMinutes } from '@/lib/timetable/session-duration';
 import { getTimetableEditorData } from '@/features/timetable-editor/queries';
 import { createClient } from '@/lib/supabase/server';
 
@@ -10,11 +11,6 @@ import { buildTimetableReports } from './aggregation';
 import type { TimetableReportRow, TimetableReportsData } from './types';
 import type { ManualEntryOptions } from './manual-entry';
 import { formatVenueLabel } from './venue-label';
-
-function timeToMinutes(value: string) {
-  const [hours, minutes] = value.slice(0, 5).split(':').map(Number);
-  return hours * 60 + minutes;
-}
 
 export const getManualTrainerEntryOptions = cache(async (
   academicPeriodId: string,
@@ -51,10 +47,7 @@ export const getTimetableReportsData = cache(async (
     const endSlot = slotMap.get(session.endTimeSlotId);
     const startsAt = startSlot?.startsAt.slice(0, 5) ?? '00:00';
     const endsAt = endSlot?.endsAt.slice(0, 5) ?? startsAt;
-    const durationMinutes = Math.max(
-      0,
-      timeToMinutes(endsAt) - timeToMinutes(startsAt),
-    );
+    const durationMinutes = computeSessionTeachingMinutes(startsAt, endsAt);
 
     return {
       sessionId: session.id,
@@ -154,10 +147,7 @@ export const getInstitutionTrainerTimetableReportsData = cache(async (
       daySequence: row.day_sequence,
       startsAt,
       endsAt,
-      durationMinutes: Math.max(
-        0,
-        timeToMinutes(endsAt) - timeToMinutes(startsAt),
-      ),
+      durationMinutes: computeSessionTeachingMinutes(startsAt, endsAt),
       cohort: row.cohort_name,
       cohortSize: Number(row.cohort_size),
       participantCohorts: row.participant_cohorts?.length

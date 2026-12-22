@@ -1,3 +1,39 @@
+### 2026-12-22: Count Full-Day Clinical Rotations as 6 Teaching Hours (360 min)
+
+**Summary:**
+- Added shared helper `computeSessionTeachingMinutes` and `FULL_DAY_TEACHING_MINUTES = 360` (`src/lib/timetable/session-duration.ts`) so full-day sessions occupying the 3 standard 2-hour slots (`08:00–16:00`) count as **6 teaching hours (360 min)** instead of **8 wall-clock hours (480 min incl. breaks)**.
+- Updated `src/features/timetable-reports/queries.ts`, `src/app/(dashboard)/timetable/teaching-allocations/page.tsx` (previously hardcoded `2.0h`), `src/features/teaching-allocations/simple-allocation-actions.ts`, `src/features/timetable-generator/actions.ts`, `src/features/timetable-conflicts/detector.ts`, and `src/features/timetable-generator/workload.ts`.
+- Added and pushed `supabase/migrations/20261222080800_set_full_day_clinical_rotation_duration_360m.sql` to update existing `480m` / `is_full_day_session` records (`4` `unit_offerings`, `4` `teaching_allocations`, `3` `teaching_offerings`) to `360m`.
+- Added unit tests in `src/tests/timetable-reports/session-duration.test.ts`.
+
+**Added / Modified:**
+- `src/lib/timetable/session-duration.ts` (added)
+- `src/tests/timetable-reports/session-duration.test.ts` (added)
+- `supabase/migrations/20261222080800_set_full_day_clinical_rotation_duration_360m.sql` (added, pushed live)
+- `src/features/timetable-reports/queries.ts`
+- `src/app/(dashboard)/timetable/teaching-allocations/page.tsx`
+- `src/features/teaching-allocations/simple-allocation-actions.ts`
+- `src/features/timetable-generator/actions.ts`
+- `src/features/timetable-conflicts/detector.ts`
+- `src/features/timetable-generator/workload.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Schedule `DND 2105` & `DND 2106` Sessions on `JAN-APR-27`
+
+**Summary:**
+- Placed all 4 conflict-free shared sessions (`DND JAN/MAR 26` + `DNDT JAN 27`, locked) on `JAN-APR-27` (`72 → 76` sessions, `144h → 152h` grid hours), respecting all locked sessions and saved trainer availability:
+  - Moved `CND 2101` — Management of Malnutrition (draft, Milkah Wambui Kinuthia, `CND JAN/MAR 26` + `DND JAN/MAR 26`) from **Thu `14:00–16:00`** → **Mon `10:30–12:30` (LH 2)**.
+  - Placed `DND 2105` — Diet therapy II (Milkah Wambui Kinuthia): **Mon `14:00–16:00` (PT 2)** & **Thu `08:00–10:00` (PT 2)**.
+  - Placed `DND 2106` — Principles of Food Processing and Preservation (Martin Wang'ombe Wanjohi): **Thu `14:00–16:00` (Food Lab)** & **Fri `14:00–16:00` (Food Lab)**.
+
+**Added / Modified:**
+- `supabase/migrations/20261222073000_schedule_dnd_2105_2106_jan_apr_27.sql` (added, pushed live)
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Reactivate `DND 2105` & `DND 2106` Shared Allocations on `JAN-APR-27`
 
 **Summary:**

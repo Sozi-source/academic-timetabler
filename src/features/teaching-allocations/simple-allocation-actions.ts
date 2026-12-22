@@ -205,7 +205,7 @@ async function performAssignOffering(
   if (offeringRecord?.is_full_day_session) {
     const allocUpdate = {
       is_full_day_session: true,
-      session_duration_minutes: 480,
+      session_duration_minutes: 360,
       weekly_sessions: 1,
       delivery_mode: 'clinical' as const,
       fixed_working_day_id: offeringRecord.fixed_working_day_id,

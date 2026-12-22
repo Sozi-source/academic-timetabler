@@ -1,3 +1,29 @@
+### 2026-12-22: Upgrade Admin Trainer Portal View with Direct Marks Entry & PDF Sheets
+
+**Summary:**
+- Upgraded `/trainers/[id]/portal-view` (`Teaching Units` tab) so HODs/admins can inspect and act on any trainer's full portal **without logging in as the trainer**: consolidated unit cards with per-cohort rows, live **`Entry open` / `Entry locked`** badges, direct **`Enter marks` / `Open marks`** links (`/staff/units/[allocationId]/assessment/[assessmentId]/marks`), **`Workspace`** links, and **`Class` / `CAT` / `Exam` PDF** attendance sheet downloads.
+- Made tab labels visible on mobile and added a **`Trainer Access`** quick link + open-markbook count in the admin banner.
+- Added a direct **`Portal View`** button to `TrainerAccessTable` (`/trainers/access`, desktop rows and mobile cards).
+
+**Modified:**
+- `src/app/(dashboard)/trainers/[id]/portal-view/page.tsx`
+- `src/features/trainer-access/trainer-access-table.tsx`
+- `CHANGES.md`
+
+---
+
+### 2026-12-22: Fix Locked Exam Column on External Trainer Marks Page
+
+**Summary:**
+- Passed missing `trainerCatEntryOpen={population.trainerCatEntryOpen}` and `trainerExamEntryOpen={population.trainerExamEntryOpen}` props to `OnlineMarksEditor` in `src/app/external-trainer/units/[allocationId]/assessment/[assessmentId]/marks/page.tsx`.
+- Previously `trainerExamEntryOpen` defaulted to `false` inside `OnlineMarksEditor`, locking the Exam column for **all external trainers** even when Exam Entry was open (internal `/staff` trainers were unaffected because `/staff/units/[allocationId]/assessment/[assessmentId]/marks/page.tsx` already passed both props).
+
+**Modified:**
+- `src/app/external-trainer/units/[allocationId]/assessment/[assessmentId]/marks/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-22: Group External Trainer Unit Cards Across Cohorts
 
 **Summary:**

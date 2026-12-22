@@ -60,6 +60,8 @@ export default async function ExternalTrainerMarksPage({ params }: PageProps) {
       <OnlineMarksEditor
         assessmentId={population.assessmentId}
         trainerEntryOpen={population.trainerEntryOpen}
+        trainerCatEntryOpen={population.trainerCatEntryOpen}
+        trainerExamEntryOpen={population.trainerExamEntryOpen}
         workflowStatus={population.workflowStatus}
         componentSubmissions={componentSubmissions}
         allowDraftDownload

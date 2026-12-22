@@ -1,17 +1,20 @@
 import {
+  ArrowDownToLine,
   ArrowLeft,
   BookOpenCheck,
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
   Clock3,
   Eye,
   FileText,
+  KeyRound,
   MapPin,
   User,
   Users,
   UsersRound,
-  Clock,
 } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -131,8 +134,18 @@ export default async function AdminTrainerPortalViewPage({ params, searchParams 
 
   const mergedTimetable = mergeStaffTimetableSessions(timetable.sessions);
   const timetablePeriods = groupByPeriod(mergedTimetable);
+  const allocationById = new Map(
+    workspaceAllocations.map((item) => [item.allocationId, item]),
+  );
 
   const totalWeeklyHours = rawAllocations.reduce((s, a) => s + a.weeklyHours, 0);
+  const openMarksCount = workspaceAllocations.filter((a) => a.exam?.trainerEntryOpen).length;
+
+  const ATTENDANCE_SHEETS = [
+    { type: 'class', label: 'Class', fullLabel: 'Class attendance' },
+    { type: 'cat', label: 'CAT', fullLabel: 'CAT attendance' },
+    { type: 'exam', label: 'Exam', fullLabel: 'Exam attendance' },
+  ] as const;
 
   const completedSessions = attendanceHistory.filter((s) => s.status === 'completed').length;
   const cancelledSessions = attendanceHistory.filter((s) => s.status === 'cancelled').length;
@@ -154,22 +167,32 @@ export default async function AdminTrainerPortalViewPage({ params, searchParams 
         <div className="flex items-center gap-2">
           <Eye className="size-4 shrink-0 text-sky-700" aria-hidden="true" />
           <div>
-            <p className="font-bold">Admin Mode — Trainer Portal View</p>
+            <p className="font-bold">Admin Mode — Full Trainer Portal View</p>
             <p className="text-[11px] text-sky-800">
-              Viewing portal as{' '}
+              Viewing as{' '}
               <span className="font-bold">{trainer.fullName}</span>{' '}
               ({trainer.staffNumber || trainer.email || 'Staff Member'})
               {!trainer.profileId && ' · No workspace linked'}
+              {openMarksCount > 0 && ` · ${openMarksCount} markbook${openMarksCount === 1 ? '' : 's'} open`}
             </p>
           </div>
         </div>
-        <Link
-          href={`/trainers/${trainer.id}`}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sky-900 px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-sky-950 active:scale-95"
-        >
-          <ArrowLeft className="size-3.5" />
-          Staff Record
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/trainers/access"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-2.5 text-xs font-semibold text-sky-900 shadow-2xs transition hover:bg-sky-100"
+          >
+            <KeyRound className="size-3.5" />
+            Trainer Access
+          </Link>
+          <Link
+            href={`/trainers/${trainer.id}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sky-900 px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-sky-950 active:scale-95"
+          >
+            <ArrowLeft className="size-3.5" />
+            Staff Record
+          </Link>
+        </div>
       </div>
 
       {/* Header card + tab control */}
@@ -212,7 +235,7 @@ export default async function AdminTrainerPortalViewPage({ params, searchParams 
                 }`}
               >
                 <Icon className="size-3.5 shrink-0" />
-                <span className="hidden sm:inline truncate">{t.label}</span>
+                <span className="truncate">{t.label}</span>
               </Link>
             );
           })}
@@ -372,38 +395,128 @@ export default async function AdminTrainerPortalViewPage({ params, searchParams 
               description="This trainer has no allocated course units for the current term."
             />
           ) : (
-            <div className="space-y-2.5">
-              {groupedUnits.map((item) => (
-                <div
-                  key={item.primaryAllocationId || item.allocationId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">{item.unitCode}</span>
-                      <span className="min-w-0 break-words font-bold text-xs text-text-primary">{item.unitName}</span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      {item.cohortNames.map((c: string) => (
-                        <span key={c} className="rounded-md bg-surface-subtle border border-border px-2 py-0.5 text-[10.5px] font-bold text-text-secondary">{c}</span>
-                      ))}
-                      {item.cohortNames.length > 1 && <Badge variant="primary" className="text-[10px]">Combined ({item.cohortNames.length} Cohorts)</Badge>}
-                    </div>
-                  </div>
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
-                    <Badge variant={item.allocationStatus === 'active' ? 'success' : 'neutral'} className="capitalize">
-                      {item.allocationStatus}
-                    </Badge>
-                    <Link
-                      href={`/staff/units/${item.primaryAllocationId || item.allocationId}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-bold text-primary hover:bg-primary-soft transition"
-                    >
-                      <Eye className="size-3.5" />
-                      Open Workspace
-                    </Link>
-                  </div>
-                </div>
-              ))}
+            <div className="space-y-3">
+              {groupedUnits.map((item) => {
+                const cohortRows = item.allAllocationIds
+                  .map((allocId) => allocationById.get(allocId))
+                  .filter((alloc): alloc is NonNullable<typeof alloc> => Boolean(alloc));
+                const uniqueCodes = [
+                  ...new Set(cohortRows.map((row) => row.unitCode).filter(Boolean)),
+                ];
+
+                return (
+                  <article
+                    key={item.primaryAllocationId || item.allocationId}
+                    className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs"
+                  >
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-subtle/60 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-primary">
+                            {uniqueCodes.length > 0 ? uniqueCodes.join(' · ') : item.unitCode}
+                          </span>
+                          <span className="min-w-0 break-words text-xs font-bold text-text-primary sm:text-sm">
+                            {item.unitName}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {item.cohortNames.length > 1 ? (
+                          <Badge variant="primary" className="text-[10px]">
+                            {item.cohortNames.length} Cohorts
+                          </Badge>
+                        ) : null}
+                        <Badge variant={item.allocationStatus === 'active' ? 'success' : 'neutral'} className="capitalize">
+                          {item.allocationStatus}
+                        </Badge>
+                      </div>
+                    </header>
+
+                    {cohortRows.length > 0 ? (
+                      <div className="divide-y divide-border/70">
+                        {cohortRows.map((alloc) => {
+                          const isOpen = Boolean(alloc.exam?.trainerEntryOpen);
+                          const marksHref = `/staff/units/${alloc.allocationId}/assessment/${alloc.exam?.assessmentId ?? 'exam'}/marks`;
+
+                          return (
+                            <div key={alloc.allocationId} className="space-y-2.5 p-4">
+                              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-bold text-text-primary">
+                                    {alloc.cohortName}
+                                  </span>
+                                  {uniqueCodes.length > 1 ? (
+                                    <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                                      {alloc.unitCode}
+                                    </span>
+                                  ) : null}
+                                  <Badge variant={isOpen ? 'success' : 'neutral'}>
+                                    {isOpen ? 'Entry open' : 'Entry locked'}
+                                  </Badge>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Link
+                                    href={marksHref}
+                                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-primary-hover"
+                                  >
+                                    <span>{isOpen ? 'Enter marks' : 'Open marks'}</span>
+                                    <ChevronRight className="size-3.5" />
+                                  </Link>
+                                  <Link
+                                    href={`/staff/units/${alloc.allocationId}`}
+                                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-white px-2.5 text-xs font-semibold text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
+                                  >
+                                    <Eye className="size-3.5" />
+                                    Workspace
+                                  </Link>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                                  <ClipboardCheck className="size-3 text-primary" aria-hidden="true" />
+                                  PDFs
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {ATTENDANCE_SHEETS.map((sheet) => (
+                                    <a
+                                      key={sheet.type}
+                                      href={`/api/staff/units/${alloc.allocationId}/attendance-sheet/${sheet.type}?format=pdf`}
+                                      title={`Download ${sheet.fullLabel} PDF for ${alloc.cohortName}`}
+                                      className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-surface-subtle/60 px-2.5 text-[11px] font-semibold text-text-secondary transition hover:border-primary/40 hover:bg-primary-soft hover:text-primary"
+                                    >
+                                      <span>{sheet.label}</span>
+                                      <ArrowDownToLine className="size-3" aria-hidden="true" />
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {item.cohortNames.map((c: string) => (
+                            <span key={c} className="rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[10.5px] font-bold text-text-secondary">
+                              {c}
+                            </span>
+                          ))}
+                        </div>
+                        <Link
+                          href={`/staff/units/${item.primaryAllocationId || item.allocationId}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-bold text-primary transition hover:bg-primary-soft"
+                        >
+                          <Eye className="size-3.5" />
+                          Open Workspace
+                        </Link>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
         </Card>

@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Lock, Users } from 'lucide-react';
+import { CheckCircle2, Eye, Lock, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -188,6 +188,14 @@ export function TrainerAccessTable({
               ) : null}
 
               <Link
+                href={`/trainers/${record.trainerId}/portal-view?tab=units`}
+                className="inline-flex min-h-11 sm:min-h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary-soft"
+              >
+                <Eye className="size-3.5" aria-hidden="true" />
+                Portal View
+              </Link>
+
+              <Link
                 href={`/trainers/${record.trainerId}`}
                 className="inline-flex min-h-11 sm:min-h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
               >
@@ -322,8 +330,16 @@ export function TrainerAccessTable({
                 ) : null}
 
                 <Link
+                  href={`/trainers/${record.trainerId}/portal-view?tab=units`}
+                  className="ml-auto inline-flex min-h-11 sm:min-h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary-soft"
+                >
+                  <Eye className="size-3.5" aria-hidden="true" />
+                  Portal View
+                </Link>
+
+                <Link
                   href={`/trainers/${record.trainerId}`}
-                  className="ml-auto inline-flex min-h-11 sm:min-h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
+                  className="inline-flex min-h-11 sm:min-h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
                 >
                   Profile
                 </Link>

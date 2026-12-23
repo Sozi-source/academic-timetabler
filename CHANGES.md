@@ -1,3 +1,20 @@
+### 2026-12-23: Fix Multi-Week Sub-Module Repetition & Factor Theory Hours Only
+
+**Summary:**
+- Fixed a bug in `assignSubModulesToTeachingWeeks` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`) where a sub-module spanning multiple weeks (e.g. `26.2.04 Lipids` across `W7` and `W8`) duplicated the entire sub-module's sub-topics, objectives, and full hours on every assigned week.
+- Added `sliceEvenly`, `splitHoursEvenly`, and `sliceSubModuleForPart` so multi-week sub-modules partition their content items, objectives, and hours into contiguous non-overlapping slices across Course Outlines, Schemes of Work, and Record of Work sessions.
+- Switched allocation weighting (proportional by `theoryHours / assignedWeeks`), packing, Course Outline row hours, header `totalNominalHours`, and Scheme of Work remarks to factor **theory hours only** (`sm.theoryHours`), falling back to `totalHours` / `context.weeklyHours` only when a unit carries no theory hours (e.g. attachment/practical-only units).
+- Updated `buildCourseOutlineFromSyllabus` so sliced weeks with `0` integer theory hours don't silently revert to `context.weeklyHours` when the unit carries theory hours.
+- Added regression test in `src/tests/authoritative-syllabus-generators.test.ts` verifying zero duplicated headings, proportional theory-hour week allocation, and exact summed theory hours (`Theory: 1h` on `W1`, `totalSm1Hours === 2`, `totalSm2Hours === 6`).
+
+**Modified:**
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `.gitignore` (ignored local `Curriculum/` raw scans directory)
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Legacy Curriculum Cleanup & Hardened Clear-Documents Flow
 
 **Summary:**

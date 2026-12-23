@@ -122,7 +122,7 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     expect(w1?.specificLearningOutcomes).toContain('identify common equipment in biochemistry laboratory');
     expect(w1?.resourcesAndReferences).toContain('Lehninger Principles of Biochemistry');
     expect(w1?.learningActivities).toContain('Practical work');
-    expect(w1?.assessmentAndRemarks).toContain('T: 2h · P: 2h · Total: 4h');
+    expect(w1?.assessmentAndRemarks).toContain('Theory: 1h');
   });
 
   it('emits deterministic 1:1 Record of Work session keys for theory, practical, CAT, and exam', () => {
@@ -147,5 +147,33 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     };
     const outline = buildCourseOutlineFromSyllabus(sampleHeader, incomplete);
     expect(outline.notReadyMessage).toContain('21');
+  });
+
+  it('partitions multi-week sub-modules without repeating bullets or duplicating hours', () => {
+    const outline = buildCourseOutlineFromSyllabus(sampleHeader, sampleSyllabus, {
+      catWeek: 8,
+      examWeek: 14,
+      catRemarks: 'CAT',
+      examRemarks: 'End of Term Examination',
+    });
+
+    // sampleSyllabus has 2 sub-modules across 12 teaching weeks -> sm-2 (6h theory) spans multiple weeks
+    const sm2Rows = outline.weeklySchedule.filter((w) => w.topicTitle.includes('Carbohydrates'));
+    expect(sm2Rows.length).toBeGreaterThan(1);
+
+    const sm1Rows = outline.weeklySchedule.filter((w) => w.topicTitle.includes('Introduction to Biochemistry'));
+    const totalSm1Hours = sm1Rows.reduce((sum, r) => sum + r.hours, 0);
+    expect(totalSm1Hours).toBe(2);
+
+    const totalSm2Hours = sm2Rows.reduce((sum, r) => sum + r.hours, 0);
+    expect(totalSm2Hours).toBe(6);
+
+    // Proportional allocation gives 6h sub-module more weeks than 2h sub-module
+    expect(sm2Rows.length).toBeGreaterThan(sm1Rows.length);
+
+    // No bullet heading should repeat verbatim across consecutive sliced rows
+    const allSubTopics = sm2Rows.flatMap((r) => r.subTopics);
+    expect(allSubTopics.filter((t) => t === 'Classification of carbohydrates').length).toBe(1);
+    expect(allSubTopics.filter((t) => t === 'Qualitative tests for carbohydrates').length).toBe(1);
   });
 });

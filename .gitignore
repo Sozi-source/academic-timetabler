@@ -50,3 +50,6 @@ venv/
 *.tgz
 *.rar
 *.7z
+
+# Raw curriculum scan images & extracted local artifacts (kept locally, not in Git)
+Curriculum/

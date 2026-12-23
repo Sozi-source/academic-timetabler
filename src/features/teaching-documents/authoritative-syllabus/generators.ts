@@ -65,9 +65,79 @@ function cleanTeachingWeeks(
   return { teachingWeeks, assessmentWeeks };
 }
 
+function sliceEvenly<T>(items: T[], parts: number, partIndex: number): T[] {
+  if (parts <= 1 || items.length === 0) return items;
+  if (items.length <= parts) {
+    // Give 1 item per part while available; avoid crashing on extra parts
+    return partIndex < items.length ? [items[partIndex]] : [];
+  }
+  const base = Math.floor(items.length / parts);
+  const rem = items.length % parts;
+  const start = partIndex * base + Math.min(partIndex, rem);
+  const size = base + (partIndex < rem ? 1 : 0);
+  return items.slice(start, start + size);
+}
+
+function splitHoursEvenly(total: number, parts: number, partIndex: number): number {
+  if (parts <= 1 || total <= 0) return total;
+  const base = Math.floor(total / parts);
+  const rem = total % parts;
+  return base + (partIndex < rem ? 1 : 0);
+}
+
+function sliceSubModuleForPart(
+  sm: SyllabusSubModule,
+  partIndex: number,
+  totalParts: number,
+): SyllabusSubModule {
+  if (totalParts <= 1) return sm;
+
+  const theoryHours = splitHoursEvenly(sm.theoryHours, totalParts, partIndex);
+  const practicalHours = splitHoursEvenly(sm.practicalHours, totalParts, partIndex);
+  const rawTotal = sm.theoryHours > 0 ? sm.theoryHours : sm.totalHours;
+  const totalHours = splitHoursEvenly(rawTotal, totalParts, partIndex);
+
+  const theoryContent = sm.theoryContent.length >= totalParts
+    ? sliceEvenly(sm.theoryContent, totalParts, partIndex)
+    : partIndex === 0
+      ? sm.theoryContent
+      : [];
+  const practicalContent = sm.practicalContent.length >= totalParts
+    ? sliceEvenly(sm.practicalContent, totalParts, partIndex)
+    : partIndex === totalParts - 1
+      ? sm.practicalContent
+      : [];
+  const summaryContentItems = sliceEvenly(sm.summaryContentItems, totalParts, partIndex);
+
+  // Split objectives across parts when possible; keep shared single objective if fewer than parts
+  const theoryObjectives = sm.theoryObjectives.length >= totalParts
+    ? sliceEvenly(sm.theoryObjectives, totalParts, partIndex)
+    : sm.theoryObjectives;
+  const practicalObjectives = sm.practicalObjectives.length >= totalParts
+    ? sliceEvenly(sm.practicalObjectives, totalParts, partIndex)
+    : sm.practicalObjectives;
+
+  return {
+    ...sm,
+    theoryHours,
+    practicalHours,
+    totalHours,
+    theoryContent,
+    practicalContent,
+    summaryContentItems,
+    theoryObjectives,
+    practicalObjectives,
+  };
+}
+
 /**
  * Distribute ordered verbatim sub-modules evenly/proportionally across teaching weeks
- * weighted by each sub-module's real total hours (theory + practical).
+ * weighted by each sub-module's theory hours (falling back to total hours only when
+ * no sub-module carries theory hours).
+ *
+ * When a sub-module spans multiple weeks (N < T), its content, objectives, and
+ * hours are partitioned into contiguous, non-overlapping weekly slices so topics
+ * and hours NEVER duplicate across consecutive weeks.
  */
 function assignSubModulesToTeachingWeeks(
   subModules: SyllabusSubModule[],
@@ -87,30 +157,43 @@ function assignSubModulesToTeachingWeeks(
     return result;
   }
 
+  const useTheoryOnly = subModules.some((sm) => sm.theoryHours > 0);
+
   if (N < T) {
-    // Allocate >= 1 week per sub-module; assign extra weeks to sub-modules with most hours
+    // Allocate >= 1 week per sub-module; assign extra weeks proportionally by theory hours
     const alloc = new Array<number>(N).fill(1);
+    const weights = subModules.map((sm) =>
+      useTheoryOnly ? sm.theoryHours : sm.totalHours || 1,
+    );
     let remaining = T - N;
-    const priority = subModules
-      .map((sm, idx) => ({ idx, hours: sm.totalHours || sm.theoryHours + sm.practicalHours || 1 }))
-      .sort((a, b) => b.hours - a.hours || a.idx - b.idx);
-    let ptr = 0;
     while (remaining > 0) {
-      alloc[priority[ptr % priority.length].idx] += 1;
+      let bestIdx = 0;
+      for (let i = 1; i < N; i++) {
+        const bestRatio = weights[bestIdx] / alloc[bestIdx];
+        const currRatio = weights[i] / alloc[i];
+        if (currRatio > bestRatio || (currRatio === bestRatio && weights[i] > weights[bestIdx])) {
+          bestIdx = i;
+        }
+      }
+      alloc[bestIdx] += 1;
       remaining -= 1;
-      ptr += 1;
     }
     let weekPtr = 0;
     for (let i = 0; i < N; i++) {
-      for (let k = 0; k < alloc[i]; k++) {
-        result.get(teachingWeeks[weekPtr++])!.push(subModules[i]);
+      const parts = alloc[i];
+      for (let k = 0; k < parts; k++) {
+        result.get(teachingWeeks[weekPtr++])!.push(
+          sliceSubModuleForPart(subModules[i], k, parts),
+        );
       }
     }
     return result;
   }
 
-  // N > T: pack contiguous sub-modules proportionally by cumulative hours
-  const weights = subModules.map((sm) => Math.max(1, sm.totalHours || sm.theoryHours + sm.practicalHours || 1));
+  // N > T: pack contiguous sub-modules proportionally by cumulative theory hours
+  const weights = subModules.map((sm) =>
+    Math.max(1, useTheoryOnly ? sm.theoryHours : sm.totalHours || 1),
+  );
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   let cumWeight = 0;
   let wIdx = 0;
@@ -191,7 +274,8 @@ export function buildCourseOutlineFromSyllabus(
       .map((sm) => `${sm.code} ${sm.title}`.trim())
       .join(' & ');
 
-    // Prefer verbatim theory/practice content headings; fall back to printed summary table items
+    // If theory+practical headings were both empty (e.g. a multi-week slice whose
+    // items landed solely in summaryContentItems), fall back to summaryContentItems.
     const subTopics = uniqueStrings(
       assigned.map((sm) => {
         const tc = sm.theoryContent.map((c) => c.heading).filter(Boolean);
@@ -202,7 +286,7 @@ export function buildCourseOutlineFromSyllabus(
     );
 
     const hours = assigned.reduce(
-      (sum, sm) => sum + (sm.totalHours || sm.theoryHours + sm.practicalHours),
+      (sum, sm) => sum + sm.theoryHours,
       0,
     );
 
@@ -210,13 +294,13 @@ export function buildCourseOutlineFromSyllabus(
       weekNumber: w,
       topicTitle,
       subTopics,
-      hours: assigned.length > 1 || hours === 0 ? context.weeklyHours : hours,
+      hours: syllabus.theoryHours === 0 ? context.weeklyHours : hours,
     });
   }
 
   const effectiveHeader: TVETDocumentHeaderContext = {
     ...context,
-    totalNominalHours: syllabus.nominalHours || context.totalNominalHours,
+    totalNominalHours: syllabus.theoryHours || syllabus.nominalHours || context.totalNominalHours,
   };
 
   const assessmentSummary = [
@@ -438,8 +522,7 @@ export function buildSchemeOfWorkFromSyllabus(
     ];
 
     const tHrs = assigned.reduce((s, sm) => s + sm.theoryHours, 0);
-    const pHrs = assigned.reduce((s, sm) => s + sm.practicalHours, 0);
-    const hoursTag = tHrs + pHrs > 0 ? `T: ${tHrs}h · P: ${pHrs}h · Total: ${tHrs + pHrs}h` : '';
+    const hoursTag = tHrs > 0 ? `Theory: ${tHrs}h` : '';
     const evalLine = syllabus.suggestedEvaluationMethods.length > 0
       ? syllabus.suggestedEvaluationMethods.join(' · ')
       : '';
@@ -459,7 +542,7 @@ export function buildSchemeOfWorkFromSyllabus(
   return {
     header: {
       ...context,
-      totalNominalHours: syllabus.nominalHours || context.totalNominalHours,
+      totalNominalHours: syllabus.theoryHours || syllabus.nominalHours || context.totalNominalHours,
     },
     isAvailable: syllabus.subModules.length > 0,
     notReadyMessage: buildSourceWarning(syllabus),

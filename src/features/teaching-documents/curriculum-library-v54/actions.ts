@@ -301,18 +301,35 @@ export async function deleteCurriculumDocumentV54(
 
 export async function clearAllGeneratedCurriculumDocumentsAction() {
   await requireHodAccess();
-  const supabase = await createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const admin = createAdminClient();
+
+  const { data: docs } = await admin
+    .from('teaching_documents')
+    .select('id')
+    .in('document_type', ['course_outline', 'scheme_of_work', 'record_of_work', 'lesson_plan']);
+  const docIds = (docs ?? []).map((d) => d.id);
+
+  if (docIds.length > 0) {
+    await Promise.allSettled([
+      admin.from('student_document_download_events').delete().in('document_id', docIds),
+      admin.from('teaching_document_reviews').delete().in('document_id', docIds),
+      admin.from('teaching_document_submissions').delete().in('document_id', docIds),
+      admin.from('teaching_document_revisions').delete().in('document_id', docIds),
+    ]);
+    await admin.from('teaching_documents').delete().in('id', docIds);
+  }
 
   await Promise.allSettled([
-    (supabase as any).from('curriculum_document_versions').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('curriculum_content_import_batches').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('trainer_teaching_document_versions').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('teaching_documents').delete().in('document_type', ['course_outline', 'scheme_of_work', 'lesson_plan']),
-    (supabase as any).from('curriculum_unit_mappings').delete().neq('unit_id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('curriculum_weeks').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('curriculum_learning_outcomes').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('curriculum_references').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
-    (supabase as any).from('curriculum_families').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_document_versions').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_content_import_batches').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('trainer_teaching_document_versions').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_unit_mappings').delete().neq('unit_id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_weeks').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_learning_outcomes').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_references').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('curriculum_families').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    admin.from('teaching_document_templates').delete().like('storage_path', 'curriculum/%.json'),
   ]);
 
   revalidatePath('/teaching-documents/curriculum');

@@ -1,39 +1,58 @@
 import { notFound } from 'next/navigation';
 import { requireTrainerAccess } from '@/features/auth/authorization';
 import { getDocumentHeaderContext } from '@/features/teaching-documents/record-of-work-actions';
-import { getApprovedCurriculumForUnitCode } from '@/features/teaching-documents/curriculum-content/queries';
+import { getAuthoritativeSyllabusForAllocation } from '@/features/teaching-documents/authoritative-syllabus/queries';
+import { buildSchemeOfWorkFromSyllabus } from '@/features/teaching-documents/authoritative-syllabus/generators';
 import { getAssessmentMilestones } from '@/features/teaching-documents/assessment-milestones';
-import { generateTVETSchemeOfWork } from '@/features/teaching-documents/tvet-standards';
 import { TVETDocumentViewer } from '@/features/teaching-documents/tvet-document-viewer';
 import { getTeachingDocumentAllocationStatus } from '@/features/teaching-documents/trainer-submission-actions';
 
 interface PageProps { params: Promise<{ allocationId: string }>; }
 
 export default async function TVETSchemeOfWorkPage({ params }: PageProps) {
-  const profile = await requireTrainerAccess();
-  const canEditCurriculum = profile.role === 'hod' || profile.role === 'system_admin';
+  await requireTrainerAccess();
   const { allocationId } = await params;
   const header = await getDocumentHeaderContext(allocationId);
   if (!header) notFound();
 
-  const [curriculum, milestones, initialStatus] = await Promise.all([
-    getApprovedCurriculumForUnitCode(header.unitCode, header.unitName, 'scheme_of_work'),
+  const [lookup, milestones, initialStatus] = await Promise.all([
+    getAuthoritativeSyllabusForAllocation(allocationId),
     getAssessmentMilestones(header.academicPeriodId ?? undefined),
     getTeachingDocumentAllocationStatus(allocationId, 'scheme_of_work'),
   ]);
 
-  if (!curriculum) {
-    return <div className="rounded-xl border border-border bg-surface p-6 text-sm text-text-muted">Curriculum content is not configured for this unit.</div>;
+  if (!lookup.syllabus) {
+    const isNonTeaching = lookup.status === 'non_teaching';
+    return (
+      <div
+        className={
+          isNonTeaching
+            ? 'rounded-xl border border-slate-200 bg-slate-50 p-6 text-sm text-slate-700'
+            : 'rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900'
+        }
+      >
+        <p className="font-semibold">
+          {isNonTeaching
+            ? 'Non-teaching unit — no Scheme of Work required'
+            : 'Syllabus pending — Scheme of Work not yet available'}
+        </p>
+        <p className="mt-1">
+          {lookup.reason ||
+            `${header.unitCode} (${header.unitName}) is not yet linked to an approved KNEC syllabus unit.`}
+        </p>
+      </div>
+    );
   }
-  const schemeOfWork = generateTVETSchemeOfWork(header, curriculum, milestones);
+
+  const schemeOfWork = buildSchemeOfWorkFromSyllabus(header, lookup.syllabus, milestones);
+  // Regulator-approved syllabus documents are read-only for trainers (no editing).
   return (
     <TVETDocumentViewer
       type="scheme_of_work"
       allocationId={allocationId}
       schemeOfWork={schemeOfWork}
       initialStatus={initialStatus}
-      canEditCurriculum={canEditCurriculum}
+      canEditCurriculum={false}
     />
   );
 }
-

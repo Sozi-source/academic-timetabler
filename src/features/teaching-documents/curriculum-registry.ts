@@ -29,39 +29,11 @@ export function normalizeUnitCodeKey(code: string): string {
 
 /**
  * Dynamic TVET Standard Curriculum Registry
- * Populated dynamically from uploaded workbooks, import batches, and database records.
+ * Legacy in-memory cache retained only for upload-preview compatibility.
+ * Production documents resolve exclusively from Supabase `syllabus_units` via
+ * `src/features/teaching-documents/authoritative-syllabus/`.
  */
-export const TVET_CURRICULUM_REGISTRY: Record<string, UnitCurriculumDefinition> = {
-  cnd1101: {
-    unitCode: 'CND 1101',
-    unitName: 'Human Anatomy and Physiology',
-    unitDescription: 'Comprehensive study of human cellular biology, organ systems, physiological regulation and anatomical relationships.',
-    overallCompetency: 'Apply anatomical and physiological principles in clinical nutrition assessment and dietary management.',
-    learningOutcomes: [
-      'Explain cellular organization and fundamental tissue classification.',
-      'Analyze the structure and function of the cardiovascular and respiratory systems.',
-      'Describe the digestive system and nutrient absorption mechanisms.',
-    ],
-    weeklySchedule: [
-      { weekNumber: 1, topicTitle: 'Cellular Biology & Cell Physiology', subTopics: ['Cell structure', 'Organelles', 'Membrane transport'] },
-      { weekNumber: 2, topicTitle: 'Epithelial, Connective & Muscular Tissues', subTopics: ['Tissue types', 'Histology', 'Functional integration'] },
-      { weekNumber: 3, topicTitle: 'Cardiovascular System & Hemodynamics', subTopics: ['Heart anatomy', 'Blood vessels', 'Systemic circulation'] },
-      { weekNumber: 4, topicTitle: 'Blood Components & Immune Mechanisms', subTopics: ['Erythrocytes', 'Leukocytes', 'Coagulation cascade'] },
-      { weekNumber: 5, topicTitle: 'Continuous Assessment 1 (RAT 1)', subTopics: ['Assessment covering Weeks 1 to 4'] },
-      { weekNumber: 6, topicTitle: 'Respiratory System & Gas Exchange', subTopics: ['Upper and lower tract', 'Pulmonary ventilation', 'Gas transport'] },
-      { weekNumber: 7, topicTitle: 'Digestive System & Gastrointestinal Tract', subTopics: ['GI tract anatomy', 'Accessory digestive organs', 'Enzymatic digestion'] },
-      { weekNumber: 8, topicTitle: 'Mid-Term CAT (Official Examination)', subTopics: ['Comprehensive evaluation of Weeks 1 to 7'] },
-      { weekNumber: 9, topicTitle: 'Renal System & Fluid Electrolyte Balance', subTopics: ['Nephron physiology', 'Urine formation', 'Acid-base regulation'] },
-      { weekNumber: 10, topicTitle: 'Endocrine Regulation & Hormonal Control', subTopics: ['Pituitary axis', 'Thyroid and pancreas', 'Metabolic hormones'] },
-      { weekNumber: 11, topicTitle: 'Nervous System & Neurotransmission', subTopics: ['Central and peripheral NS', 'Action potentials', 'Synaptic transmission'] },
-      { weekNumber: 12, topicTitle: 'Reproductive System & Embryology', subTopics: ['Male and female reproductive anatomy', 'Gametogenesis'] },
-      { weekNumber: 13, topicTitle: 'Comprehensive Syllabus Revision & Tutorial Clinic', subTopics: ['Remediation and past paper analysis'] },
-      { weekNumber: 14, topicTitle: 'Final Summative Examination', subTopics: ['Institutional TVET final theory and practical exams'] },
-    ],
-    references: ['Ross & Wilson Anatomy and Physiology in Health and Illness (13th Edition)'],
-    instructionalEquipment: ['Anatomical charts and models', 'Laboratory microscopes and prepared slides'],
-  },
-};
+export const TVET_CURRICULUM_REGISTRY: Record<string, UnitCurriculumDefinition> = {};
 
 /**
  * Finds a unit curriculum definition by matching code or name.

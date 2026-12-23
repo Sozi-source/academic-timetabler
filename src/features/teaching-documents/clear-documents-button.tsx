@@ -39,9 +39,9 @@ export function ClearDocumentsButton() {
       <ConfirmDialog
         open={confirmOpen}
         variant="danger"
-        title="Clear all curriculum documents?"
-        description="This will clear all generated curriculum documents and staged batches, resetting the curriculum library."
-        confirmLabel="Clear Documents"
+        title="Clear legacy staged documents?"
+        description="This clears legacy generated curriculum documents and staged upload batches while preserving the authoritative KNEC syllabus registry."
+        confirmLabel="Clear Legacy Docs"
         pending={isPending}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => void handleClear()}

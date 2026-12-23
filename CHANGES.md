@@ -1,3 +1,101 @@
+### 2026-12-23: Legacy Curriculum Cleanup & Hardened Clear-Documents Flow
+
+**Summary:**
+- Removed the dead `loadPersistedUnitCurriculum` preload from `getDocumentHeaderContext` and upgraded `generateRecordOfWorkFromSchemeAction` to pull directly from `authoritative-syllabus/` in `src/features/teaching-documents/record-of-work-actions.ts`.
+- Hardened both `POST /api/curriculum/clear-all` and `clearAllGeneratedCurriculumDocumentsAction` to delete dependent workflow child tables (`student_document_download_events`, `teaching_document_reviews`, `teaching_document_submissions`, `teaching_document_revisions`) before `teaching_documents`, while strictly preserving the authoritative `syllabus_*` registry tables.
+- Updated `ClearDocumentsButton` confirmation text to reflect that it clears legacy staged records only.
+- Cleared the hardcoded inline `cnd1101` stub from `src/features/teaching-documents/curriculum-registry.ts`.
+- Updated `src/tests/food-science-resolution.test.ts` to assert live `unit_syllabus_links` behavior (`CHN 1301` → `16.1.0 Diet Therapy I`; Certificate-only `CHN 1202`/`CND 2106` explicitly unlinked until Certificate syllabus upload).
+
+**Modified:**
+- `src/features/teaching-documents/record-of-work-actions.ts`
+- `src/app/api/curriculum/clear-all/route.ts`
+- `src/features/teaching-documents/curriculum-library-v54/actions.ts`
+- `src/features/teaching-documents/clear-documents-button.tsx`
+- `src/features/teaching-documents/curriculum-registry.ts`
+- `src/tests/food-science-resolution.test.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-23: Interactive HOD Syllabus Registry, Viewer Source Warnings & RoW Syllabus Binding
+
+**Summary:**
+- Bound online **Record of Work** occurrences and submitted rows directly to `syllabus_unit_id` and deterministic `scheme_row_key` across `record-of-work-online/{types,queries,actions}.ts`.
+- Added inline **`Source syllabus notice`** banner inside `TVETDocumentViewer` (`src/features/teaching-documents/tvet-document-viewer.tsx`) so `incomplete_source` / `ocr_verify_required` flags remain visible even when a document is ready to view/export.
+- Upgraded `/teaching-documents/curriculum` with an interactive **`SyllabusRegistryClient`** (`search`, status filter pills: `All`, `Linked`, `Pending source`, `Source flags`, `Non-teaching`, read-only **`View`** verbatim KNEC syllabus modal, and HOD **`Link / Change / Unlink`** dialog with optional `sub_module_codes` slice).
+- Completed live 5-unit quality audit across `DND 1202` (`16.1.0`), `CND 1201` (`3.1.0`), `CND 1106` (`8.1.0` Chemistry slice), `DHN 2304` (`26.2.0`), and `DHN 3101` (`35.3.0` Communicable slice).
+
+**Added / Modified:**
+- `src/features/teaching-documents/authoritative-syllabus/actions.ts` (added)
+- `src/features/teaching-documents/authoritative-syllabus/syllabus-registry-client.tsx` (added)
+- `src/app/(dashboard)/teaching-documents/curriculum/page.tsx`
+- `src/features/teaching-documents/tvet-document-viewer.tsx`
+- `src/features/teaching-documents/record-of-work-online/types.ts`
+- `src/features/teaching-documents/record-of-work-online/queries.ts`
+- `src/features/teaching-documents/record-of-work-online/actions.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-23: Link Biochemistry II to 26.2.0 & Mark Clinical Rotation Non-Teaching
+
+**Summary:**
+- Linked the `biochemistry ii` equivalence group (`DHN 2304`, `DND 3106`, `DNDT 1207`) to **`26.2.0 Basic Biochemistry`** (renamed/aligned to **Nutritional Biochemistry**) in `scripts/seed-diploma-syllabus.mjs` and re-seeded idempotently (`52` equivalence groups + `1` standalone = **`53`** explicit links).
+- Recognized `category = 'clinical'` (`Clinical Rotation`: `CHN 1308`, `CND 2103`, `DHN 1306`, `DND 2103`) as **`non_teaching`** across `authoritative-syllabus/{types,queries}.ts`, `/teaching-documents/curriculum`, and the staff Course Outline / Scheme of Work pages — showing a calm neutral **`Non-teaching`** badge and excluding them from `Pending source` counts.
+- Remaining **8** pending groups (`agricultural production` + 7 Certificate-only units) stay cleanly marked `pending_syllabus_source` until their curricula are supplied.
+
+**Modified:**
+- `scripts/seed-diploma-syllabus.mjs`
+- `src/features/teaching-documents/authoritative-syllabus/types.ts`
+- `src/features/teaching-documents/authoritative-syllabus/queries.ts`
+- `src/app/(dashboard)/teaching-documents/curriculum/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/course-outline/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/scheme-of-work/page.tsx`
+- `CHANGES.md`
+
+---
+
+### 2026-12-23: Authoritative Verbatim Syllabus Engine V2, Legacy Purge & Shared Unit Linking
+
+**Summary:**
+- Replaced the competing 6-layer curriculum fallback chain and regex-synthesized Course Outline / Scheme of Work / Record of Work pipeline with a single normalized, multi-department-isolated database source of truth derived directly from the extracted KNEC **Diploma in Nutrition and Dietetics** curriculum (`Curriculum/extracted/parsed-diploma-syllabus.json`).
+- **Migrations applied live**:
+  - `20261223143000_authoritative_syllabus_engine_v2.sql` — created `syllabus_documents`, `syllabus_units`, `syllabus_sub_modules`, and `unit_syllabus_links` (explicit FK linking via `unit_equivalence_groups` or direct `unit_id`, supporting optional `sub_module_codes` slices for split KNEC units like `8.1.0 Physical Science` Chemistry/Physics and `35.3.0 Communicable & Non-Communicable Diseases`), plus `syllabus_unit_id` / `scheme_row_key` columns on `record_of_work_entries`.
+  - `20261223143500_purge_legacy_teaching_documents.sql` — purged legacy `record_of_work_entries` (345), `teaching_documents` (81 + dependent workflow rows), `curriculum_document_versions` (84), `curriculum_content_import_batches` (2), and any JSON-in-filename template rows while preserving the 3 institutional DOCX template shells, `units`, `unit_equivalence_groups`, `unit_equivalence_members`, `teaching_allocations`, timetables, attendance, and marks.
+- **Verbatim seed (`scripts/seed-diploma-syllabus.mjs`)**: idempotently seeded **1** `syllabus_document`, **43** `syllabus_units` (preserving `missing_pages`/`ocr_pages` source flags), **469** verbatim `syllabus_sub_modules` (exact T/P hours, C, `T0`/`T1..Tn`, `P0`/`P1..Pn`), and **52** explicit `unit_syllabus_links` (**51** shared Diploma/Certificate equivalence groups + standalone `DND 3301`), leaving 10 non-Diploma / pending groups explicitly unlinked (`pending_syllabus_source`).
+- **Zero-synthesis generators & read-only trainer policy**:
+  - Added `src/features/teaching-documents/authoritative-syllabus/{types,queries,generators}.ts`.
+  - Course Outlines and Schemes of Work are now BOTH derived deterministically from `syllabus_units` + `syllabus_sub_modules` + term `assessment_milestones` (preserving real textbooks, activities, evaluation methods, `T0`/`P0` objectives, and `T/P/Total` hours).
+  - Record of Work online occurrences now bind 1:1 to derived `DerivedSchemeSession` rows (removed regex objective synthesis, hardcoded Biochemistry II read-time patching, and silent background `UPDATE`s).
+  - Wired all 5 production document paths to the authoritative engine and locked `canEditCurriculum={false}` on trainer views.
+  - Upgraded `/teaching-documents/curriculum` to display the **Authoritative Syllabus Registry** with KPI counts, equivalence group links, sub-module slices, and source-completeness badges.
+- Added unit tests in `src/tests/authoritative-syllabus-generators.test.ts` (4/4 passing) and verified full `npm run check` (`typecheck && lint && build` passed with exit code 0).
+
+**Added / Modified:**
+- `supabase/migrations/20261223143000_authoritative_syllabus_engine_v2.sql` (added)
+- `supabase/migrations/20261223143500_purge_legacy_teaching_documents.sql` (added)
+- `scripts/seed-diploma-syllabus.mjs` (added)
+- `src/features/teaching-documents/authoritative-syllabus/types.ts` (added)
+- `src/features/teaching-documents/authoritative-syllabus/queries.ts` (added)
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts` (added)
+- `src/app/(staff)/staff/units/[allocationId]/documents/course-outline/page.tsx`
+- `src/app/(staff)/staff/units/[allocationId]/documents/scheme-of-work/page.tsx`
+- `src/app/api/teaching-documents/export-word/route.ts`
+- `src/features/teaching-documents/trainer-submission-actions.ts`
+- `src/features/teaching-documents/qa-export.ts`
+- `src/features/teaching-documents/record-of-work-online/queries.ts`
+- `src/app/(dashboard)/teaching-documents/curriculum/page.tsx`
+- `src/tests/authoritative-syllabus-generators.test.ts` (added)
+- `CHANGES.md`
+
+**Manual Follow-up:**
+- Supply scans for the 16 missing pages of the Diploma curriculum when available to clear `incomplete_source` flags.
+- Spot-check OCR-flagged units `22.2.0` (pp. 237–247) and `25.2.0` (pp. 267–281) against the physical curriculum.
+- Upload the Certificate-specific curriculum later and link the remaining 10 pending equivalence groups (`agricultural production`, `applied biological sciences`, `biochemistry ii`, `clinical rotation`, `community diagnosis and mobilization`, `demonstration techniques`, `food science`, `introduction to nutrition care process`, `management of malnutrition`, `nutrition for vulnerable groups`).
+
+---
+
 ### 2026-12-22: Remove Redundant CAT / Draft Marksheet Download Buttons
 
 **Summary:**

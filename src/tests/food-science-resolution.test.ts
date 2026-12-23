@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
 
 const envFile = fs.readFileSync('.env.local', 'utf8');
 for (const line of envFile.split('\n')) {
@@ -12,40 +13,64 @@ for (const line of envFile.split('\n')) {
   }
 }
 
-import { getApprovedCurriculumForUnitCode } from '@/features/teaching-documents/curriculum-content/queries';
-import { findCanonicalCurriculum } from '@/features/teaching-documents/curriculum-registry';
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false } },
+);
 
-describe('Food Science and Diet Therapy Curriculum Resolution', { timeout: 60000 }, () => {
-  it('resolves authentic Food Science course outline for CHN 1202', async () => {
-    const doc = await getApprovedCurriculumForUnitCode('CHN 1202', 'Food Science', 'course_outline');
-    expect(doc.isAvailable).toBe(true);
-    expect(doc.weeklySchedule).toBeDefined();
-    expect(doc.weeklySchedule!.length).toBeGreaterThanOrEqual(11);
-    expect(doc.weeklySchedule![0].topicTitle).toContain('Introduction to Food Science');
-    expect(doc.weeklySchedule![1].topicTitle).toContain('Principles of Food Processing and Preservation');
+async function resolveLinkForCode(code: string) {
+  const { data: unit } = await supabase
+    .from('units')
+    .select('id, code, name')
+    .eq('code', code)
+    .single();
+  if (!unit) return null;
+
+  const { data: member } = await supabase
+    .from('unit_equivalence_members')
+    .select('equivalence_group_id')
+    .eq('unit_id', unit.id)
+    .eq('status', 'approved')
+    .maybeSingle();
+
+  const { data: link } = member?.equivalence_group_id
+    ? await supabase
+        .from('unit_syllabus_links')
+        .select('syllabus_unit_id, status')
+        .eq('equivalence_group_id', member.equivalence_group_id)
+        .eq('status', 'approved')
+        .maybeSingle()
+    : { data: null };
+
+  if (!link) return { unit, syllabus: null };
+
+  const { data: syl } = await supabase
+    .from('syllabus_units')
+    .select('syllabus_code, title')
+    .eq('id', link.syllabus_unit_id)
+    .single();
+
+  return { unit, syllabus: syl };
+}
+
+describe('Authoritative Syllabus Resolution — Food Science vs Diet Therapy', { timeout: 60000 }, () => {
+  it('leaves Certificate-only Food Science (CHN 1202) explicitly unlinked until Certificate syllabus is uploaded', async () => {
+    const result = await resolveLinkForCode('CHN 1202');
+    expect(result?.unit.name).toContain('Food Science');
+    expect(result?.syllabus).toBeNull();
   });
 
-  it('resolves authentic Food Science course outline for CND 2106', async () => {
-    const doc = await getApprovedCurriculumForUnitCode('CND 2106', 'Food Science', 'course_outline');
-    expect(doc.isAvailable).toBe(true);
-    expect(doc.weeklySchedule).toBeDefined();
-    expect(doc.weeklySchedule!.length).toBeGreaterThanOrEqual(11);
-    expect(doc.weeklySchedule![0].topicTitle).toContain('Introduction to Food Science');
+  it('leaves Certificate-only Food Science (CND 2106) explicitly unlinked until Certificate syllabus is uploaded', async () => {
+    const result = await resolveLinkForCode('CND 2106');
+    expect(result?.unit.name).toContain('Food Science');
+    expect(result?.syllabus).toBeNull();
   });
 
-  it('resolves authentic Diet Therapy Theory for CHN 1301 without Food Science contamination', async () => {
-    const doc = await getApprovedCurriculumForUnitCode('CHN 1301', 'Diet Therapy Theory', 'course_outline');
-    expect(doc.isAvailable).toBe(true);
-    expect(doc.weeklySchedule).toBeDefined();
-    expect(doc.weeklySchedule![0].topicTitle).not.toContain('Food Science');
-    expect(doc.weeklySchedule![0].topicTitle.toLowerCase()).toContain('diet');
-  });
-
-  it('canonical curriculum for food_science contains authentic department topics', () => {
-    const canonical = findCanonicalCurriculum('CHN 1202', 'Food Science');
-    expect(canonical).toBeDefined();
-    expect(canonical?.weeklySchedule[0].topicTitle).toBe('Introduction to Food Science');
-    expect(canonical?.weeklySchedule[1].topicTitle).toBe('Principles of Food Processing and Preservation');
-    expect(canonical?.weeklySchedule[2].topicTitle).toBe('Thermal Processing');
+  it('links CHN 1301 (Diet Therapy I) deterministically to KNEC 16.1.0 with zero Food Science contamination', async () => {
+    const result = await resolveLinkForCode('CHN 1301');
+    expect(result?.syllabus?.syllabus_code).toBe('16.1.0');
+    expect(result?.syllabus?.title.toLowerCase()).toContain('diet therapy');
+    expect(result?.syllabus?.title.toLowerCase()).not.toContain('food science');
   });
 });

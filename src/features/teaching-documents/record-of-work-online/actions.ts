@@ -586,6 +586,12 @@ export async function submitOnlineRecordOfWorkAction(
           occurrence.timetableSessionId,
         scheme_document_version_id:
           occurrence.schemeDocumentVersionId,
+        syllabus_unit_id:
+          occurrence.syllabusUnitId ??
+          null,
+        scheme_row_key:
+          occurrence.schemeRowKey ??
+          null,
         occurrence_date:
           occurrence.sessionDate,
         week_number:

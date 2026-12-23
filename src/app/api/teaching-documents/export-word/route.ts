@@ -3,13 +3,13 @@ import {
   getDocumentHeaderContext,
   getRecordOfWorkContext,
 } from '@/features/teaching-documents/record-of-work-actions';
-import { getApprovedCurriculumForUnitCode } from '@/features/teaching-documents/curriculum-content/queries';
-import { getAssessmentMilestones } from '@/features/teaching-documents/assessment-milestones';
+import { getAuthoritativeSyllabusForAllocation } from '@/features/teaching-documents/authoritative-syllabus/queries';
 import {
-  computeRecordOfWorkSummary,
-  generateTVETCourseOutline,
-  generateTVETSchemeOfWork,
-} from '@/features/teaching-documents/tvet-standards';
+  buildCourseOutlineFromSyllabus,
+  buildSchemeOfWorkFromSyllabus,
+} from '@/features/teaching-documents/authoritative-syllabus/generators';
+import { getAssessmentMilestones } from '@/features/teaching-documents/assessment-milestones';
+import { computeRecordOfWorkSummary } from '@/features/teaching-documents/tvet-standards';
 import { buildTVETDocumentDocx } from '@/features/teaching-documents/export-docx';
 
 export const runtime = 'nodejs';
@@ -42,28 +42,27 @@ export async function GET(request: Request) {
       );
       docxBuffer = await buildTVETDocumentDocx('record_of_work', { recordOfWork });
     } else {
-      const docType = type === 'scheme_of_work' ? 'scheme_of_work' : 'course_outline';
-      const [curriculum, milestones] = await Promise.all([
-        getApprovedCurriculumForUnitCode(header.unitCode, header.unitName, docType),
+      const [lookup, milestones] = await Promise.all([
+        getAuthoritativeSyllabusForAllocation(allocationId),
         getAssessmentMilestones(header.academicPeriodId ?? undefined),
       ]);
 
-      if (!curriculum || curriculum.isAvailable === false || (!curriculum.weeklySchedule || curriculum.weeklySchedule.length === 0)) {
+      if (!lookup.syllabus) {
         return NextResponse.json(
           {
             error:
-              curriculum?.notReadyMessage ||
-              'Curriculum content for this unit is not yet ready. The verified syllabus has not been uploaded by the department.',
+              lookup.reason ||
+              `${header.unitCode} (${header.unitName}) is not yet linked to an approved KNEC syllabus unit.`,
           },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
       if (type === 'course_outline') {
-        const courseOutline = generateTVETCourseOutline(header, curriculum, milestones);
+        const courseOutline = buildCourseOutlineFromSyllabus(header, lookup.syllabus, milestones);
         docxBuffer = await buildTVETDocumentDocx('course_outline', { courseOutline });
       } else if (type === 'scheme_of_work') {
-        const schemeOfWork = generateTVETSchemeOfWork(header, curriculum, milestones);
+        const schemeOfWork = buildSchemeOfWorkFromSyllabus(header, lookup.syllabus, milestones);
         docxBuffer = await buildTVETDocumentDocx('scheme_of_work', { schemeOfWork });
       } else {
         return NextResponse.json({ error: 'Unsupported document type' }, { status: 400 });

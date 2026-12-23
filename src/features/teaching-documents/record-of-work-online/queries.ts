@@ -304,278 +304,6 @@ function occurrenceDates({
   return result;
 }
 
-function parseSchemeSubtopics(raw: unknown): string[] {
-  if (!raw) return [];
-  const items = Array.isArray(raw) ? raw : String(raw).split(/[\n·;•\r]+/);
-  return items
-    .map((s) => cleanMojibakeText(s).replace(/^[-*•\d.)\s]+/, '').trim())
-    .filter((s) => s.length > 2);
-}
-
-function cleanMojibakeText(text?: string | null): string {
-  if (!text) return '';
-  return text
-    .replaceAll('â€¢', '•')
-    .replaceAll('Â·', '·')
-    .replaceAll('â€”', '—')
-    .replaceAll('â€“', '–')
-    .replaceAll('ÃƒÆ’Ã†â€™', '')
-    .trim();
-}
-
-function isAssessmentTopic(title: string): boolean {
-  return /continuous assessment|summative|end[\s-]*(?:of[\s-]*)?(?:term|semester)|cat\b|rat\b|final examination/i.test(title);
-}
-
-function isCatTopic(title: string): boolean {
-  return /continuous assessment|cat\b|rat\b/i.test(title);
-}
-
-function synthesizePracticalObjective(subtopic: string, index = 0): string {
-  const clean = subtopic.replace(/^[-*•\d.)\s]+/, '').trim().replace(/[:;,\.]\s*$/, '');
-  const lower = clean.toLowerCase();
-
-  if (/glycolysis|krebs|pyruvate|respiratory|phosphorylation|oxidation|beta-oxidation|urea\s+cycle|transamination|deamination|activation|transport|cycle|synthesis|replication|transcription|translation/i.test(lower)) {
-    if (index % 2 === 1) {
-      return `Perform reaction mapping, enzyme cofactor analysis, and quantitative problem-solving on ${clean}.`;
-    }
-    return `Trace biochemical pathway steps, calculate net energy yield (ATP), and diagram intermediate stages of ${clean}.`;
-  }
-  if (/disease|disorder|pathology|syndrome|inborn\s+error|deficiency|alteration|clinical/i.test(lower)) {
-    if (index % 2 === 1) {
-      return `Evaluate patient laboratory findings, pathology risks, and clinical nutritional management for ${clean}.`;
-    }
-    return `Analyze diagnostic markers, clinical case presentations, and metabolic alterations associated with ${clean}.`;
-  }
-  if (/enzyme|enzymology|kinetics|inhibition|catalyst|substrate|michaelis|lineweaver/i.test(lower)) {
-    if (index % 2 === 1) {
-      return `Demonstrate spectrophotometric measurements, enzyme velocity calculations, and catalytic analysis of ${clean}.`;
-    }
-    return `Conduct laboratory assays, construct kinetic plots, and evaluate factors influencing ${clean}.`;
-  }
-  if (/dna|rna|purine|pyrimidine|nucleotide|codon/i.test(lower)) {
-    if (index % 2 === 1) {
-      return `Examine biochemical stability, denaturation dynamics, and molecular diagnostic applications of ${clean}.`;
-    }
-    return `Analyze structural models, differentiate molecular components, and diagram functional mechanisms of ${clean}.`;
-  }
-  if (/meaning\s+of\s+terms|definition|introduction|overview|concept/i.test(lower)) {
-    return `Apply diagnostic principles, terminology, and foundational concepts of ${clean} to practical exercises.`;
-  }
-  if (/stain|microscop|culture|isolat|media|streak|agar/i.test(lower)) {
-    return `Perform laboratory staining, microscopic examination, and aseptic handling relating to ${clean}.`;
-  }
-  if (/calculat|assessment|diet|intake|planning|menu|requirement/i.test(lower)) {
-    return `Perform quantitative nutritional calculations and clinical assessment protocols for ${clean}.`;
-  }
-  if (/quality|preserv|process|storage|hygiene|control/i.test(lower)) {
-    return `Execute quality control procedures, safety protocols, and standard operating procedures for ${clean}.`;
-  }
-
-  return `Demonstrate practical procedures, diagnostic methods, and problem-solving relating to ${clean}.`;
-}
-
-function formatTheoryOutcomes(rawOutcomes: string, subtopics: string[], baseTopic: string): string {
-  const cleanRaw = cleanMojibakeText(rawOutcomes);
-  let bullets: string[] = [];
-
-  if (cleanRaw) {
-    if (cleanRaw.includes('•')) {
-      bullets = cleanRaw
-        .split(/[\n\r]+/)
-        .map((l) => l.trim())
-        .filter((l) => l.startsWith('•') || l.startsWith('-') || l.startsWith('*'))
-        .map((l) => l.replace(/^[-*•\s]+/, '').trim())
-        .filter((l) => l.length > 2);
-    } else if (cleanRaw.includes(';') || cleanRaw.includes('\n')) {
-      bullets = cleanRaw
-        .split(/[;\n\r]+/)
-        .map((l) => l.trim().replace(/^[-*•\s]+/, ''))
-        .filter((l) => l.length > 2);
-    } else if (/^By the end of/i.test(cleanRaw)) {
-      const parts = cleanRaw.replace(/^By the end of[^\n:]+[:\n]/i, '').split(/[\n\r]+/);
-      bullets = parts.map((p) => p.trim().replace(/^[-*•\s]+/, '')).filter((p) => p.length > 2);
-    } else {
-      bullets = [cleanRaw];
-    }
-  }
-
-  if (bullets.length === 0 && subtopics.length > 0) {
-    bullets = subtopics.slice(0, 3).map((st) => {
-      const clean = st.replace(/^[-*•\d.)\s]+/, '').trim().replace(/[:;,\.]\s*$/, '');
-      const lower = clean.toLowerCase();
-      if (/meaning|definition/i.test(lower)) return `Define and explain key terms and foundational principles of ${clean}.`;
-      if (/classification|types/i.test(lower)) return `Classify and differentiate ${clean}.`;
-      if (/factor/i.test(lower)) return `Analyze factors influencing ${clean}.`;
-      return `Explain the principles, biological roles, and regulation of ${clean}.`;
-    });
-  }
-
-  if (bullets.length === 0) {
-    bullets = [
-      `Explain the fundamental principles and concepts of ${baseTopic}.`,
-      `Apply theoretical knowledge of ${baseTopic} to clinical and diagnostic contexts.`
-    ];
-  }
-
-  const formattedBullets = bullets.map((b) => {
-    let s = b.trim();
-    if (s.length > 0) {
-      s = s.charAt(0).toUpperCase() + s.slice(1);
-      if (!s.endsWith('.')) s += '.';
-    }
-    return `• ${s}`;
-  });
-
-  return [
-    'By the end of the lesson/topic, the trainee should be able to:',
-    ...formattedBullets
-  ].join('\n');
-}
-
-function formatPracticalOutcomes(baseTopic: string, subtopics: string[]): string {
-  const bullets: string[] = [];
-  const cleanSubs = subtopics.slice(0, 3);
-
-  for (let i = 0; i < cleanSubs.length; i++) {
-    bullets.push(`• ${synthesizePracticalObjective(cleanSubs[i], i)}`);
-  }
-
-  if (bullets.length === 0) {
-    bullets.push(
-      `• Perform laboratory procedures and hands-on exercises demonstrating ${baseTopic}.`,
-      `• Conduct setup, perform tasks, and record empirical observations accurately.`
-    );
-  } else if (bullets.length === 1) {
-    bullets.push(
-      `• Execute standard diagnostic procedures and record empirical observations accurately.`
-    );
-  }
-
-  return [
-    'By the end of the practical session, the trainee should be able to:',
-    ...bullets
-  ].join('\n');
-}
-
-function formatTutorialOutcomes(baseTopic: string, subtopics: string[]): string {
-  const focal = subtopics.slice(0, 2).join(' and ') || baseTopic;
-  return [
-    'By the end of the session, the trainee should be able to:',
-    `• Solve quantitative problems, case study scenarios, and review exercises on ${focal}.`,
-    `• Synthesize practical findings, review competencies, and evaluate physiological applications of ${baseTopic}.`
-  ].join('\n');
-}
-
-function schemeSuggestion(
-  content: UnknownRow[],
-  weekNumber: number,
-  unitName = '',
-  sessionIndexInWeek = 0,
-) {
-  const rows = content.filter((row) => {
-    const seq = asNumber(row.sequence ?? row.weekNumber ?? row.week, -1);
-    return seq === weekNumber;
-  });
-
-  if (rows.length === 0) {
-    return {
-      topic: '',
-      objectives: '',
-      deliveryMode: resolveRecordOfWorkDeliveryMode(weekNumber, unitName, undefined, sessionIndexInWeek + 1),
-    };
-  }
-
-  const activeRow = rows[0] || {};
-  const baseTopic = rows
-    .map((row) => asString(row.topic ?? row.topicTitle).trim())
-    .filter(Boolean)[0] || unitName || 'Scheduled Topic';
-
-  const subtopics = parseSchemeSubtopics(activeRow.subTopics ?? activeRow.coverage);
-
-  // 1. Assessment Weeks (CAT, Midterm, Summative Examination)
-  if (isAssessmentTopic(baseTopic)) {
-    const isCat = isCatTopic(baseTopic);
-    if (isCat) {
-      if (sessionIndexInWeek === 0) {
-        return {
-          topic: baseTopic,
-          objectives: [
-            'By the end of the assessment session, the trainee should be able to:',
-            '• Complete comprehensive test questions evaluating mastery of competencies covered in preceding weeks.',
-            '• Apply critical thinking and analytical problem-solving to continuous assessment tasks.'
-          ].join('\n'),
-          deliveryMode: 'Continuous Assessment Test',
-        };
-      }
-      return {
-        topic: `${baseTopic} (Review & Remediation)`,
-        objectives: [
-          'By the end of the review session, the trainee should be able to:',
-          '• Review assessment items, discuss marking criteria, and identify areas requiring academic remediation.',
-          '• Resolve common errors and consolidate core competencies in metabolic pathway regulation.'
-        ].join('\n'),
-        deliveryMode: 'CAT Review & Guided Remediation',
-      };
-    } else {
-      if (sessionIndexInWeek === 0) {
-        return {
-          topic: baseTopic,
-          objectives: [
-            'By the end of the examination session, the trainee should be able to:',
-            '• Demonstrate comprehensive summative mastery of all unit learning outcomes and syllabus competencies.',
-            '• Complete official end-of-term examination papers adhering to institutional examination regulations.'
-          ].join('\n'),
-          deliveryMode: 'Summative Examination',
-        };
-      }
-      return {
-        topic: `${baseTopic} (Evaluation & Course Wrap-up)`,
-        objectives: [
-          'By the end of the session, the trainee should be able to:',
-          '• Conclude all unit academic assessments, verify examination submissions, and complete term evaluation.'
-        ].join('\n'),
-        deliveryMode: 'Evaluation & Course Wrap-up',
-      };
-    }
-  }
-
-  // 2. Multi-session practical / applied work (Session 2 in week)
-  if (sessionIndexInWeek === 1) {
-    return {
-      topic: `${baseTopic} (Practical Application)`,
-      objectives: formatPracticalOutcomes(baseTopic, subtopics),
-      deliveryMode: resolveRecordOfWorkDeliveryMode(weekNumber, `${baseTopic} (Practical Application)`, undefined, 2),
-    };
-  }
-
-  // 3. Multi-session tutorial / case analysis (Session 3+ in week)
-  if (sessionIndexInWeek >= 2) {
-    return {
-      topic: `${baseTopic} (Tutorial & Practical Case Analysis)`,
-      objectives: formatTutorialOutcomes(baseTopic, subtopics),
-      deliveryMode: resolveRecordOfWorkDeliveryMode(weekNumber, `${baseTopic} (Tutorial & Practical Case Analysis)`, undefined, sessionIndexInWeek + 1),
-    };
-  }
-
-  // 4. Session 1: Theory & Core Concepts read directly from Scheme of Work
-  const rawOutcomes = rows
-    .map((row) => {
-      const outcomes = row.specificLearningOutcomes ?? row.learningOutcomes ?? row.objectives ?? row.outcomes;
-      const text = Array.isArray(outcomes)
-        ? outcomes.join('\n')
-        : asString(outcomes).trim();
-      return cleanMojibakeText(text);
-    })
-    .filter(Boolean)[0] || '';
-
-  return {
-    topic: baseTopic,
-    objectives: formatTheoryOutcomes(rawOutcomes, subtopics, baseTopic),
-    deliveryMode: resolveRecordOfWorkDeliveryMode(weekNumber, baseTopic, 'Interactive Lecture & Discussion', 1),
-  };
-}
-
 function matchesAllocation({
   item,
   allocationId,
@@ -702,6 +430,14 @@ function mapSubmittedEntry(
     schemeDocumentVersionId:
       asNullableString(
         row.scheme_document_version_id,
+      ),
+    syllabusUnitId:
+      asNullableString(
+        row.syllabus_unit_id,
+      ),
+    schemeRowKey:
+      asNullableString(
+        row.scheme_row_key,
       ),
     weekNumber:
       asNumber(
@@ -1044,47 +780,28 @@ export async function getOnlineRecordOfWorkContext(
       )
       .maybeSingle();
 
-  let schemeContent: UnknownRow[] = [];
+  let schemeSessions: import('../authoritative-syllabus/types').DerivedSchemeSession[] = [];
+  let resolvedSyllabusUnitId: string | null = null;
+  let resolvedSyllabusVersion: number | null = null;
 
   try {
-    const { getApprovedCurriculumForUnitCode } = await import('../curriculum-content/queries');
+    const { getAuthoritativeSyllabusForUnitId } = await import('../authoritative-syllabus/queries');
+    const { buildSchemeSessionsFromSyllabus } = await import('../authoritative-syllabus/generators');
     const { getAssessmentMilestones } = await import('../assessment-milestones');
-    const { generateTVETSchemeOfWork } = await import('../tvet-standards');
 
     const periodId = asString(allocation.academic_period_id) || undefined;
-    const [curriculumDef, milestones] = await Promise.all([
-      getApprovedCurriculumForUnitCode(asString(unit.code), asString(unit.name), 'scheme_of_work'),
+    const [lookup, milestones] = await Promise.all([
+      getAuthoritativeSyllabusForUnitId(asString(allocation.unit_id)),
       getAssessmentMilestones(periodId),
     ]);
 
-    const tvetHeader = {
-      institutionName: 'Imperial College of Medical & Health Sciences',
-      departmentName: asString(department?.name) || profile.departmentName || 'Department',
-      academicPeriodName: asString(period.name),
-      academicPeriodId: periodId,
-      unitCode: asString(unit.code),
-      unitName: asString(unit.name),
-      cohortName: asString(cohort.name),
-      trainerName: profile.fullName || 'Trainer',
-      totalNominalHours: 42,
-      weeklyHours: 3,
-    };
-
-    const generatedScheme = generateTVETSchemeOfWork(tvetHeader, curriculumDef, milestones);
-    if (generatedScheme?.plannedWeeks && generatedScheme.plannedWeeks.length > 0) {
-      schemeContent = generatedScheme.plannedWeeks.map((pw) => ({
-        sequence: pw.weekNumber,
-        weekNumber: pw.weekNumber,
-        topic: pw.topic,
-        topicTitle: pw.topic,
-        subTopics: pw.subTopics,
-        coverage: pw.subTopics,
-        specificLearningOutcomes: pw.specificLearningOutcomes,
-        learningOutcomes: pw.specificLearningOutcomes,
-      }));
+    if (lookup.syllabus) {
+      resolvedSyllabusUnitId = lookup.syllabus.syllabusUnitId;
+      resolvedSyllabusVersion = lookup.syllabus.syllabusVersionNumber;
+      schemeSessions = buildSchemeSessionsFromSyllabus(lookup.syllabus, milestones, 14, 2);
     }
   } catch (err) {
-    console.error('Failed to load generated Scheme of Work for Record of Work:', err);
+    console.error('Failed to load authoritative syllabus for Record of Work:', err);
   }
 
   const {
@@ -1121,78 +838,8 @@ export async function getOnlineRecordOfWorkContext(
         },
       );
 
-  const entries =
-    (
-      submittedRows ??
-      []
-    ).map(
-      (
-        row: UnknownRow,
-      ) => {
-        const isBiochemII = /biochemistry\s*ii\b/i.test(asString(unit.name));
-        const cleanTopic = asString(row.topic_covered).trim();
-        const cleanObj = asString(row.objectives).trim();
-        const hasObsoleteBiochemTopic = isBiochemII && /introduction to biochemistry|amino acid anabolism|ornithine cycle/i.test(cleanTopic);
-        const isMissingLipidsInBiochem = isBiochemII && (asNumber(row.week_number, 0) === 6 || asNumber(row.week_number, 0) === 7) && /protein metabolism/i.test(cleanTopic);
-        const isOutdatedCatInBiochem = isBiochemII && asNumber(row.week_number, 0) === 5 && /continuous assessment/i.test(cleanTopic);
-        const isCatAtWeek8InBiochem = isBiochemII && asNumber(row.week_number, 0) === 8 && !/continuous assessment/i.test(cleanTopic);
-        const isNucleicAtWeek9InBiochem = isBiochemII && asNumber(row.week_number, 0) === 9 && !/nucleic/i.test(cleanTopic);
-
-        const hasStockBoilerplate = cleanObj.includes('Demonstrate practical procedures and hands-on techniques for') ||
-          cleanObj.includes('Execute standard operating procedures and safety measures correctly');
-
-        if (hasObsoleteBiochemTopic || isMissingLipidsInBiochem || isOutdatedCatInBiochem || isCatAtWeek8InBiochem || isNucleicAtWeek9InBiochem || hasStockBoilerplate) {
-          const sessIdx = Math.max(0, asNumber(row.session_number, 1) - 1);
-          const suggestion = schemeSuggestion(schemeContent, asNumber(row.week_number, 1), asString(unit.name), sessIdx);
-          if (suggestion.topic && suggestion.objectives) {
-            row.topic_covered = suggestion.topic;
-            row.objectives = suggestion.objectives;
-          }
-        }
-
-        return mapSubmittedEntry(
-          row,
-        );
-      },
-    );
-
-  // Asynchronously backfill / clean database rows if any had legacy mojibakes, subtopics, or stock boilerplate
-  if (submittedRows && submittedRows.length > 0) {
-    for (const row of submittedRows) {
-      const originalTopic = asString(row.topic_covered);
-      const originalObj = asString(row.objectives);
-      const originalDeliveryMode = asString(row.delivery_mode);
-      let cleanTopic = originalTopic.trim();
-      if (cleanTopic.includes(': ') && !cleanTopic.includes('(')) {
-        cleanTopic = cleanTopic.split(/:\s+/)[0].trim() || cleanTopic;
-      }
-      const cleanObj = originalObj
-        .replaceAll('â€¢', '•')
-        .replaceAll('Â·', '·')
-        .replaceAll('â€”', '—')
-        .replaceAll('â€“', '–')
-        .replaceAll('ÃƒÆ’Ã†â€™', '');
-
-      const resolvedDeliveryMode = resolveRecordOfWorkDeliveryMode(
-        asNumber(row.week_number, 1),
-        cleanTopic,
-        originalDeliveryMode,
-        asNumber(row.session_number, 1),
-      );
-
-      if (cleanTopic !== originalTopic || cleanObj !== originalObj || resolvedDeliveryMode !== originalDeliveryMode) {
-        db.from('record_of_work_entries')
-          .update({
-            topic_covered: cleanTopic,
-            objectives: cleanObj,
-            delivery_mode: resolvedDeliveryMode,
-          })
-          .eq('id', row.id)
-          .then(() => {})
-          .catch(() => {});
-      }
-    }
-  }
+  // Submitted Record of Work entries are immutable historical snapshots — never patch or mutate them on read.
+  const entries = (submittedRows ?? []).map((row: UnknownRow) => mapSubmittedEntry(row));
 
   const submittedKeys =
     new Set(
@@ -1343,6 +990,9 @@ export async function getOnlineRecordOfWorkContext(
             schemeDocument
               ?.id,
           ),
+        syllabusUnitId:
+          resolvedSyllabusUnitId,
+        schemeRowKey: null,
         weekNumber:
           occurrence.weekNumber,
         sessionNumber,
@@ -1399,22 +1049,55 @@ export async function getOnlineRecordOfWorkContext(
     }
   }
 
-  // 2. Evaluate remaining pending occurrences sequentially
+  // 2. Bind each pending occurrence 1:1 to its exact verbatim Scheme of Work session
   for (const occ of occurrences) {
     const sessionIndex = weekSessionCounts.get(occ.weekNumber) ?? 0;
     weekSessionCounts.set(occ.weekNumber, sessionIndex + 1);
 
-    const suggestion = schemeSuggestion(
-      schemeContent,
-      occ.weekNumber,
-      asString(unit.name),
-      sessionIndex
-    );
+    const weekSessions = schemeSessions.filter((s) => s.weekNumber === occ.weekNumber);
+    const matchedSession =
+      weekSessions[sessionIndex] ?? weekSessions[weekSessions.length - 1] ?? null;
 
-    occ.topicSuggestion = suggestion.topic;
-    occ.objectivesSuggestion = suggestion.objectives;
-    if (!occ.deliveryMode || occ.deliveryMode === 'Teaching') {
-      occ.deliveryMode = suggestion.deliveryMode;
+    if (matchedSession) {
+      occ.syllabusUnitId = resolvedSyllabusUnitId;
+      occ.schemeRowKey = matchedSession.schemeRowKey;
+      occ.topicSuggestion = matchedSession.topic;
+      if (matchedSession.specificLearningOutcomes.length > 0) {
+        const leadIn =
+          matchedSession.sessionKind === 'practical'
+            ? 'By the end of the practical session, the trainee should be able to:'
+            : matchedSession.sessionKind === 'cat' || matchedSession.sessionKind === 'exam'
+              ? 'Assessment session:'
+              : 'By the end of the sub-module unit, the trainee should be able to:';
+        occ.objectivesSuggestion = [
+          leadIn,
+          ...matchedSession.specificLearningOutcomes.map((o) => `• ${o.replace(/^[•\-*\s]+/, '').trim()}`),
+        ].join('\n');
+      } else {
+        occ.objectivesSuggestion = matchedSession.remarks || '';
+      }
+
+      if (!occ.deliveryMode || occ.deliveryMode === 'Teaching') {
+        occ.deliveryMode =
+          matchedSession.sessionKind === 'cat'
+            ? 'Continuous Assessment Test'
+            : matchedSession.sessionKind === 'exam'
+              ? 'Summative Examination'
+              : matchedSession.sessionKind === 'practical'
+                ? 'Practical / Laboratory Exercise'
+                : 'Theory / Interactive Lecture';
+      }
+    } else {
+      occ.topicSuggestion = '';
+      occ.objectivesSuggestion = '';
+      if (!occ.deliveryMode || occ.deliveryMode === 'Teaching') {
+        occ.deliveryMode = resolveRecordOfWorkDeliveryMode(
+          occ.weekNumber,
+          asString(unit.name),
+          undefined,
+          sessionIndex + 1,
+        );
+      }
     }
   }
 
@@ -1541,21 +1224,26 @@ export async function getOnlineRecordOfWorkContext(
     scheme: {
       available:
         Boolean(
+          resolvedSyllabusUnitId,
+        ) ||
+        Boolean(
           schemeDocument,
         ),
       id:
+        resolvedSyllabusUnitId ??
         asNullableString(
           schemeDocument
             ?.id,
         ),
       versionNumber:
-        schemeDocument
+        resolvedSyllabusVersion ??
+        (schemeDocument
           ? asNumber(
               schemeDocument
                 .version_number,
               1,
             )
-          : null,
+          : null),
     },
     entries,
     occurrences,

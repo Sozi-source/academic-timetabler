@@ -107,6 +107,13 @@ export function TVETDocumentViewer({
       ? courseOutline?.isAvailable !== false && (courseOutline?.weeklySchedule?.length ?? 0) > 0
       : schemeOfWork?.isAvailable !== false && (schemeOfWork?.plannedWeeks?.length ?? 0) > 0;
 
+  const sourceWarning =
+    isDocumentReady && type === 'course_outline'
+      ? courseOutline?.notReadyMessage
+      : isDocumentReady && type === 'scheme_of_work'
+        ? schemeOfWork?.notReadyMessage
+        : undefined;
+
   const title =
     type === 'course_outline'
       ? 'COURSE OUTLINE'
@@ -318,6 +325,16 @@ export function TVETDocumentViewer({
 
       {/* Status Notice Banners (Hidden during printing) */}
       <div className="space-y-3 print:hidden">
+        {sourceWarning && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 shadow-2xs">
+            <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-semibold text-amber-950">Source syllabus notice</p>
+              <p className="mt-0.5 text-amber-900 leading-relaxed">{sourceWarning}</p>
+            </div>
+          </div>
+        )}
+
         {submitSuccess && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-medium text-emerald-900 shadow-2xs">
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />

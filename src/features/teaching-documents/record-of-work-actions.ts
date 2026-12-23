@@ -139,13 +139,6 @@ export async function getDocumentHeaderContext(
     weeklyHours,
   };
 
-  // Preload DB-persisted curriculum definitions for this unit code.
-  // Record of Work tracks actual delivery against the Scheme of Work's
-  // planned weekly topics, so it must load the scheme_of_work variant
-  // specifically — not whatever shared/course_outline entry happened to exist.
-  const { loadPersistedUnitCurriculum } = await import('./curriculum-registry');
-  await loadPersistedUnitCurriculum(header.unitCode, header.unitName, 'scheme_of_work');
-
   return header;
 }
 
@@ -379,73 +372,61 @@ export async function generateRecordOfWorkFromSchemeAction(
     return { ok: false, count: 0, error: 'Allocation not found.' };
   }
 
-  // Import Scheme generator and curriculum loader
-  const { generateTVETSchemeOfWork } = await import('./tvet-standards');
-  const { loadPersistedUnitCurriculum } = await import('./curriculum-registry');
+  // Pull verbatim session-by-session Scheme of Work from the authoritative syllabus engine
+  const { getAuthoritativeSyllabusForAllocation } = await import('./authoritative-syllabus/queries');
+  const { buildSchemeSessionsFromSyllabus } = await import('./authoritative-syllabus/generators');
   const { getAssessmentMilestones } = await import('./assessment-milestones');
 
-  const milestones = await getAssessmentMilestones(context.header.academicPeriodId ?? undefined);
+  const [lookup, milestones] = await Promise.all([
+    getAuthoritativeSyllabusForAllocation(allocationId),
+    getAssessmentMilestones(context.header.academicPeriodId ?? undefined),
+  ]);
 
-  // Load the scheme_of_work curriculum definition for this unit so that the
-  // generated ROW entries contain real topics, not empty placeholders.
-  const curriculum = await loadPersistedUnitCurriculum(
-    context.header.unitCode,
-    context.header.unitName,
-    'scheme_of_work',
-  );
-  const scheme = generateTVETSchemeOfWork(context.header, curriculum, milestones);
+  if (!lookup.syllabus) {
+    return {
+      ok: false,
+      count: 0,
+      error:
+        lookup.reason ||
+        `${context.header.unitCode} (${context.header.unitName}) is not yet linked to an approved KNEC syllabus unit.`,
+    };
+  }
 
-  // Generate 14-week entries from Scheme of Work
-  const generatedEntries: TVETRecordOfWorkEntry[] = scheme.plannedWeeks.map(
-    (week, i) => {
-      const isExam = week.weekNumber === milestones.examWeek;
-      const isCat = week.weekNumber === milestones.catWeek;
-      const isRevision = week.weekNumber === 13;
+  const sessions = buildSchemeSessionsFromSyllabus(lookup.syllabus, milestones, 14, 2);
 
-      const subtopicsJoined = week.subTopics ? week.subTopics.replace(/\n/g, ', ') : '';
-      let workCovered = subtopicsJoined ? `${week.topic}: ${subtopicsJoined}` : week.topic;
-      let outcomesAchieved = week.specificLearningOutcomes;
-      let remarks = week.assessmentAndRemarks || 'Delivered as scheduled';
+  // Generate entries strictly from verbatim syllabus sessions (zero synthesis)
+  const generatedEntries: TVETRecordOfWorkEntry[] = sessions.map((session, i) => {
+    const isExam = session.sessionKind === 'exam';
+    const isCat = session.sessionKind === 'cat';
+    const outcomesAchieved =
+      session.specificLearningOutcomes.length > 0
+        ? session.specificLearningOutcomes.map((o) => `• ${o}`).join('\n')
+        : session.remarks || '';
+    const deliveryMode = isExam
+      ? 'Summative Examination'
+      : isCat
+        ? 'Continuous Assessment Test'
+        : session.sessionKind === 'practical'
+          ? 'Practical / Laboratory Exercise'
+          : 'Theory / Interactive Lecture';
 
-      if (isExam) {
-        workCovered = `End of Term / Semester Examination: ${week.topic}`;
-        outcomesAchieved = 'Summative evaluation of all unit learning outcomes and core competencies';
-        remarks = milestones.examRemarks || week.assessmentAndRemarks || 'Institutional examination administered per semester program of activities';
-      } else if (isCat) {
-        workCovered = `Continuous Assessment Test (CAT): ${week.topic}`;
-        outcomesAchieved = 'Formative assessment of competencies covered in preceding weeks';
-        remarks = milestones.catRemarks || week.assessmentAndRemarks || 'Continuous assessment administered per QA academic calendar';
-      } else if (isRevision) {
-        workCovered = `Revision & Remediation: ${week.topic}`;
-        outcomesAchieved = 'Consolidation of competencies and review of continuous assessment results';
-        remarks = week.assessmentAndRemarks || 'Revision conducted as scheduled';
-      }
-
-      const deliveryMode = resolveRecordOfWorkDeliveryMode(
-        week.weekNumber,
-        workCovered,
-        isExam ? 'Summative Examination' : isCat ? 'Continuous Assessment Test' : isRevision ? 'Revision & Remediation' : undefined,
-        1,
-      );
-
-      return {
-        id: `row-gen-${Date.now()}-${i + 1}`,
-        allocationId,
-        weekNumber: week.weekNumber,
-        sessionDate: new Date(Date.now() + i * 7 * 24 * 60 * 60 * 1000)
-          .toISOString()
-          .split('T')[0],
-        workCovered,
-        outcomesAchieved,
-        deliveryMode,
-        attendanceSummary: deliveryMode,
-        remarks,
-        trainerSignature: context.header.trainerName,
-        signedAt: new Date().toISOString(),
-        hodStatus: 'pending',
-      };
-    }
-  );
+    return {
+      id: `row-gen-${Date.now()}-${i + 1}`,
+      allocationId,
+      weekNumber: session.weekNumber,
+      sessionDate: new Date(Date.now() + (session.weekNumber - 1) * 7 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split('T')[0],
+      workCovered: session.topic,
+      outcomesAchieved,
+      deliveryMode,
+      attendanceSummary: deliveryMode,
+      remarks: session.remarks || '',
+      trainerSignature: context.header.trainerName,
+      signedAt: new Date().toISOString(),
+      hodStatus: 'pending',
+    };
+  });
 
   const payloadString = JSON.stringify(generatedEntries);
 

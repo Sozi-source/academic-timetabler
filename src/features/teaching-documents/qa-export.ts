@@ -8,12 +8,15 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createZipArchive, safePathSegment } from '@/lib/zip-archive';
 import {
   computeRecordOfWorkSummary,
-  generateTVETCourseOutline,
   type TVETDocumentHeaderContext,
 } from './tvet-standards';
 import { buildTVETDocumentDocx } from './export-docx';
 import { getRecordOfWorkContext } from './record-of-work-actions';
-import { getApprovedCurriculumForUnitCode } from './curriculum-content/queries';
+import { getAuthoritativeSyllabusForAllocation } from './authoritative-syllabus/queries';
+import {
+  buildCourseOutlineFromSyllabus,
+  buildSchemeOfWorkFromSyllabus,
+} from './authoritative-syllabus/generators';
 import { getAssessmentMilestones } from './assessment-milestones';
 
 const qaDocumentTypes = ['course_outline', 'scheme_of_work', 'record_of_work'] as const;
@@ -432,7 +435,7 @@ export async function createQaExaminationPack(
     await Promise.all(batch.map(async ({ line, revision, allocation, trainer, unit, cohortName }) => {
       let file: Buffer | null = null;
 
-      if (line.documentType === 'course_outline') {
+      if (line.documentType === 'course_outline' || line.documentType === 'scheme_of_work') {
         try {
           const weeklyHours = Math.max(
             1,
@@ -452,13 +455,18 @@ export async function createQaExaminationPack(
             totalNominalHours: weeklyHours * 14,
             weeklyHours,
           };
-          const [curriculum, milestones] = await Promise.all([
-            getApprovedCurriculumForUnitCode(unit.code, unit.name, 'course_outline'),
+          const [lookup, milestones] = await Promise.all([
+            getAuthoritativeSyllabusForAllocation(allocation.id),
             getAssessmentMilestones(period.id),
           ]);
-          if (curriculum && curriculum.isAvailable !== false && (curriculum.weeklySchedule?.length ?? 0) > 0) {
-            const courseOutline = generateTVETCourseOutline(header, curriculum, milestones);
-            file = await buildTVETDocumentDocx('course_outline', { courseOutline });
+          if (lookup.syllabus) {
+            if (line.documentType === 'course_outline') {
+              const courseOutline = buildCourseOutlineFromSyllabus(header, lookup.syllabus, milestones);
+              file = await buildTVETDocumentDocx('course_outline', { courseOutline });
+            } else {
+              const schemeOfWork = buildSchemeOfWorkFromSyllabus(header, lookup.syllabus, milestones);
+              file = await buildTVETDocumentDocx('scheme_of_work', { schemeOfWork });
+            }
             admin.storage
               .from(revision.storage_bucket)
               .upload(revision.storage_path, file, {
@@ -468,7 +476,7 @@ export async function createQaExaminationPack(
               .catch(() => {});
           }
         } catch (err) {
-          console.warn(`Dynamic QA course outline generation failed for ${unit.code}, falling back to storage:`, err);
+          console.warn(`Dynamic QA ${line.documentType} generation failed for ${unit.code}, falling back to storage:`, err);
         }
       }
 

@@ -8,13 +8,13 @@ import {
   getDocumentHeaderContext,
   getRecordOfWorkContext,
 } from './record-of-work-actions';
-import { getApprovedCurriculumForUnitCode } from './curriculum-content/queries';
-import { getAssessmentMilestones } from './assessment-milestones';
+import { getAuthoritativeSyllabusForAllocation } from './authoritative-syllabus/queries';
 import {
-  computeRecordOfWorkSummary,
-  generateTVETCourseOutline,
-  generateTVETSchemeOfWork,
-} from './tvet-standards';
+  buildCourseOutlineFromSyllabus,
+  buildSchemeOfWorkFromSyllabus,
+} from './authoritative-syllabus/generators';
+import { getAssessmentMilestones } from './assessment-milestones';
+import { computeRecordOfWorkSummary } from './tvet-standards';
 import { buildTVETDocumentDocx } from './export-docx';
 import {
   teachingDocumentRevisionStoragePath,
@@ -240,27 +240,23 @@ export async function submitTrainerTeachingDocumentAction({
       recordOfWork,
     });
   } else {
-    // Load approved curriculum syllabus & assessment schedule milestones
-    const [curriculum, milestones] = await Promise.all([
-      getApprovedCurriculumForUnitCode(
-        header.unitCode,
-        header.unitName,
-        documentType,
-      ),
+    // Load authoritative verbatim syllabus & term assessment milestones
+    const [lookup, milestones] = await Promise.all([
+      getAuthoritativeSyllabusForAllocation(allocationId),
       getAssessmentMilestones(header.academicPeriodId ?? undefined),
     ]);
 
-    if (!curriculum || curriculum.isAvailable === false) {
+    if (!lookup.syllabus) {
       throw new Error(
-        curriculum?.notReadyMessage ||
-          'Curriculum syllabus content is not available or verified for this unit. Please upload syllabus or contact the department.',
+        lookup.reason ||
+          `${header.unitCode} (${header.unitName}) is not yet linked to an approved KNEC syllabus unit.`,
       );
     }
 
     if (documentType === 'course_outline') {
-      const courseOutline = generateTVETCourseOutline(
+      const courseOutline = buildCourseOutlineFromSyllabus(
         header,
-        curriculum,
+        lookup.syllabus,
         milestones,
       );
       if (
@@ -273,9 +269,9 @@ export async function submitTrainerTeachingDocumentAction({
         courseOutline,
       });
     } else {
-      const schemeOfWork = generateTVETSchemeOfWork(
+      const schemeOfWork = buildSchemeOfWorkFromSyllabus(
         header,
-        curriculum,
+        lookup.syllabus,
         milestones,
       );
       if (

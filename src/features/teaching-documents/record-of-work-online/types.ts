@@ -22,6 +22,8 @@ export interface OnlineRecordOfWorkEntry {
   timetableTitle: string;
   timetableSessionId: string;
   schemeDocumentVersionId: string | null;
+  syllabusUnitId: string | null;
+  schemeRowKey: string | null;
   weekNumber: number;
   sessionNumber: number;
   sessionDate: string;
@@ -46,6 +48,8 @@ export interface OnlineRecordOfWorkOccurrence {
   timetableTitle: string;
   timetableSessionId: string;
   schemeDocumentVersionId: string | null;
+  syllabusUnitId: string | null;
+  schemeRowKey: string | null;
   weekNumber: number;
   sessionNumber: number;
   sessionDate: string;

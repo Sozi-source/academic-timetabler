@@ -22,6 +22,7 @@ import {
 import {
   getContiguousTopicSpan,
   normalizeCurriculumLearningOutcomes,
+  normalizeCurriculumTopicTitle,
   normalizeWeeklySchedule,
 } from './curriculum-content-normalizer';
 import {
@@ -642,7 +643,7 @@ export async function buildTVETDocumentDocx(
                 alignment: AlignmentType.LEFT,
                 spacing: { before: 20, after: subtopics.length > 0 ? 30 : 20, line: 240 },
                 children: [
-                  new TextRun({ text: clean(w.topic), font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
+                  new TextRun({ text: clean(normalizeCurriculumTopicTitle(w.topic)), font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
                 ],
               }),
               ...subtopics.map((st) =>

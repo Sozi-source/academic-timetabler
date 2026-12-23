@@ -1,3 +1,20 @@
+### 2026-12-23: Fix Scheme of Work Header Clipping, Topic Codes & Sub-Topic Labels
+
+**Summary:**
+- Removed `whitespace-nowrap` from the `Assessment & Remarks` table header in `TVETDocumentViewer` (`src/features/teaching-documents/tvet-document-viewer.tsx`) so it wraps cleanly instead of clipping (`ASSESSMENT & REMAR`).
+- Applied `normalizeCurriculumTopicTitle(w.topic)` to Scheme of Work topic titles in both `TVETDocumentViewer` and Word export (`src/features/teaching-documents/export-docx.ts`) so numeric prefixes (`30.2.01 ... & 30.2.02 ...`) and ALL-CAPS headings (`FOREIGN BODIES`, `BRAIN DISORDERS`) normalize consistently with Course Outlines.
+- Removed the literal `Theory:` and `Practice:` section lines from `buildSchemeOfWorkFromSyllabus` `subTopics` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`) so sub-topics render as one continuous bullet list matching the continuous SLOs.
+- Updated `src/tests/authoritative-syllabus-generators.test.ts` to assert `Theory:` and `Practice:` are absent from `subTopics`.
+
+**Modified:**
+- `src/features/teaching-documents/tvet-document-viewer.tsx`
+- `src/features/teaching-documents/export-docx.ts`
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Fix Parser Sub-Module Boundary Leak & Normalize ALL-CAPS Headings
 
 **Summary:**

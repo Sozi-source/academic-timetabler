@@ -32,6 +32,7 @@ import {
 import {
   getContiguousTopicSpan,
   normalizeCurriculumLearningOutcomes,
+  normalizeCurriculumTopicTitle,
   normalizeWeeklySchedule,
 } from './curriculum-content-normalizer';
 import {
@@ -777,7 +778,7 @@ export function TVETDocumentViewer({
                     <th className="border border-slate-300 px-2.5 py-2 text-left w-[26%] font-black uppercase text-[9px] tracking-wider text-slate-900">Specific Learning Outcomes (SLOs)</th>
                     <th className="border border-slate-300 px-2 py-2 text-left w-[16%] font-black uppercase text-[9px] tracking-wider text-slate-900">Activities & Methodology</th>
                     <th className="border border-slate-300 px-2.5 py-2 text-left w-[18%] font-black uppercase text-[9px] tracking-wider text-slate-900">Instructional Resources</th>
-                    <th className="border border-slate-300 px-2 py-2 text-left w-[15%] font-black uppercase text-[9px] tracking-wider text-slate-900 whitespace-nowrap">Assessment & Remarks</th>
+                    <th className="border border-slate-300 px-2 py-2 text-left w-[15%] font-black uppercase text-[9px] tracking-wider text-slate-900">Assessment & Remarks</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -806,7 +807,7 @@ export function TVETDocumentViewer({
                           {w.weekNumber}
                         </td>
                         <td className="border border-slate-300 px-2.5 py-2">
-                          <div className="font-bold text-slate-900 leading-snug">{w.topic}</div>
+                          <div className="font-bold text-slate-900 leading-snug">{normalizeCurriculumTopicTitle(w.topic)}</div>
                           {subtopics.length > 0 ? (
                             <ul className="mt-1.5 space-y-1 text-[9px] text-slate-700">
                               {subtopics.map((sub, sIdx) => (

@@ -122,6 +122,8 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     expect(w1?.specificLearningOutcomes).toContain('identify common equipment in biochemistry laboratory');
     expect(w1?.specificLearningOutcomes).not.toContain('Theory —');
     expect(w1?.specificLearningOutcomes).not.toContain('Practice —');
+    expect(w1?.subTopics).not.toContain('Theory:');
+    expect(w1?.subTopics).not.toContain('Practice:');
     expect(w1?.resourcesAndReferences).toContain('Lehninger Principles of Biochemistry');
     expect(w1?.learningActivities).toContain('Practical work');
     expect(w1?.assessmentAndRemarks).toContain('Theory: 1h');

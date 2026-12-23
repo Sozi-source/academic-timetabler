@@ -518,10 +518,7 @@ export function buildSchemeOfWorkFromSyllabus(
       }),
     );
     const pracSub = uniqueStrings(assigned.map((sm) => formatContentItems(sm.practicalContent)));
-    const allSubLines = [
-      ...(theorySub.length > 0 ? ['Theory:', ...theorySub.map((x) => `• ${x}`)] : []),
-      ...(pracSub.length > 0 ? ['Practice:', ...pracSub.map((x) => `• ${x}`)] : []),
-    ];
+    const allSubLines = uniqueStrings([theorySub, pracSub]).map((x) => `• ${x}`);
 
     const combinedObjectives = uniqueStrings([
       ...assigned.map((sm) => sm.theoryObjectives),

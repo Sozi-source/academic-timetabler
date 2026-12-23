@@ -249,6 +249,13 @@ export function buildCourseOutlineFromSyllabus(
   const effectiveMilestones = milestones ?? DEFAULT_ASSESSMENT_MILESTONES;
   const { teachingWeeks, assessmentWeeks } = cleanTeachingWeeks(totalWeeks, effectiveMilestones);
   const weekAssignments = assignSubModulesToTeachingWeeks(syllabus.subModules, teachingWeeks);
+  const subModulesWithSummary = new Set(
+    syllabus.subModules
+      .filter((sm) =>
+        sm.summaryContentItems.some((item) => item.replace(/^[•·▪●◦\-*]+\s*/, '').trim().length > 0),
+      )
+      .map((sm) => sm.code),
+  );
 
   const weeklySchedule: TVETCourseOutlineData['weeklySchedule'] = [];
   const warning = buildSourceWarning(syllabus);
@@ -274,14 +281,20 @@ export function buildCourseOutlineFromSyllabus(
       .map((sm) => `${sm.code} ${sm.title}`.trim())
       .join(' & ');
 
-    // Use formatContentItems so headings that depend on sub-bullets (e.g.
-    // "Identification of" + ["i) DNA", "ii) RNA"]) never render truncated.
+    // Prefer the concise verbatim KNEC summary table (`summaryContentItems`) for
+    // Course Outlines; only fall back to detailed `formatContentItems` when the
+    // original sub-module has no summary table rows (never leak detail rows onto
+    // overflow slices of a sub-module that does have a summary table).
     const subTopics = uniqueStrings(
       assigned.map((sm) => {
+        if (subModulesWithSummary.has(sm.code)) {
+          return sm.summaryContentItems
+            .map((item) => item.replace(/^[•·▪●◦\-*]+\s*/, '').trim())
+            .filter(Boolean);
+        }
         const tc = formatContentItems(sm.theoryContent);
         const pc = formatContentItems(sm.practicalContent);
-        if (tc.length > 0 || pc.length > 0) return [...tc, ...pc];
-        return sm.summaryContentItems;
+        return [...tc, ...pc];
       }),
     );
 

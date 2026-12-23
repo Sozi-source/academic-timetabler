@@ -1,3 +1,17 @@
+### 2026-12-23: Use Verbatim KNEC Summary Table in Course Outlines
+
+**Summary:**
+- Updated `buildCourseOutlineFromSyllabus` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`) to prefer the concise verbatim KNEC summary table (`summaryContentItems`, stripping leading bullet markers so bullets never double-render), falling back to detailed `formatContentItems` only for sub-modules lacking summary rows (34/469).
+- Kept `buildSchemeOfWorkFromSyllabus` and `buildSchemeSessionsFromSyllabus` on the full detailed verbatim sub-module pages (`theoryContent` + `practicalContent` + sub-details) for weekly lesson delivery.
+- Updated `src/tests/authoritative-syllabus-generators.test.ts` to cover summary-table selection, leading-bullet stripping, and `formatContentItems` fallback when summary is empty.
+
+**Modified:**
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Continuous Scheme Outcomes & Remove Synthetic Viewer/DOCX Fallbacks
 
 **Summary:**

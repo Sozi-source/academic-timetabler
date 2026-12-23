@@ -175,18 +175,33 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
 
     // No bullet heading should repeat verbatim across consecutive sliced rows
     const allSubTopics = sm2Rows.flatMap((r) => r.subTopics);
-    expect(
-      allSubTopics.filter((t) => t === 'Classification of carbohydrates (i) monosaccharides; ii) disaccharides)').length,
-    ).toBe(1);
-    expect(allSubTopics.filter((t) => t === 'Qualitative tests for carbohydrates').length).toBe(1);
+    expect(allSubTopics.filter((t) => t === 'Classification of carbohydrates').length).toBe(1);
+    // Course Outline uses concise summary_content_items when available (not detailed practicalContent)
+    expect(allSubTopics).not.toContain('Qualitative tests for carbohydrates');
   });
 
-  it('preserves detail sub-items on Course Outline headings that depend on them', () => {
+  it('strips leading bullets from Course Outline summary table items', () => {
+    const withBullets: ResolvedUnitSyllabus = {
+      ...sampleSyllabus,
+      subModules: [
+        {
+          ...sampleSyllabus.subModules[0],
+          summaryContentItems: ['• Definition and composition', '• Types of nucleic acids'],
+        },
+      ],
+    };
+    const outline = buildCourseOutlineFromSyllabus(sampleHeader, withBullets, undefined, 1);
+    const allSubTopics = outline.weeklySchedule.flatMap((r) => r.subTopics);
+    expect(allSubTopics).toEqual(['Definition and composition', 'Types of nucleic acids']);
+  });
+
+  it('preserves detail sub-items on Course Outline headings that depend on them when summary is empty', () => {
     const withDetails: ResolvedUnitSyllabus = {
       ...sampleSyllabus,
       subModules: [
         {
           ...sampleSyllabus.subModules[0],
+          summaryContentItems: [],
           practicalContent: [
             { code: '26.2.04P3', heading: 'Identification of', details: ['i) DNA', 'ii) RNA'] },
           ],

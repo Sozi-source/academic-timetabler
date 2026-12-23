@@ -510,16 +510,16 @@ export function buildSchemeOfWorkFromSyllabus(
       ...(pracSub.length > 0 ? ['Practice:', ...pracSub.map((x) => `• ${x}`)] : []),
     ];
 
-    const theoryObj = uniqueStrings(assigned.map((sm) => sm.theoryObjectives));
-    const pracObj = uniqueStrings(assigned.map((sm) => sm.practicalObjectives));
-    const sloBlocks = [
-      ...(theoryObj.length > 0
-        ? [formatOutcomeBullets('Theory — By the end of the sub-module unit, the trainee should be able to:', theoryObj)]
-        : []),
-      ...(pracObj.length > 0
-        ? [formatOutcomeBullets('Practice — By the end of the sub-module unit, the trainee should be able to:', pracObj)]
-        : []),
-    ];
+    const combinedObjectives = uniqueStrings([
+      ...assigned.map((sm) => sm.theoryObjectives),
+      ...assigned.map((sm) => sm.practicalObjectives),
+    ]);
+    const specificLearningOutcomes = combinedObjectives.length > 0
+      ? formatOutcomeBullets(
+          'By the end of the sub-module unit, the trainee should be able to:',
+          combinedObjectives,
+        )
+      : '';
 
     const tHrs = assigned.reduce((s, sm) => s + sm.theoryHours, 0);
     const hoursTag = tHrs > 0 ? `Theory: ${tHrs}h` : '';
@@ -532,7 +532,7 @@ export function buildSchemeOfWorkFromSyllabus(
       weekNumber: w,
       topic,
       subTopics: allSubLines.join('\n'),
-      specificLearningOutcomes: sloBlocks.join('\n\n'),
+      specificLearningOutcomes,
       learningActivities: syllabus.suggestedActivities.join('\n'),
       resourcesAndReferences: syllabus.suggestedResources.join('\n'),
       assessmentAndRemarks: remarks,

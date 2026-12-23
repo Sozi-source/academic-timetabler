@@ -397,8 +397,7 @@ export async function buildTVETDocumentDocx(
                         alignment: AlignmentType.LEFT,
                         spacing: { before: 8, after: 8, line: 230 },
                         children: [
-                          new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
-                          new TextRun({ text: 'Core topic coverage and practical mastery', font: FONT, size: 16, color: '555555' }),
+                          new TextRun({ text: '—', font: FONT, italics: true, size: 16, color: '555555' }),
                         ],
                       }),
                     ];
@@ -420,12 +419,10 @@ export async function buildTVETDocumentDocx(
       );
     }
 
-    // Section 4: Approaches (Only bullets, each on a new line)
-    const rawTeaching =
-      co.teachingLearningApproaches?.trim() ||
-      'Interactive lectures and illustrated tutorials, Guided classroom discussions and seminar presentations, Practical laboratory demonstrations and hands-on exercises, Small-group problem-solving and case studies, Supervised assignments and self-directed study';
-
-    const teachingItems = parseCourseOutlineApproaches(rawTeaching);
+    // Section 4: Approaches (Only verbatim curriculum content; never fabricate filler)
+    const teachingItems = co.teachingLearningApproaches?.trim()
+      ? parseCourseOutlineApproaches(co.teachingLearningApproaches.trim())
+      : [];
     const teachingParagraphs: Paragraph[] = [
       new Paragraph({
         alignment: AlignmentType.LEFT,
@@ -434,25 +431,33 @@ export async function buildTVETDocumentDocx(
           new TextRun({ text: 'Teaching / Learning Approaches:', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
         ],
       }),
-      ...teachingItems.map(
-        (item) =>
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            spacing: { before: 8, after: 8, line: 230 },
-            indent: { left: 160 },
-            children: [
-              new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
-              new TextRun({ text: clean(item), font: FONT, size: 16, color: '222222' }),
-            ],
-          }),
-      ),
+      ...(teachingItems.length > 0
+        ? teachingItems.map(
+            (item) =>
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 8, after: 8, line: 230 },
+                indent: { left: 160 },
+                children: [
+                  new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
+                  new TextRun({ text: clean(item), font: FONT, size: 16, color: '222222' }),
+                ],
+              }),
+          )
+        : [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              spacing: { before: 8, after: 8, line: 230 },
+              children: [
+                new TextRun({ text: 'Not specified in the approved curriculum source.', font: FONT, italics: true, size: 16, color: '555555' }),
+              ],
+            }),
+          ]),
     ];
 
-    const rawAssessment =
-      co.assessmentApproaches?.trim() ||
-      'Continuous Assessment Tests (CATs) — 30%\nPractical Assignments, Laboratory Reports & Logbooks — 20%\nEnd-of-Term Summative Examination — 50%';
-
-    const assessmentItems = parseCourseOutlineApproaches(rawAssessment);
+    const assessmentItems = co.assessmentApproaches?.trim()
+      ? parseCourseOutlineApproaches(co.assessmentApproaches.trim())
+      : [];
     const assessmentParagraphs: Paragraph[] = [
       new Paragraph({
         alignment: AlignmentType.LEFT,
@@ -461,18 +466,28 @@ export async function buildTVETDocumentDocx(
           new TextRun({ text: 'Assessment Weighting & Evaluation:', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
         ],
       }),
-      ...assessmentItems.map(
-        (item) =>
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            spacing: { before: 8, after: 8, line: 230 },
-            indent: { left: 160 },
-            children: [
-              new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
-              new TextRun({ text: clean(item), font: FONT, size: 16, color: '222222' }),
-            ],
-          }),
-      ),
+      ...(assessmentItems.length > 0
+        ? assessmentItems.map(
+            (item) =>
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 8, after: 8, line: 230 },
+                indent: { left: 160 },
+                children: [
+                  new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
+                  new TextRun({ text: clean(item), font: FONT, size: 16, color: '222222' }),
+                ],
+              }),
+          )
+        : [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              spacing: { before: 8, after: 8, line: 230 },
+              children: [
+                new TextRun({ text: 'Not specified in the approved curriculum source.', font: FONT, italics: true, size: 16, color: '555555' }),
+              ],
+            }),
+          ]),
     ];
 
     children.push(
@@ -492,11 +507,11 @@ export async function buildTVETDocumentDocx(
       p('', { after: 100 }),
     );
 
-    // Section 5: References & Equipment (Only bullets, each on a new line)
+    // Section 5: References & Equipment (Only verbatim curriculum content; never fabricate filler)
     const refItems =
       co.references && co.references.length > 0
         ? co.references.map((r) => r.replace(/^[\s\d.)(\]\[•·▪●◦\-–—]+/, '').trim()).filter(Boolean)
-        : ['Prescribed curriculum textbooks, clinical manuals, and official departmental handouts.'];
+        : [];
 
     const referenceParagraphs: Paragraph[] = [
       new Paragraph({
@@ -506,26 +521,34 @@ export async function buildTVETDocumentDocx(
           new TextRun({ text: 'Prescribed References & Textbooks:', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
         ],
       }),
-      ...refItems.map(
-        (r) =>
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            spacing: { before: 8, after: 8, line: 230 },
-            indent: { left: 160 },
-            children: [
-              new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
-              new TextRun({ text: clean(r), font: FONT, size: 16, color: '222222' }),
-            ],
-          }),
-      ),
+      ...(refItems.length > 0
+        ? refItems.map(
+            (r) =>
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 8, after: 8, line: 230 },
+                indent: { left: 160 },
+                children: [
+                  new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
+                  new TextRun({ text: clean(r), font: FONT, size: 16, color: '222222' }),
+                ],
+              }),
+          )
+        : [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              spacing: { before: 8, after: 8, line: 230 },
+              children: [
+                new TextRun({ text: 'Not specified in the approved curriculum source.', font: FONT, italics: true, size: 16, color: '555555' }),
+              ],
+            }),
+          ]),
     ];
 
-    const rawEquip =
+    const equipItems =
       co.instructionalEquipment && co.instructionalEquipment.length > 0
-        ? co.instructionalEquipment.join(', ')
-        : 'Whiteboard & dry-erase markers, Multimedia LCD projector and computer aids, Personal protective equipment (PPE) and clinical laboratory gear, Standard TVET training manuals and reference charts';
-
-    const equipItems = parseCourseOutlineApproaches(rawEquip);
+        ? parseCourseOutlineApproaches(co.instructionalEquipment.join(', '))
+        : [];
     const equipParagraphs: Paragraph[] = [
       new Paragraph({
         alignment: AlignmentType.LEFT,
@@ -534,18 +557,28 @@ export async function buildTVETDocumentDocx(
           new TextRun({ text: 'Instructional Equipment & Safety Materials:', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
         ],
       }),
-      ...equipItems.map(
-        (e) =>
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            spacing: { before: 8, after: 8, line: 230 },
-            indent: { left: 160 },
-            children: [
-              new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
-              new TextRun({ text: clean(e), font: FONT, size: 16, color: '222222' }),
-            ],
-          }),
-      ),
+      ...(equipItems.length > 0
+        ? equipItems.map(
+            (e) =>
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 8, after: 8, line: 230 },
+                indent: { left: 160 },
+                children: [
+                  new TextRun({ text: '•  ', font: FONT, bold: true, size: 16, color: PRIMARY_DARK }),
+                  new TextRun({ text: clean(e), font: FONT, size: 16, color: '222222' }),
+                ],
+              }),
+          )
+        : [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              spacing: { before: 8, after: 8, line: 230 },
+              children: [
+                new TextRun({ text: 'Not specified in the approved curriculum source.', font: FONT, italics: true, size: 16, color: '555555' }),
+              ],
+            }),
+          ]),
     ];
 
     children.push(

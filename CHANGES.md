@@ -1,3 +1,21 @@
+### 2026-12-23: Continuous Scheme Outcomes & Remove Synthetic Viewer/DOCX Fallbacks
+
+**Summary:**
+- Removed the `"Theory — ..."` and `"Practice — ..."` split inside `buildSchemeOfWorkFromSyllabus` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`). Combined `theoryObjectives` and `practicalObjectives` into one continuous deduplicated list under a single `"By the end of the sub-module unit, the trainee should be able to:"` lead-in, which `parseSLOOutcomes` recognizes and strips cleanly across both web viewer (`SLOBullets`) and Word export.
+- Audited all live production paths for synthesized/placeholder text and removed all 10 hardcoded fallback strings from `TVETDocumentViewer` (`src/features/teaching-documents/tvet-document-viewer.tsx`) and `export-docx.ts` (`src/features/teaching-documents/export-docx.ts`):
+  - Replaced `"• Core topic mastery and practical coverage."` / `"Core topic coverage and practical mastery"` with `"—"`.
+  - Replaced fabricated Teaching/Learning Approaches, Assessment Weighting (`30/20/50`), Prescribed References, and Instructional Equipment fallbacks with `"Not specified in the approved curriculum source."`.
+- Updated `src/tests/authoritative-syllabus-generators.test.ts` to assert that `Theory —` and `Practice —` labels are absent.
+
+**Modified:**
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/features/teaching-documents/tvet-document-viewer.tsx`
+- `src/features/teaching-documents/export-docx.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Preserve Sub-Item Details in Course Outline Headings
 
 **Summary:**

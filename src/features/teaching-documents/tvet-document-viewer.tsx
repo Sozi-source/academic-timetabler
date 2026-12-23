@@ -648,7 +648,7 @@ export function TVETDocumentViewer({
                                 ))}
                               </ul>
                             ) : (
-                              <span className="text-slate-400 italic">• Core topic mastery and practical coverage.</span>
+                              <span className="text-slate-400 italic">—</span>
                             )}
                           </td>
                           <td className="border border-slate-300 px-2 py-2.5 text-center font-semibold text-slate-800">
@@ -667,31 +667,33 @@ export function TVETDocumentViewer({
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
                   <div className="rounded-lg border border-slate-300 bg-slate-50 p-3">
                     <p className="font-black text-slate-900 text-[11px] mb-2">Teaching / Learning Approaches</p>
-                    <ul className="space-y-1.5 text-slate-800">
-                      {parseCourseOutlineApproaches(
-                        courseOutline.teachingLearningApproaches ||
-                          'Interactive lectures and illustrated tutorials, Guided classroom discussions and seminar presentations, Practical laboratory demonstrations and hands-on exercises, Small-group problem-solving and case studies, Supervised assignments and self-directed study',
-                      ).map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5">
-                          <span className="shrink-0 text-slate-900 font-bold">•</span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    {courseOutline.teachingLearningApproaches?.trim() ? (
+                      <ul className="space-y-1.5 text-slate-800">
+                        {parseCourseOutlineApproaches(courseOutline.teachingLearningApproaches).map((item, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <span className="shrink-0 text-slate-900 font-bold">•</span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-slate-600 italic leading-relaxed">Not specified in the approved curriculum source.</p>
+                    )}
                   </div>
                   <div className="rounded-lg border border-slate-300 bg-slate-50 p-3">
                     <p className="font-black text-slate-900 text-[11px] mb-2">Assessment Approaches & Weighting</p>
-                    <ul className="space-y-1.5 text-slate-800">
-                      {parseCourseOutlineApproaches(
-                        courseOutline.assessmentApproaches ||
-                          'Continuous Assessment Tests (CATs) — 30%\nPractical Assignments, Laboratory Reports & Logbooks — 20%\nEnd-of-Term Summative Examination — 50%',
-                      ).map((line, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5">
-                          <span className="shrink-0 text-slate-900 font-bold">•</span>
-                          <span>{line}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    {courseOutline.assessmentApproaches?.trim() ? (
+                      <ul className="space-y-1.5 text-slate-800">
+                        {parseCourseOutlineApproaches(courseOutline.assessmentApproaches).map((line, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <span className="shrink-0 text-slate-900 font-bold">•</span>
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-slate-600 italic leading-relaxed">Not specified in the approved curriculum source.</p>
+                    )}
                   </div>
                 </div>
               </section>
@@ -702,7 +704,7 @@ export function TVETDocumentViewer({
                   <div className="rounded-lg border border-slate-300 bg-slate-50 p-3">
                     <p className="font-black text-slate-900 text-[11px] mb-2">Prescribed References & Textbooks</p>
                     {courseOutline.references.length === 0 ? (
-                      <p className="text-slate-600 italic leading-relaxed">• Prescribed curriculum textbooks, clinical manuals, and official departmental handouts.</p>
+                      <p className="text-slate-600 italic leading-relaxed">Not specified in the approved curriculum source.</p>
                     ) : (
                       <ul className="space-y-1.5 text-slate-800">
                         {courseOutline.references.map((r, i) => (
@@ -716,18 +718,18 @@ export function TVETDocumentViewer({
                   </div>
                   <div className="rounded-lg border border-slate-300 bg-slate-50 p-3">
                     <p className="font-black text-slate-900 text-[11px] mb-2">Instructional Equipment & Safety Materials</p>
-                    <ul className="space-y-1.5 text-slate-800">
-                      {parseCourseOutlineApproaches(
-                        courseOutline.instructionalEquipment.length > 0
-                          ? courseOutline.instructionalEquipment.join(', ')
-                          : 'Whiteboard & dry-erase markers, Multimedia LCD projector and computer aids, Personal protective equipment (PPE) and clinical laboratory gear, Standard TVET training manuals and reference charts',
-                      ).map((e, i) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <span className="shrink-0 text-slate-900 font-bold">•</span>
-                          <span>{e}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    {courseOutline.instructionalEquipment.length > 0 ? (
+                      <ul className="space-y-1.5 text-slate-800">
+                        {parseCourseOutlineApproaches(courseOutline.instructionalEquipment.join(', ')).map((e, i) => (
+                          <li key={i} className="flex items-start gap-1.5">
+                            <span className="shrink-0 text-slate-900 font-bold">•</span>
+                            <span>{e}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-slate-600 italic leading-relaxed">Not specified in the approved curriculum source.</p>
+                    )}
                   </div>
                 </div>
               </section>

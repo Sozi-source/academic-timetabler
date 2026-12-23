@@ -309,8 +309,10 @@ export function normalizeCurriculumTopicTitle(input?: string | null): string {
   // Topic/Week/Lesson labels are document structure, not part of the title.
   title = title.replace(/^(?:topic|week|lesson|session|module)\s*\d+\s*[:.)-]?\s*/i, '').trim();
 
-  // Numeric curriculum prefixes such as `3.19` or `1-2` are source numbering.
-  title = title.replace(/^\d+(?:\.\d+)+(?:[A-Za-z])?\s*[:.)-]?\s*/u, '').trim();
+  // Numeric curriculum prefixes such as `3.19`, `39.3.05`, or `1-2` are source
+  // numbering — strip them both at the start and after ` & ` when multiple
+  // sub-modules are packed into a single week.
+  title = title.replace(/(?:^|(?<=\s&\s))\d+(?:\.\d+)+(?:[A-Za-z])?\s*[:.)-]?\s*/gu, '').trim();
   title = title.replace(/^\d+\s*[-–—]\s*\d+\s*[:.)-]?\s*/u, '').trim();
 
   // Older distribution-engine versions appended `(Part X)` when one topic

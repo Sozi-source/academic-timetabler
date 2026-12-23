@@ -1,3 +1,17 @@
+### 2026-12-23: Strip Secondary Sub-Module Codes in Combined Topic Titles
+
+**Summary:**
+- Fixed `normalizeCurriculumTopicTitle` (`src/features/teaching-documents/curriculum-content-normalizer.ts`) where combined multi-sub-module titles (e.g. `"39.3.05 Measures of Mortality & 39.3.06 Measures of Natality"`) stripped only the leading code, leaving `"Measures of Mortality & 39.3.06 Measures of Natality"`.
+- Now strips numeric curriculum code prefixes both at the start and after ` & `, fixing Course Outline web viewer, Word export, and contiguous topic grouping consistently.
+- Added regression test in `src/tests/curriculum-content-normalizer.test.ts`.
+
+**Modified:**
+- `src/features/teaching-documents/curriculum-content-normalizer.ts`
+- `src/tests/curriculum-content-normalizer.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Use Verbatim KNEC Summary Table in Course Outlines
 
 **Summary:**

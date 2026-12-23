@@ -173,7 +173,26 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
 
     // No bullet heading should repeat verbatim across consecutive sliced rows
     const allSubTopics = sm2Rows.flatMap((r) => r.subTopics);
-    expect(allSubTopics.filter((t) => t === 'Classification of carbohydrates').length).toBe(1);
+    expect(
+      allSubTopics.filter((t) => t === 'Classification of carbohydrates (i) monosaccharides; ii) disaccharides)').length,
+    ).toBe(1);
     expect(allSubTopics.filter((t) => t === 'Qualitative tests for carbohydrates').length).toBe(1);
+  });
+
+  it('preserves detail sub-items on Course Outline headings that depend on them', () => {
+    const withDetails: ResolvedUnitSyllabus = {
+      ...sampleSyllabus,
+      subModules: [
+        {
+          ...sampleSyllabus.subModules[0],
+          practicalContent: [
+            { code: '26.2.04P3', heading: 'Identification of', details: ['i) DNA', 'ii) RNA'] },
+          ],
+        },
+      ],
+    };
+    const outline = buildCourseOutlineFromSyllabus(sampleHeader, withDetails, undefined, 1);
+    const allSubTopics = outline.weeklySchedule.flatMap((r) => r.subTopics);
+    expect(allSubTopics).toContain('Identification of (i) DNA; ii) RNA)');
   });
 });

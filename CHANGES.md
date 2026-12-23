@@ -1,3 +1,17 @@
+### 2026-12-23: Preserve Sub-Item Details in Course Outline Headings
+
+**Summary:**
+- Fixed truncated Course Outline bullets (e.g. `26.2.03 Proteins` rendering `"Identification of"` instead of `"Identification of (i) DNA; ii) RNA)"`, plus 17 other headings ending in prepositions/colons across `6.1.0`, `8.1.0`, `19.1.0`, `30.2.0`, `37.3.0`, etc.).
+- Updated `buildCourseOutlineFromSyllabus` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`) to reuse `formatContentItems` (matching `buildSchemeOfWorkFromSyllabus`) instead of discarding `item.details`.
+- Added regression test in `src/tests/authoritative-syllabus-generators.test.ts` verifying detail sub-items are preserved in Course Outline sub-topics.
+
+**Modified:**
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Fix Multi-Week Sub-Module Repetition & Factor Theory Hours Only
 
 **Summary:**

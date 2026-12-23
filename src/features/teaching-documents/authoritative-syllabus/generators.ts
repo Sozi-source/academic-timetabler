@@ -274,12 +274,12 @@ export function buildCourseOutlineFromSyllabus(
       .map((sm) => `${sm.code} ${sm.title}`.trim())
       .join(' & ');
 
-    // If theory+practical headings were both empty (e.g. a multi-week slice whose
-    // items landed solely in summaryContentItems), fall back to summaryContentItems.
+    // Use formatContentItems so headings that depend on sub-bullets (e.g.
+    // "Identification of" + ["i) DNA", "ii) RNA"]) never render truncated.
     const subTopics = uniqueStrings(
       assigned.map((sm) => {
-        const tc = sm.theoryContent.map((c) => c.heading).filter(Boolean);
-        const pc = sm.practicalContent.map((c) => c.heading).filter(Boolean);
+        const tc = formatContentItems(sm.theoryContent);
+        const pc = formatContentItems(sm.practicalContent);
         if (tc.length > 0 || pc.length > 0) return [...tc, ...pc];
         return sm.summaryContentItems;
       }),

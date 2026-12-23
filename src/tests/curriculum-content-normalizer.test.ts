@@ -193,6 +193,10 @@ describe('curriculum content normalization', () => {
       expect(normalizeCurriculumTopicTitle('39.3.05 Measures of Mortality & 39.3.06 Measures of Natality')).toBe(
         'Measures of Mortality & Measures of Natality',
       );
+      expect(normalizeCurriculumTopicTitle('30.2.10 FOREIGN BODIES')).toBe('Foreign Bodies');
+      expect(normalizeCurriculumTopicTitle('32.2.07 EMERGING ISSUES AND TRENDS IN RESEARCH METHODS')).toBe(
+        'Emerging Issues and Trends in Research Methods',
+      );
       expect(normalizeCurriculumTopicTitle('1-2 Carbohydrate Metabolism')).toBe('Carbohydrate Metabolism');
       expect(normalizeCurriculumTopicTitle('Topic 1: Introduction to Biochemistry')).toBe('Introduction to Biochemistry');
       expect(normalizeCurriculumTopicTitle('Week 3: Protein Synthesis (Part 1)')).toBe('Protein Synthesis');

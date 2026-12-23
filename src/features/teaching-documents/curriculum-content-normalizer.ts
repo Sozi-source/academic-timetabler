@@ -300,6 +300,22 @@ export function normalizeCurriculumLearningOutcomes(
   });
 }
 
+const MINOR_TITLE_WORDS = new Set([
+  'a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'into', 'of', 'on', 'or', 'the', 'to', 'with',
+]);
+
+function normalizeAllCapsSegment(segment: string): string {
+  const letters = segment.replace(/[^A-Za-z]/g, '');
+  // Only convert segments that are strictly ALL CAPS (e.g. KNEC headings
+  // used when a summary-table row is missing, like "FOREIGN BODIES").
+  if (letters.length < 4 || segment !== segment.toUpperCase()) return segment;
+  return segment
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word, idx) => (idx > 0 && MINOR_TITLE_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ');
+}
+
 /** Clean a topic heading without touching legitimate punctuation inside it. */
 export function normalizeCurriculumTopicTitle(input?: string | null): string {
   if (!input) return '';
@@ -319,6 +335,11 @@ export function normalizeCurriculumTopicTitle(input?: string | null): string {
   // occupied several weeks. That marker is implementation detail, not part
   // of the topic identity, so remove it at the normalization boundary too.
   title = title.replace(/\s*\(Part\s+\d+\)\s*$/i, '').trim();
+
+  title = title
+    .split(' & ')
+    .map((part) => normalizeAllCapsSegment(part.trim()))
+    .join(' & ');
 
   return title.replace(/\s+/g, ' ').trim();
 }

@@ -1,3 +1,17 @@
+### 2026-12-23: Fix Parser Sub-Module Boundary Leak & Normalize ALL-CAPS Headings
+
+**Summary:**
+- Fixed a root parser bug in `parse_extracted_syllabus.py` where stripping whitespace before matching `[CTPK]` suffixes rejected next sub-module titles starting with `C`/`T`/`P`/`K` (e.g. `30.2.09 POISONING` leaked into `30.2.08P2` *Burns and Scalds*, plus 98 similar leaks across the 43-unit syllabus). Also allowed numeric-leading sub-module titles (`27.2.06 0-6 MONTHS`, etc.). Re-parsed `parsed-diploma-syllabus.json` (dropping non-OCR leaked headers in `details` from `102 → 0`) and re-seeded live Supabase idempotently via `scripts/seed-diploma-syllabus.mjs`.
+- Updated `normalizeCurriculumTopicTitle` (`src/features/teaching-documents/curriculum-content-normalizer.ts`) to convert strictly ALL-CAPS topic segments (the 6 sub-modules lacking summary-table rows due to missing printed pages like `30.2.0` p. `329`, e.g. `FOREIGN BODIES`, `BRAIN DISORDERS`) to clean Title Case while keeping mixed-case titles and acronyms untouched.
+- Added regression tests in `src/tests/curriculum-content-normalizer.test.ts`.
+
+**Modified:**
+- `src/features/teaching-documents/curriculum-content-normalizer.ts`
+- `src/tests/curriculum-content-normalizer.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Strip Secondary Sub-Module Codes in Combined Topic Titles
 
 **Summary:**

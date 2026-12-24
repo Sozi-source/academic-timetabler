@@ -198,8 +198,9 @@ function CandidateGroupCard({
                   </div>
 
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-text-secondary">{c.cohortName}</p>
-                    <p className="truncate text-[10.5px] text-text-muted">{c.programmeCode}</p>
+                    <p className="truncate font-medium text-text-secondary" title={c.cohortName}>
+                      {c.cohortName}
+                    </p>
                   </div>
 
                   <div className="hidden min-w-0 sm:block">

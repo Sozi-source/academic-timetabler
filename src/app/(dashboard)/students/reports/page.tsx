@@ -5,12 +5,17 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { MetricCard } from '@/components/ui/metric-card';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
-import { getStudents, getStudentSummary } from '@/features/students/queries';
+import { InitializePeriodCard } from '@/features/students/initialize-period-card';
+import { getPeriodStudentData } from '@/features/students/period-status-queries';
+import type { getStudents } from '@/features/students/queries';
 import {
   StudentCountTable,
   type StudentCountRow,
 } from '@/features/students/student-count-table';
+
+export const dynamic = 'force-dynamic';
 
 function groupStudents(
   students: Awaited<ReturnType<typeof getStudents>>,
@@ -44,7 +49,15 @@ function groupStudents(
 
 export default async function StudentReportsPage() {
   await requireHodAccess();
-  const [summary, students] = await Promise.all([getStudentSummary(), getStudents()]);
+  const workingContext = await getWorkingAcademicPeriodContext();
+  const workingPeriod = workingContext.workingPeriod;
+  const livePeriod = workingContext.livePeriod;
+
+  const periodData = await getPeriodStudentData(
+    workingPeriod?.id ?? null,
+    workingPeriod?.status ?? null,
+  );
+  const { summary, students } = periodData;
   const byProgramme = groupStudents(students, (student) => student.programme?.code ?? 'Unassigned');
   const byCohort = groupStudents(students, (student) => student.current_cohort?.name ?? student.admission_cohort?.name ?? 'Unassigned');
 
@@ -54,7 +67,16 @@ export default async function StudentReportsPage() {
         eyebrow="Student Lifecycle"
         title="Student reports"
         icon={BarChart3}
-        context={<Badge variant="neutral">{summary.total} students</Badge>}
+        context={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {workingPeriod ? (
+              <Badge variant={workingPeriod.status === 'active' ? 'success' : 'warning'}>
+                {workingPeriod.code} · {workingPeriod.status}
+              </Badge>
+            ) : null}
+            <Badge variant="neutral">{summary.total} students</Badge>
+          </div>
+        }
         actions={
           <Link
             href="/api/students/reports/export"
@@ -65,6 +87,16 @@ export default async function StudentReportsPage() {
           </Link>
         }
       />
+
+      {!periodData.isInitialized && workingPeriod && workingPeriod.status !== 'archived' ? (
+        <InitializePeriodCard
+          targetPeriodId={workingPeriod.id}
+          targetPeriodCode={workingPeriod.code}
+          targetPeriodName={workingPeriod.name}
+          sourcePeriodId={livePeriod?.id ?? null}
+          sourcePeriodCode={livePeriod?.code ?? null}
+        />
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <MetricCard label="In Class" value={String(summary.inClass)} description="Current students" icon={UserRoundCheck} />

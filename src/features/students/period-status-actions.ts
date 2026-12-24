@@ -42,7 +42,9 @@ export async function initializeStudentPeriodStatusesAction(input: {
   const insertedCount = Number(result.inserted_count ?? 0);
 
   revalidatePath('/students');
+  revalidatePath('/students/registry');
   revalidatePath('/students/status');
+  revalidatePath('/students/reports');
   revalidatePath('/students/rollover');
 
   return {

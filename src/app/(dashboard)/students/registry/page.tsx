@@ -3,22 +3,32 @@ import Link from 'next/link';
 
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { ReportingSyncDialog } from '@/features/student-reporting-sync/reporting-sync-dialog';
-import { getRegistryCohortOptions, getStudents } from '@/features/students/queries';
+import { InitializePeriodCard } from '@/features/students/initialize-period-card';
+import { getPeriodStudentData } from '@/features/students/period-status-queries';
+import { getRegistryCohortOptions } from '@/features/students/queries';
 import { StudentRegistryTable } from '@/features/students/student-registry-table';
+
+export const dynamic = 'force-dynamic';
 
 export default async function StudentRegistryPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   await requireHodAccess();
-  const params = await searchParams;
+  const [workingContext, params] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
+    searchParams,
+  ]);
+  const workingPeriod = workingContext.workingPeriod;
+  const livePeriod = workingContext.livePeriod;
   const allowed = ['active', 'deferred', 'dropped_out', 'suspended', 'completed', 'graduated'] as const;
   const status = allowed.includes(params.status as (typeof allowed)[number]) ? params.status as (typeof allowed)[number] : undefined;
-  
-  // Fetch full student roster and active cohort options concurrently
-  const [students, cohorts] = await Promise.all([
-    getStudents(),
+
+  const [periodData, cohorts] = await Promise.all([
+    getPeriodStudentData(workingPeriod?.id ?? null, workingPeriod?.status ?? null),
     getRegistryCohortOptions(),
   ]);
+  const students = periodData.students;
 
   return (
     <div className="space-y-3">
@@ -27,7 +37,16 @@ export default async function StudentRegistryPage({ searchParams }: { searchPara
         backLabel="Students"
         eyebrow="Student Lifecycle"
         title="Student registry"
-        context={<Badge variant="neutral">{students.length} records</Badge>}
+        context={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {workingPeriod ? (
+              <Badge variant={workingPeriod.status === 'active' ? 'success' : 'warning'}>
+                {workingPeriod.code} · {workingPeriod.status}
+              </Badge>
+            ) : null}
+            <Badge variant="neutral">{students.length} records</Badge>
+          </div>
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ReportingSyncDialog />
@@ -42,7 +61,17 @@ export default async function StudentRegistryPage({ searchParams }: { searchPara
         }
       />
 
-      <StudentRegistryTable students={students} cohorts={cohorts} initialStatus={status} />
+      {!periodData.isInitialized && workingPeriod && workingPeriod.status !== 'archived' ? (
+        <InitializePeriodCard
+          targetPeriodId={workingPeriod.id}
+          targetPeriodCode={workingPeriod.code}
+          targetPeriodName={workingPeriod.name}
+          sourcePeriodId={livePeriod?.id ?? null}
+          sourcePeriodCode={livePeriod?.code ?? null}
+        />
+      ) : (
+        <StudentRegistryTable students={students} cohorts={cohorts} initialStatus={status} />
+      )}
     </div>
   );
 }

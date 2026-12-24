@@ -62,7 +62,6 @@ type ConfirmActionKind =
 interface PendingConfirmation {
   kind: ConfirmActionKind;
   title: string;
-  description: string;
   confirmLabel: string;
   studentIds: string[];
   defaultNote: string;
@@ -70,7 +69,6 @@ interface PendingConfirmation {
 
 function CandidateGroupCard({
   title,
-  description,
   icon: Icon,
   badgeLabel,
   badgeVariant,
@@ -83,7 +81,6 @@ function CandidateGroupCard({
   cohortFilter,
 }: {
   title: string;
-  description: string;
   icon: typeof GraduationCap;
   badgeLabel: string;
   badgeVariant: 'success' | 'info' | 'warning' | 'primary' | 'neutral';
@@ -120,7 +117,6 @@ function CandidateGroupCard({
               <h2 className="text-sm font-bold text-text-primary">{title}</h2>
               <Badge variant={badgeVariant}>{badgeLabel}</Badge>
             </div>
-            <p className="mt-0.5 text-xs text-text-muted">{description}</p>
           </div>
         </div>
 
@@ -428,14 +424,9 @@ export function RolloverWorkspace({
 
   return (
     <div className="space-y-4">
-      {activePeriodCode && periodStatus === 'planned' ? (
-        <div className="rounded-xl border border-blue-500/25 bg-blue-50 px-3.5 py-2 text-xs text-blue-950">
-          Reviewing rollover for <span className="font-bold">{activePeriodCode} (Planned)</span> — confirmations write only to {activePeriodCode}’s semester snapshot and will not alter live attendance or the active semester until {activePeriodCode} is activated.
-        </div>
-      ) : null}
       {activePeriodCode && isReadOnly ? (
-        <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-xs text-text-secondary">
-          Viewing historical period <span className="font-bold">{activePeriodCode}</span> (read-only).
+        <div className="rounded-lg border border-border bg-surface-subtle px-3 py-1.5 text-xs text-text-secondary">
+          {activePeriodCode} · Read-only
         </div>
       ) : null}
 
@@ -443,34 +434,27 @@ export function RolloverWorkspace({
         <MetricCard
           label="Final attachment"
           value={String(finalAttachmentCandidates.length)}
-          description="Ready for Completed"
           icon={GraduationCap}
         />
         <MetricCard
-          label="Returning from attach."
+          label="Returning"
           value={String(returningAttachmentCandidates.length)}
-          description="Return + next stage"
           icon={Briefcase}
         />
         <MetricCard
-          label="Ended-cohort in class"
+          label="Ended cohorts"
           value={String(expiredCohortInClassCandidates.length)}
-          description="Needs manual review"
           icon={AlertTriangle}
         />
         <MetricCard
-          label="Deferred due back"
+          label="Deferred due"
           value={String(deferredReviewCandidates.length)}
-          description="Review resumption"
           icon={History}
         />
       </div>
 
       {cohortOptions.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-text-muted">
-            Students with referred/failed units or off-schedule attachment stages are unchecked by default so you can review exceptions safely.
-          </p>
+        <div className="flex justify-end">
           <select
             value={cohortFilter}
             onChange={(e) => setCohortFilter(e.target.value)}
@@ -489,16 +473,15 @@ export function RolloverWorkspace({
 
       {/* Section 1: Final attachment -> Completed */}
       <CandidateGroupCard
-        title="Final attachment → Mark Completed"
-        description="Active students on attachment who are on their programme’s final stage or belong to a completed/ended cohort."
+        title="Final attachment → Completed"
         icon={GraduationCap}
-        badgeLabel={`${finalAttachmentCandidates.length} candidate${finalAttachmentCandidates.length === 1 ? '' : 's'}`}
+        badgeLabel={`${finalAttachmentCandidates.length}`}
         badgeVariant={finalAttachmentCandidates.length > 0 ? 'primary' : 'neutral'}
         candidates={finalAttachmentCandidates}
         selectedIds={finalSelected}
         onToggle={(id) => toggleInSet(setFinalSelected, id)}
         onToggleAll={(ids, checkAll) => toggleAllInSet(setFinalSelected, ids, checkAll)}
-        emptyText="No students on final attachment are pending completion."
+        emptyText="None"
         cohortFilter={cohortFilter}
         actions={
           <Button
@@ -508,12 +491,10 @@ export function RolloverWorkspace({
             onClick={() =>
               openConfirm({
                 kind: 'complete_final',
-                title: `Mark ${finalVisibleSelected.length} student${finalVisibleSelected.length === 1 ? '' : 's'} as Completed?`,
-                description:
-                  'Selected students will move to Completed (Awaiting graduation) and be excluded from active-semester attendance and marksheets. Historical records are retained.',
+                title: `Mark ${finalVisibleSelected.length} Completed?`,
                 confirmLabel: 'Confirm Completed',
                 studentIds: finalVisibleSelected,
-                defaultNote: `Completed final attachment (${periodLabel} rollover review)`,
+                defaultNote: `Completed final attachment (${periodLabel})`,
               })
             }
           >
@@ -524,16 +505,15 @@ export function RolloverWorkspace({
 
       {/* Section 2: Intermediate attachment -> Return to In Class + Next Stage */}
       <CandidateGroupCard
-        title="Returning from attachment → In Class (+ Next Stage)"
-        description="Active students on an intermediate attachment who can return to class and advance to their next active stage."
+        title="Returning from attachment"
         icon={Briefcase}
-        badgeLabel={`${returningAttachmentCandidates.length} candidate${returningAttachmentCandidates.length === 1 ? '' : 's'}`}
+        badgeLabel={`${returningAttachmentCandidates.length}`}
         badgeVariant={returningAttachmentCandidates.length > 0 ? 'info' : 'neutral'}
         candidates={returningAttachmentCandidates}
         selectedIds={returningSelected}
         onToggle={(id) => toggleInSet(setReturningSelected, id)}
         onToggleAll={(ids, checkAll) => toggleAllInSet(setReturningSelected, ids, checkAll)}
-        emptyText="No intermediate-stage students are currently on attachment."
+        emptyText="None"
         cohortFilter={cohortFilter}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -545,12 +525,10 @@ export function RolloverWorkspace({
               onClick={() =>
                 openConfirm({
                   kind: 'return_attachment_keep_stage',
-                  title: `Return ${returningVisibleSelected.length} student${returningVisibleSelected.length === 1 ? '' : 's'} to In Class (keep stage)?`,
-                  description:
-                    'Selected students will switch from On Attachment back to In Class without changing their current stage — ideal for students who took a missed attachment while on a higher stage.',
-                  confirmLabel: 'Return (keep stage)',
+                  title: `Return ${returningVisibleSelected.length} (keep stage)?`,
+                  confirmLabel: 'Keep stage',
                   studentIds: returningVisibleSelected,
-                  defaultNote: `Returned from attachment keeping current stage (${periodLabel} rollover review)`,
+                  defaultNote: `Returned keeping stage (${periodLabel})`,
                 })
               }
             >
@@ -564,12 +542,10 @@ export function RolloverWorkspace({
               onClick={() =>
                 openConfirm({
                   kind: 'return_attachment',
-                  title: `Return ${returningVisibleSelected.length} student${returningVisibleSelected.length === 1 ? '' : 's'} to In Class (+ Next Stage)?`,
-                  description:
-                    'Selected students will switch from On Attachment back to In Class and automatically advance to their next active programme stage when available.',
+                  title: `Return & advance ${returningVisibleSelected.length}?`,
                   confirmLabel: 'Return & advance',
                   studentIds: returningVisibleSelected,
-                  defaultNote: `Returned from attachment (${periodLabel} rollover review)`,
+                  defaultNote: `Returned from attachment (${periodLabel})`,
                 })
               }
             >
@@ -581,16 +557,15 @@ export function RolloverWorkspace({
 
       {/* Section 3: In-class students inside ended cohorts */}
       <CandidateGroupCard
-        title="Active students in ended cohorts"
-        description="Students still marked In Class whose cohort has completed or passed its expected completion date. Unchecked by default — review before changing status."
+        title="Ended cohorts · In Class"
         icon={AlertTriangle}
-        badgeLabel={`${expiredCohortInClassCandidates.length} to review`}
+        badgeLabel={`${expiredCohortInClassCandidates.length}`}
         badgeVariant={expiredCohortInClassCandidates.length > 0 ? 'warning' : 'neutral'}
         candidates={expiredCohortInClassCandidates}
         selectedIds={expiredSelected}
         onToggle={(id) => toggleInSet(setExpiredSelected, id)}
         onToggleAll={(ids, checkAll) => toggleAllInSet(setExpiredSelected, ids, checkAll)}
-        emptyText="No active in-class students belong to ended cohorts."
+        emptyText="None"
         cohortFilter={cohortFilter}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -602,12 +577,10 @@ export function RolloverWorkspace({
               onClick={() =>
                 openConfirm({
                   kind: 'attach_expired_in_class',
-                  title: `Place ${expiredVisibleSelected.length} student${expiredVisibleSelected.length === 1 ? '' : 's'} On Attachment?`,
-                  description:
-                    'Selected students remain Active and move to the Attachment academic phase.',
-                  confirmLabel: 'Place On Attachment',
+                  title: `Place ${expiredVisibleSelected.length} On Attachment?`,
+                  confirmLabel: 'On Attachment',
                   studentIds: expiredVisibleSelected,
-                  defaultNote: `Moved to attachment (${periodLabel} rollover review)`,
+                  defaultNote: `Moved to attachment (${periodLabel})`,
                 })
               }
             >
@@ -621,12 +594,10 @@ export function RolloverWorkspace({
               onClick={() =>
                 openConfirm({
                   kind: 'complete_expired_in_class',
-                  title: `Mark ${expiredVisibleSelected.length} student${expiredVisibleSelected.length === 1 ? '' : 's'} Completed?`,
-                  description:
-                    'Selected students will be marked Completed (Awaiting graduation) and removed from active-semester rosters.',
+                  title: `Mark ${expiredVisibleSelected.length} Completed?`,
                   confirmLabel: 'Confirm Completed',
                   studentIds: expiredVisibleSelected,
-                  defaultNote: `Completed cohort (${periodLabel} rollover review)`,
+                  defaultNote: `Completed cohort (${periodLabel})`,
                 })
               }
             >
@@ -638,16 +609,15 @@ export function RolloverWorkspace({
 
       {/* Section 4: Deferred students due to resume */}
       <CandidateGroupCard
-        title="Deferred students due to resume"
-        description="Deferred students whose expected resumption date falls on or before the end of the active period. Unchecked by default."
+        title="Deferred due back"
         icon={History}
-        badgeLabel={`${deferredReviewCandidates.length} to review`}
+        badgeLabel={`${deferredReviewCandidates.length}`}
         badgeVariant={deferredReviewCandidates.length > 0 ? 'warning' : 'neutral'}
         candidates={deferredReviewCandidates}
         selectedIds={deferredSelected}
         onToggle={(id) => toggleInSet(setDeferredSelected, id)}
         onToggleAll={(ids, checkAll) => toggleAllInSet(setDeferredSelected, ids, checkAll)}
-        emptyText="No deferred students are due to resume this period."
+        emptyText="None"
         cohortFilter={cohortFilter}
         actions={
           <Button
@@ -658,12 +628,10 @@ export function RolloverWorkspace({
             onClick={() =>
               openConfirm({
                 kind: 'resume_deferred',
-                title: `Resume ${deferredVisibleSelected.length} deferred student${deferredVisibleSelected.length === 1 ? '' : 's'}?`,
-                description:
-                  'Selected students will be set Active and placed In Class for the current period.',
-                confirmLabel: 'Resume to In Class',
+                title: `Resume ${deferredVisibleSelected.length} student${deferredVisibleSelected.length === 1 ? '' : 's'}?`,
+                confirmLabel: 'Resume',
                 studentIds: deferredVisibleSelected,
-                defaultNote: `Resumed from deferral (${periodLabel} rollover review)`,
+                defaultNote: `Resumed (${periodLabel})`,
               })
             }
           >
@@ -682,20 +650,22 @@ export function RolloverWorkspace({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{pending?.title}</DialogTitle>
-            <DialogDescription>{pending?.description}</DialogDescription>
+            <DialogDescription className="sr-only">
+              Confirm rollover update
+            </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-2">
             <label
               htmlFor="rollover-audit-note"
               className="block text-xs font-semibold text-text-primary"
             >
-              Audit note <span className="font-normal text-text-muted">(optional)</span>
+              Note <span className="font-normal text-text-muted">(optional)</span>
             </label>
             <Textarea
               id="rollover-audit-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              rows={3}
+              rows={2}
               maxLength={2000}
               disabled={isSaving}
             />

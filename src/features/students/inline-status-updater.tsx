@@ -385,7 +385,6 @@ export function InlineStatusUpdater({
   students,
   academicPeriodId = null,
   periodCode = null,
-  periodStatus = null,
   readOnly = false,
 }: InlineStatusUpdaterProps) {
   const router = useRouter();
@@ -519,14 +518,9 @@ export function InlineStatusUpdater({
 
   return (
     <div className="space-y-3">
-      {periodCode && periodStatus === 'planned' ? (
-        <div className="rounded-xl border border-blue-500/25 bg-blue-50 px-3.5 py-2 text-xs text-blue-950">
-          Editing <span className="font-bold">{periodCode} (Planned)</span> — changes stay isolated in this semester and will not alter live attendance or the active semester until {periodCode} is activated.
-        </div>
-      ) : null}
       {periodCode && readOnly ? (
-        <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-xs text-text-secondary">
-          Viewing historical snapshot for <span className="font-bold">{periodCode}</span> (read-only).
+        <div className="rounded-lg border border-border bg-surface-subtle px-3 py-1.5 text-xs text-text-secondary">
+          {periodCode} · Read-only
         </div>
       ) : null}
 
@@ -767,7 +761,7 @@ export function InlineStatusUpdater({
       </div>
 
       <p className="text-[0.6875rem] text-text-muted">
-        Showing {filtered.length} of {students.length} students · Single changes save automatically; select rows for bulk updates.
+        {filtered.length} / {students.length}
       </p>
 
       {/* Bulk confirmation dialog */}
@@ -780,19 +774,11 @@ export function InlineStatusUpdater({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Update {selectedIds.size} student{selectedIds.size === 1 ? '' : 's'} to{' '}
+              Set {selectedIds.size} student{selectedIds.size === 1 ? '' : 's'} to{' '}
               {pendingConfig?.label}?
             </DialogTitle>
-            <DialogDescription>
-              {pendingBulkStatus === 'completed'
-                ? 'Selected students will be marked Completed (Awaiting graduation) and removed from active-semester attendance and marksheets. Historical records are preserved.'
-                : pendingBulkStatus === 'graduated'
-                  ? 'Selected students will be marked Graduated with today’s date recorded. Historical records are preserved.'
-                  : pendingBulkStatus === 'in_class'
-                    ? 'Selected students will be set Active and placed In Class.'
-                    : pendingBulkStatus === 'on_attachment'
-                      ? 'Selected students will be set Active and placed On Attachment.'
-                      : 'Selected students will be updated with today’s effective date and excluded from active-semester rosters.'}
+            <DialogDescription className="sr-only">
+              Confirm bulk status update
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-2">
@@ -800,14 +786,14 @@ export function InlineStatusUpdater({
               htmlFor="bulk-status-note"
               className="block text-xs font-semibold text-text-primary"
             >
-              Audit note <span className="font-normal text-text-muted">(optional)</span>
+              Note <span className="font-normal text-text-muted">(optional)</span>
             </label>
             <Textarea
               id="bulk-status-note"
               value={bulkNote}
               onChange={(e) => setBulkNote(e.target.value)}
-              placeholder="e.g. Completed final attachment in Sep–Dec 2026"
-              rows={3}
+              placeholder="Optional note"
+              rows={2}
               maxLength={2000}
               disabled={isBulkSaving}
             />

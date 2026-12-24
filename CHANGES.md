@@ -29,6 +29,7 @@
 
 **Summary:**
 - Updated `getStudentStageLabel` (`src/features/students/student-status-stage.tsx`) so completed/archived cohorts with `current_stage_id = NULL` no longer fall back to the stale default `current_academic_period_number = 1` (preventing legacy 2024 and Sep 2025 cohorts from displaying `Y1S1`); they now display `—`.
+- Stripped verbose helper paragraphs, planned-period banners, and multi-sentence dialog descriptions across `RolloverAlertBanner`, `InitializePeriodCard`, `InlineStatusUpdater`, and `RolloverWorkspace` so actions stay clean and self-explanatory.
 - Added `offScheduleAttachment` guard in `classifyRolloverCandidates` (`src/features/students/rollover-classification.ts`) — fixed so missing (`null`) stage on legacy completed cohorts (e.g. `DHN-JAN-MAR-2024`) is not falsely flagged as `Off-schedule stage`; only students with a recorded non-attachment stage are flagged.
 - Added `confirmRolloverReturnKeepStageAction` (`src/features/students/rollover-actions.ts`) and a **Keep stage** button in `/students/rollover` so off-schedule attachment students can return to `In Class` without advancing their stage.
 - Added idempotent migration `supabase/migrations/20261225001900_correct_deborah_kerubo_stage.sql` to correct `DEBORAH, KERUBO` (`DHN/M-5776/IC/25`) from `Y2S2` to `Y2S1` with a `student_stage_progression_events` audit entry.

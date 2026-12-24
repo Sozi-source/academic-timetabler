@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cache } from 'react';
 
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { compareAdmissionNumbers } from '@/features/students/admission-number-sort';
 import { createClient } from '@/lib/supabase/server';
@@ -103,17 +104,14 @@ export const getNextSemesterAttachmentData = cache(async (): Promise<NextSemeste
     };
   }
 
-  const supabase = await createClient();
+  const [workingContext, supabase] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
+    createClient(),
+  ]);
   const departmentId = profile.activeDepartmentId;
+  const workingPeriod = workingContext.workingPeriod;
 
-  const [activePeriodRes, programmesRes, stagesRes, stageUnitsRes, unitsRes, studentsRes] = await Promise.all([
-    supabase
-      .from('academic_periods')
-      .select('id, code, name, starts_on, status')
-      .eq('status', 'active')
-      .order('starts_on', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+  const [programmesRes, stagesRes, stageUnitsRes, unitsRes, studentsRes, snapshotsRes] = await Promise.all([
     supabase
       .from('programmes')
       .select('id, code, name')
@@ -147,9 +145,14 @@ export const getNextSemesterAttachmentData = cache(async (): Promise<NextSemeste
         current_cohort:cohorts!students_current_cohort_id_fkey(id, code, name, intake_date, current_stage_id),
         admission_cohort:cohorts!students_admission_cohort_id_fkey(id, code, name, intake_date, current_stage_id)
       `)
-      .eq('department_id', departmentId)
-      .in('lifecycle_status', ['admitted', 'active'])
-      .eq('academic_phase', 'in_class'),
+      .eq('department_id', departmentId),
+    workingPeriod
+      ? supabase
+          .from('student_period_statuses')
+          .select('student_id, lifecycle_status, academic_phase, current_stage_id')
+          .eq('academic_period_id', workingPeriod.id)
+          .eq('department_id', departmentId)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (programmesRes.error) throw new Error(`Unable to load programmes: ${programmesRes.error.message}`);
@@ -158,7 +161,10 @@ export const getNextSemesterAttachmentData = cache(async (): Promise<NextSemeste
   if (unitsRes.error) throw new Error(`Unable to load curriculum units: ${unitsRes.error.message}`);
   if (studentsRes.error) throw new Error(`Unable to load active students: ${studentsRes.error.message}`);
 
-  const activePeriodStartsOn = activePeriodRes.data?.starts_on ?? null;
+  const activePeriodStartsOn = workingPeriod?.startsOn ?? null;
+  const snapByStudent = new Map(
+    (!snapshotsRes.error ? snapshotsRes.data ?? [] : []).map((r) => [r.student_id, r]),
+  );
 
   const programmeById = new Map((programmesRes.data ?? []).map((p) => [p.id, p]));
   const stages = stagesRes.data ?? [];
@@ -202,7 +208,22 @@ export const getNextSemesterAttachmentData = cache(async (): Promise<NextSemeste
     }
   }
 
-  const activeStudents = studentsRes.data ?? [];
+  const activeStudents = (studentsRes.data ?? [])
+    .map((s) => {
+      const snap = snapByStudent.get(s.id);
+      if (!snap) return s;
+      return {
+        ...s,
+        lifecycle_status: snap.lifecycle_status,
+        academic_phase: snap.academic_phase,
+        current_stage_id: snap.current_stage_id,
+      };
+    })
+    .filter(
+      (s) =>
+        (s.lifecycle_status === 'admitted' || s.lifecycle_status === 'active') &&
+        s.academic_phase === 'in_class',
+    );
   const dueStudentIds: string[] = [];
 
   type ResolvedStudentRow = {

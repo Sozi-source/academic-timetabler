@@ -1,3 +1,34 @@
+### 2026-12-25: Carry Forward Completed Students Cumulatively on Semester Rollover
+
+**Summary:**
+- Added `supabase/migrations/20261225011300_carry_forward_completed_on_period_init.sql` updating `initialize_student_period_statuses` so `completed` carries forward by default alongside `admitted`, `active`, `deferred`, and `suspended` (leaving only `dropped_out` and `graduated` opt-in via `include_historical`), and idempotently backfilling `SEP-DEC-26` completed students into `JAN-APR-27` (`77 + 16 = 93`).
+- Updated the checkbox label in `src/features/students/initialize-period-card.tsx` to `Include Dropped Out & Graduated`.
+- **Manual follow-up:** Push `supabase/migrations/20261225011300_carry_forward_completed_on_period_init.sql` to Supabase and deploy to Vercel.
+
+**Added / Modified:**
+- `supabase/migrations/20261225011300_carry_forward_completed_on_period_init.sql`
+- `src/features/students/initialize-period-card.tsx`
+- `CHANGES.md`
+
+---
+
+### 2026-12-25: Isolate Attachment Transitions & Reconcile 36 Drifted JAN-APR-27 Rows
+
+**Summary:**
+- Updated `transitionStudentsToAttachmentAction` (`src/features/students/attachment-actions.ts`) to respect the global `WorkingSemesterSwitcher`: when a `planned` period (e.g. `JAN-APR-27`) is selected, attachment transitions write **only** to `student_period_statuses` instead of mutating live `public.students`.
+- Updated `getNextSemesterAttachmentData` (`src/features/students/attachment-eligibility.ts`) and `/students/attachment` (`src/app/(dashboard)/students/attachment/page.tsx`) to use `getWorkingAcademicPeriodContext()` and overlay `student_period_statuses` for the selected working period.
+- Added idempotent migration `supabase/migrations/20261225010700_reconcile_jan_apr_27_attachment_drift.sql` to move the 36 attachment transitions that had mutated `public.students` into `JAN-APR-27`'s `student_period_statuses` and restore live `public.students` back to `SEP-DEC-26` (`205 In Class / 19 On Attachment`).
+- **Manual follow-up:** Push `supabase/migrations/20261225010700_reconcile_jan_apr_27_attachment_drift.sql` to Supabase and deploy the latest commit to Vercel.
+
+**Added / Modified:**
+- `supabase/migrations/20261225010700_reconcile_jan_apr_27_attachment_drift.sql`
+- `src/features/students/attachment-actions.ts`
+- `src/features/students/attachment-eligibility.ts`
+- `src/app/(dashboard)/students/attachment/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Per-Semester Student Status Snapshots Wired to Global WorkingSemesterSwitcher
 
 **Summary:**

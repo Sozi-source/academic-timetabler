@@ -119,7 +119,14 @@ const BULK_SECONDARY_STATUSES: VirtualStatus[] = [
 
 const STATUS_FILTER_TABS: { value: string; label: string }[] = [
   { value: '', label: 'All' },
-  ...STATUS_OPTIONS.map((v) => ({ value: v, label: STATUS_CONFIG[v].label })),
+  ...STATUS_OPTIONS.flatMap((v) =>
+    v === 'completed'
+      ? [
+          { value: 'completed', label: 'Completed course' },
+          { value: 'due_for_graduation', label: 'Due for graduation' },
+        ]
+      : [{ value: v, label: STATUS_CONFIG[v].label }],
+  ),
 ];
 
 interface CohortOption {
@@ -149,6 +156,12 @@ function toVirtualStatus(
 
 function matchesFilter(student: StudentRow, filter: string): boolean {
   if (!filter) return true;
+  if (filter === 'due_for_graduation') {
+    return (
+      student.lifecycle_status === 'completed' &&
+      student.graduation_eligibility === 'due_for_graduation'
+    );
+  }
   const v = toVirtualStatus(student.lifecycle_status, student.academic_phase);
   return v === filter;
 }
@@ -327,6 +340,24 @@ function InlineStatusRow({
               Cohort ended
             </span>
           ) : null}
+          {student.lifecycle_status === 'completed' ? (
+            student.graduation_eligibility === 'due_for_graduation' ? (
+              <span className="inline-flex rounded bg-emerald-600/15 px-1.5 py-0 text-[9.5px] font-semibold text-emerald-800">
+                Due for graduation
+              </span>
+            ) : (student.knec_required_count ?? 0) > 0 ? (
+              <span
+                className="inline-flex rounded bg-slate-500/10 px-1.5 py-0 text-[9.5px] font-semibold text-text-muted"
+                title={
+                  student.knec_missing_modules?.length
+                    ? `Missing: ${student.knec_missing_modules.join(', ')}`
+                    : undefined
+                }
+              >
+                {student.knec_completed_count ?? 0}/{student.knec_required_count} KNEC
+              </span>
+            ) : null
+          ) : null}
           <span className="sm:hidden">·</span>
           <span className="font-mono text-text-secondary sm:hidden">{student.admission_number}</span>
           <span className="sm:hidden">·</span>
@@ -435,10 +466,16 @@ export function InlineStatusUpdater({
   );
 
   const counts = useMemo(() => {
-    const map: Record<string, number> = { '': cohortScoped.length };
+    const map: Record<string, number> = { '': cohortScoped.length, due_for_graduation: 0 };
     for (const s of cohortScoped) {
       const v = toVirtualStatus(s.lifecycle_status, s.academic_phase);
       map[v] = (map[v] ?? 0) + 1;
+      if (
+        s.lifecycle_status === 'completed' &&
+        s.graduation_eligibility === 'due_for_graduation'
+      ) {
+        map.due_for_graduation += 1;
+      }
     }
     return map;
   }, [cohortScoped]);

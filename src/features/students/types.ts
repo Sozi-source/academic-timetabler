@@ -43,6 +43,8 @@ export interface StudentSummary {
   droppedOut: number;
   completed: number;
   graduated: number;
+  dueForGraduation?: number;
+  completedCourseOnly?: number;
 }
 
 export interface StudentRow {
@@ -61,6 +63,10 @@ export interface StudentRow {
   phone_number: string | null;
   email: string | null;
   details_verified_at: string | null;
+  graduation_eligibility?: 'due_for_graduation' | 'completed_course' | null;
+  knec_completed_count?: number;
+  knec_required_count?: number;
+  knec_missing_modules?: string[];
   programme: { id?: string; code: string; name: string } | null;
   admission_cohort: { id?: string; code: string; name: string } | null;
   current_cohort: {

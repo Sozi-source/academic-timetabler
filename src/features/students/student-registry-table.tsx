@@ -71,6 +71,7 @@ export function StudentRegistryTable({
       dropped_out: 0,
       suspended: 0,
       completed: 0,
+      due_for_graduation: 0,
       graduated: 0,
     };
 
@@ -83,8 +84,12 @@ export function StudentRegistryTable({
       } else if (status === 'deferred') counts.deferred++;
       else if (status === 'dropped_out') counts.dropped_out++;
       else if (status === 'suspended') counts.suspended++;
-      else if (status === 'completed') counts.completed++;
-      else if (status === 'graduated') counts.graduated++;
+      else if (status === 'completed') {
+        counts.completed++;
+        if (student.graduation_eligibility === 'due_for_graduation') {
+          counts.due_for_graduation++;
+        }
+      } else if (status === 'graduated') counts.graduated++;
     }
 
     return counts;
@@ -106,6 +111,13 @@ export function StudentRegistryTable({
           if (
             (status !== 'active' && status !== 'admitted') ||
             phase !== 'attachment'
+          ) {
+            return false;
+          }
+        } else if (activeStatus === 'due_for_graduation') {
+          if (
+            status !== 'completed' ||
+            student.graduation_eligibility !== 'due_for_graduation'
           ) {
             return false;
           }
@@ -181,7 +193,8 @@ export function StudentRegistryTable({
       count: statusCounts.dropped_out,
     },
     { value: 'suspended', label: 'Suspended', count: statusCounts.suspended },
-    { value: 'completed', label: 'Completed', count: statusCounts.completed },
+    { value: 'completed', label: 'Completed course', count: statusCounts.completed },
+    { value: 'due_for_graduation', label: 'Due for graduation', count: statusCounts.due_for_graduation },
     { value: 'graduated', label: 'Graduated', count: statusCounts.graduated },
   ];
 
@@ -251,22 +264,52 @@ export function StudentRegistryTable({
       {
         id: 'status',
         header: 'Status',
-        accessorFn: (student) =>
-          getStudentStatusLabel(
+        accessorFn: (student) => {
+          if (student.lifecycle_status === 'completed') {
+            return student.graduation_eligibility === 'due_for_graduation'
+              ? 'Due for graduation'
+              : 'Completed course';
+          }
+          return getStudentStatusLabel(
             student.lifecycle_status,
             student.academic_phase,
-          ),
-        size: 150,
-        cell: ({ row, getValue }) => (
-          <Badge
-            variant={getStatusBadgeVariant(
-              row.original.lifecycle_status,
-              row.original.academic_phase,
-            )}
-          >
-            {getValue<string>()}
-          </Badge>
-        ),
+          );
+        },
+        size: 180,
+        cell: ({ row, getValue }) => {
+          const s = row.original;
+          if (s.lifecycle_status === 'completed') {
+            const isDue = s.graduation_eligibility === 'due_for_graduation';
+            const req = s.knec_required_count ?? 0;
+            const done = s.knec_completed_count ?? 0;
+            const title =
+              s.knec_missing_modules && s.knec_missing_modules.length > 0
+                ? `Missing KNEC: ${s.knec_missing_modules.join(', ')}`
+                : undefined;
+            return (
+              <div className="flex flex-wrap items-center gap-1" title={title}>
+                <Badge variant={isDue ? 'success' : 'primary'}>
+                  {isDue ? 'Due for graduation' : 'Completed course'}
+                </Badge>
+                {!isDue && req > 0 ? (
+                  <span className="text-[10px] font-semibold text-text-muted">
+                    {done}/{req} KNEC
+                  </span>
+                ) : null}
+              </div>
+            );
+          }
+          return (
+            <Badge
+              variant={getStatusBadgeVariant(
+                s.lifecycle_status,
+                s.academic_phase,
+              )}
+            >
+              {getValue<string>()}
+            </Badge>
+          );
+        },
       },
       {
         id: 'stage',

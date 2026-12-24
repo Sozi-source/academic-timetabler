@@ -1,3 +1,41 @@
+### 2026-12-25: KNEC Completion Rules for Graduation Eligibility
+
+**Summary:**
+- Added pure helper `evaluateGraduationEligibility` (`src/features/students/graduation-eligibility.ts`) using `knec_programme_module_rules` (`requirement_role in ('core', 'transition_core')`) and `student_knec_module_statuses` (`status in ('completed', 'exempt')`):
+  - Certificate (`CHN`/`CND`): course `completed` + `1905/1`, `1905/2`.
+  - Diploma (`DHN`/`DND`): course `completed` + `2916/1`, `2916/2`, `2916/3`.
+  - Transition Diploma (`DHNT`/`DNDT`): course `completed` + `2916/2`, `2916/3`.
+- Enriched `getPeriodStudentData` (`src/features/students/period-status-queries.ts`) with `graduation_eligibility`, `knec_completed_count`, `knec_required_count`, `knec_missing_modules`, and summary counts (`dueForGraduation`, `completedCourseOnly`).
+- Added `Due for graduation` filter tab and compact `Due for graduation` / `Completed course · X/Y KNEC` pills in `/students/registry` (`student-registry-table.tsx`) and `/students/status` (`inline-status-updater.tsx`), plus concise `X due for graduation` subtitle on the `Completed` metric card on `/students` and `/students/reports`.
+- Added unit tests in `src/tests/students/graduation-eligibility.test.ts`.
+- No database migration required.
+
+**Added / Modified:**
+- `src/features/students/graduation-eligibility.ts`
+- `src/features/students/types.ts`
+- `src/features/students/period-status-queries.ts`
+- `src/features/students/student-registry-table.tsx`
+- `src/features/students/inline-status-updater.tsx`
+- `src/app/(dashboard)/students/page.tsx`
+- `src/app/(dashboard)/students/reports/page.tsx`
+- `src/tests/students/graduation-eligibility.test.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-25: Populate Full JAN-APR-27 Rollover Snapshot from SEP-DEC-26
+
+**Summary:**
+- Added idempotent migration `supabase/migrations/20261225012600_populate_jan_apr_27_full_rollover.sql` to carry forward all remaining `SEP-DEC-26` students (`in_class`, `attachment`, `deferred`, `suspended`, `completed`, `graduated`, excluding `dropped_out`) into `JAN-APR-27` while preserving the existing 36 slotted attachment rows and 93 completed rows (`ON CONFLICT DO NOTHING`) and marking `CHN-JAN-MAR-2025` active students as `completed` (`awaiting_graduation`).
+- Leaves `SEP-DEC-26` untouched. Expected `JAN-APR-27` totals: `158` In Class, `39` On Attachment, `13` Deferred, `1` Suspended, `104` Completed, `49` Graduated (`364` total).
+- **Manual follow-up:** Push `supabase/migrations/20261225012600_populate_jan_apr_27_full_rollover.sql` to Supabase.
+
+**Added / Modified:**
+- `supabase/migrations/20261225012600_populate_jan_apr_27_full_rollover.sql`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Carry Forward Completed & Graduated Students Cumulatively on Semester Rollover
 
 **Summary:**

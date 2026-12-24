@@ -103,7 +103,16 @@ export default async function StudentReportsPage() {
         <MetricCard label="On Attachment" value={String(summary.onAttachment)} description="Active phase" icon={Paperclip} />
         <MetricCard label="Deferred" value={String(summary.deferred)} description="Expected to resume" icon={History} />
         <MetricCard label="Dropped out" value={String(summary.droppedOut)} description="Follow-up" icon={UsersRound} />
-        <MetricCard label="Completed" value={String(summary.completed)} description="Awaiting graduation" icon={GraduationCap} />
+        <MetricCard
+          label="Completed"
+          value={String(summary.completed)}
+          description={
+            (summary.dueForGraduation ?? 0) > 0
+              ? `${summary.dueForGraduation} due for graduation`
+              : 'Completed course'
+          }
+          icon={GraduationCap}
+        />
         <MetricCard label="Graduated" value={String(summary.graduated)} description="Historical" icon={GraduationCap} />
       </div>
 

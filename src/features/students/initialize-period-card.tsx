@@ -62,7 +62,7 @@ export function InitializePeriodCard({
                 disabled={isPending}
                 className="size-4"
               />
-              <span>Include Dropped Out &amp; Graduated</span>
+              <span>Include Dropped Out</span>
             </label>
           </div>
         </div>

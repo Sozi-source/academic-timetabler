@@ -1,12 +1,13 @@
 -- ============================================================
 -- Migration: 20261225011300_carry_forward_completed_on_period_init.sql
--- Updates initialize_student_period_statuses so `completed`
--- (awaiting graduation) carries forward cumulatively by default
--- alongside active, admitted, deferred, and suspended students.
--- Only dropped_out and graduated remain opt-in (include_historical).
+-- Updates initialize_student_period_statuses so both `completed`
+-- (awaiting graduation) and `graduated` carry forward cumulatively
+-- by default alongside admitted, active, deferred, and suspended.
+-- Only dropped_out remains opt-in (include_historical).
 --
--- Also backfills any missing completed students from SEP-DEC-26
--- into JAN-APR-27 without overwriting existing JAN-APR-27 rows.
+-- Also idempotently backfills SEP-DEC-26 completed (77) and
+-- graduated (49) rows into JAN-APR-27 without overwriting existing
+-- JAN-APR-27 rows (giving 77 + 16 = 93 completed, 49 graduated).
 -- ============================================================
 
 begin;
@@ -94,7 +95,7 @@ begin
       and sps.department_id = v_department_id
       and (
         include_historical
-        or sps.lifecycle_status in ('admitted', 'active', 'deferred', 'suspended', 'completed')
+        or sps.lifecycle_status in ('admitted', 'active', 'deferred', 'suspended', 'completed', 'graduated')
       )
     on conflict (student_id, academic_period_id) do nothing;
   else
@@ -121,7 +122,7 @@ begin
     where s.department_id = v_department_id
       and (
         include_historical
-        or s.lifecycle_status in ('admitted', 'active', 'deferred', 'suspended', 'completed')
+        or s.lifecycle_status in ('admitted', 'active', 'deferred', 'suspended', 'completed', 'graduated')
       )
     on conflict (student_id, academic_period_id) do nothing;
   end if;
@@ -140,8 +141,7 @@ $$;
 revoke all on function public.initialize_student_period_statuses(uuid, uuid, boolean) from public, anon;
 grant execute on function public.initialize_student_period_statuses(uuid, uuid, boolean) to authenticated;
 
--- Idempotently carry forward SEP-DEC-26 completed students into JAN-APR-27
--- so cumulative Completed = previous completed (77) + new completions (16).
+-- Idempotently carry forward SEP-DEC-26 completed and graduated students into JAN-APR-27.
 do $$
 declare
   v_sep_id uuid;
@@ -189,7 +189,7 @@ begin
       now()
     from public.student_period_statuses sep
     where sep.academic_period_id = v_sep_id
-      and sep.lifecycle_status = 'completed'
+      and sep.lifecycle_status in ('completed', 'graduated')
     on conflict (student_id, academic_period_id) do nothing;
   end if;
 end $$;

@@ -1,8 +1,8 @@
-### 2026-12-25: Carry Forward Completed Students Cumulatively on Semester Rollover
+### 2026-12-25: Carry Forward Completed & Graduated Students Cumulatively on Semester Rollover
 
 **Summary:**
-- Added `supabase/migrations/20261225011300_carry_forward_completed_on_period_init.sql` updating `initialize_student_period_statuses` so `completed` carries forward by default alongside `admitted`, `active`, `deferred`, and `suspended` (leaving only `dropped_out` and `graduated` opt-in via `include_historical`), and idempotently backfilling `SEP-DEC-26` completed students into `JAN-APR-27` (`77 + 16 = 93`).
-- Updated the checkbox label in `src/features/students/initialize-period-card.tsx` to `Include Dropped Out & Graduated`.
+- Added `supabase/migrations/20261225011300_carry_forward_completed_on_period_init.sql` updating `initialize_student_period_statuses` so both `completed` and `graduated` carry forward cumulatively by default alongside `admitted`, `active`, `deferred`, and `suspended` (leaving only `dropped_out` opt-in via `include_historical`), and idempotently backfilling `SEP-DEC-26` `completed` (`77`) and `graduated` (`49`) rows into `JAN-APR-27`.
+- Updated the checkbox label in `src/features/students/initialize-period-card.tsx` to `Include Dropped Out`.
 - **Manual follow-up:** Push `supabase/migrations/20261225011300_carry_forward_completed_on_period_init.sql` to Supabase and deploy to Vercel.
 
 **Added / Modified:**

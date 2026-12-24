@@ -229,7 +229,13 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
   const [trackFilter, setTrackFilter] = useState<string>('all');
   const [deptStatusFilter, setDeptStatusFilter] = useState<string>('all');
   const [knecStatusFilter, setKnecStatusFilter] = useState<string>('all');
+  const [progressSeriesFilter, setProgressSeriesFilter] = useState<string>('all');
+  const [progressModuleFilter, setProgressModuleFilter] = useState<string>('all');
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>(data.series[0]?.id ?? 'all');
+  const [bookingTrackFilter, setBookingTrackFilter] = useState<string>('all');
+  const [bookingModuleFilter, setBookingModuleFilter] = useState<string>('all');
+  const [bookingStatusFilter, setBookingStatusFilter] = useState<string>('all');
+  const [bookingTypeFilter, setBookingTypeFilter] = useState<string>('all');
   const [dueSeriesCode, setDueSeriesCode] = useState<string>(upcomingSlots[0]?.seriesCode ?? 'all');
   const [dueTrackFilter, setDueTrackFilter] = useState<string>('all');
   const [dueModuleFilter, setDueModuleFilter] = useState<string>('all');
@@ -338,6 +344,30 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     };
   }, [data.students]);
 
+  const sortedModuleCodes = useMemo(
+    () =>
+      [...data.modules]
+        .sort((a, b) => a.sequenceOrder - b.sequenceOrder || a.moduleCode.localeCompare(b.moduleCode))
+        .map((m) => m.moduleCode),
+    [data.modules],
+  );
+
+  const hasProgressFilters =
+    Boolean(searchQuery.trim()) ||
+    trackFilter !== 'all' ||
+    deptStatusFilter !== 'all' ||
+    knecStatusFilter !== 'all' ||
+    progressSeriesFilter !== 'all' ||
+    progressModuleFilter !== 'all';
+
+  const hasBookingFilters =
+    Boolean(searchQuery.trim()) ||
+    selectedSeriesId !== 'all' ||
+    bookingTrackFilter !== 'all' ||
+    bookingModuleFilter !== 'all' ||
+    bookingStatusFilter !== 'all' ||
+    bookingTypeFilter !== 'all';
+
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return data.students.filter((s) => {
@@ -367,14 +397,64 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
 
       if (knecStatusFilter !== 'all' && s.overallStatus !== knecStatusFilter) return false;
 
+      if (progressSeriesFilter !== 'all') {
+        const inSeries = s.bookings.some(
+          (b) => b.seriesId === progressSeriesFilter && b.bookingStatus !== 'cancelled',
+        );
+        if (!inSeries) return false;
+      }
+
+      if (progressModuleFilter !== 'all') {
+        const hasBookingForModule = s.bookings.some(
+          (b) =>
+            b.bookingStatus !== 'cancelled' &&
+            (progressSeriesFilter === 'all' || b.seriesId === progressSeriesFilter) &&
+            b.papers.some((p) => p.paperStatus !== 'cancelled' && p.moduleCode === progressModuleFilter),
+        );
+        const modItem = s.modules.find((m) => m.module.moduleCode === progressModuleFilter);
+        if (!modItem) return false;
+        if (knecStatusFilter === 'booked') {
+          if (modItem.status !== 'booked' && !hasBookingForModule) return false;
+        } else if (progressSeriesFilter !== 'all') {
+          if (!hasBookingForModule) return false;
+        } else if (knecStatusFilter === 'completed') {
+          if (modItem.status !== 'completed' && modItem.status !== 'exempt') return false;
+        } else if (knecStatusFilter === 'resit_pending') {
+          if (modItem.status !== 'resit') return false;
+        } else if (modItem.status === 'pending' && !hasBookingForModule) {
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [data.students, deptStatusFilter, knecStatusFilter, searchQuery, trackFilter]);
+  }, [
+    data.students,
+    deptStatusFilter,
+    knecStatusFilter,
+    progressModuleFilter,
+    progressSeriesFilter,
+    searchQuery,
+    trackFilter,
+  ]);
 
   const filteredBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allBookings.filter((b) => {
       if (selectedSeriesId !== 'all' && b.seriesId !== selectedSeriesId) return false;
+      if (bookingTrackFilter !== 'all') {
+        if (bookingTrackFilter === 'CHN_CND' && !['CHN', 'CND'].includes(b.student.programmeCode)) return false;
+        if (bookingTrackFilter === 'DHN_DND' && !['DHN', 'DND'].includes(b.student.programmeCode)) return false;
+        if (bookingTrackFilter === 'DHNT_DNDT' && !['DHNT', 'DNDT'].includes(b.student.programmeCode)) return false;
+      }
+      if (bookingModuleFilter !== 'all') {
+        const hasMod = b.papers.some(
+          (p) => p.paperStatus !== 'cancelled' && p.moduleCode === bookingModuleFilter,
+        );
+        if (!hasMod) return false;
+      }
+      if (bookingStatusFilter !== 'all' && b.bookingStatus !== bookingStatusFilter) return false;
+      if (bookingTypeFilter !== 'all' && b.bookingType !== bookingTypeFilter) return false;
       if (q) {
         const hit =
           b.student.fullName.toLowerCase().includes(q) ||
@@ -384,7 +464,15 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
       }
       return true;
     });
-  }, [allBookings, searchQuery, selectedSeriesId]);
+  }, [
+    allBookings,
+    bookingModuleFilter,
+    bookingStatusFilter,
+    bookingTrackFilter,
+    bookingTypeFilter,
+    searchQuery,
+    selectedSeriesId,
+  ]);
 
   function startBulkIndexEdit() {
     const initial: Record<string, string> = {};
@@ -679,8 +767,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
       {/* TAB 1: STUDENT PROGRESS MATRIX */}
       {activeTab === 'progress' ? (
         <div className="space-y-4">
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-border bg-white p-3.5 shadow-2xs">
-            <div className="relative">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6 rounded-xl border border-border bg-white p-3 shadow-2xs">
+            <div className="relative lg:col-span-2">
               <label htmlFor={searchId} className="sr-only">
                 Search student, admission or KNEC index
               </label>
@@ -698,18 +786,44 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               aria-label="Filter by programme track"
               value={trackFilter}
               onChange={(e) => setTrackFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-medium"
+              className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
             >
-              <option value="all">All KNEC Tracks</option>
-              <option value="CHN_CND">CHN / CND (1905 Cert)</option>
-              <option value="DHN_DND">DHN / DND (2916 Diploma)</option>
-              <option value="DHNT_DNDT">DHNT / DNDT (Transition Mod II &amp; III)</option>
+              <option value="all">All Tracks</option>
+              <option value="CHN_CND">CHN / CND (1905)</option>
+              <option value="DHN_DND">DHN / DND (2916)</option>
+              <option value="DHNT_DNDT">DHNT / DNDT</option>
+            </select>
+            <select
+              aria-label="Filter by KNEC series"
+              value={progressSeriesFilter}
+              onChange={(e) => setProgressSeriesFilter(e.target.value)}
+              className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
+            >
+              <option value="all">All Series</option>
+              {data.series.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.seriesName}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by KNEC module level"
+              value={progressModuleFilter}
+              onChange={(e) => setProgressModuleFilter(e.target.value)}
+              className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
+            >
+              <option value="all">All Modules</option>
+              {sortedModuleCodes.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
             </select>
             <select
               aria-label="Filter by department status"
               value={deptStatusFilter}
               onChange={(e) => setDeptStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-medium"
+              className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
             >
               <option value="all">All Dept Statuses</option>
               <option value="in_class">In Class</option>
@@ -721,7 +835,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               aria-label="Filter by KNEC completion status"
               value={knecStatusFilter}
               onChange={(e) => setKnecStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-medium"
+              className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium lg:col-span-2"
             >
               <option value="all">All KNEC Statuses</option>
               <option value="completed">KNEC Completed</option>
@@ -730,6 +844,27 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               <option value="in_progress">In Progress</option>
               <option value="not_started">Not Started</option>
             </select>
+            {hasProgressFilters ? (
+              <div className="flex items-center lg:col-span-4 lg:justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 gap-1 text-xs text-slate-600"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setTrackFilter('all');
+                    setDeptStatusFilter('all');
+                    setKnecStatusFilter('all');
+                    setProgressSeriesFilter('all');
+                    setProgressModuleFilter('all');
+                  }}
+                >
+                  <X className="size-3.5" />
+                  Clear filters
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           <div
@@ -1334,22 +1469,95 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   aria-label="Filter bookings by KNEC series"
                   value={selectedSeriesId}
                   onChange={(e) => setSelectedSeriesId(e.target.value)}
-                  className="h-9 rounded-lg border border-border bg-white px-3 text-xs font-bold"
+                  className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-bold"
                 >
-                  <option value="all">All Exam Series</option>
+                  <option value="all">All Series</option>
                   {data.series.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.seriesName}
                     </option>
                   ))}
                 </select>
+                <select
+                  aria-label="Filter bookings by track"
+                  value={bookingTrackFilter}
+                  onChange={(e) => setBookingTrackFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
+                >
+                  <option value="all">All Tracks</option>
+                  <option value="CHN_CND">CHN / CND (1905)</option>
+                  <option value="DHN_DND">DHN / DND (2916)</option>
+                  <option value="DHNT_DNDT">DHNT / DNDT</option>
+                </select>
+                <select
+                  aria-label="Filter bookings by module level"
+                  value={bookingModuleFilter}
+                  onChange={(e) => setBookingModuleFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
+                >
+                  <option value="all">All Modules</option>
+                  {sortedModuleCodes.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter bookings by status"
+                  value={bookingStatusFilter}
+                  onChange={(e) => setBookingStatusFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="draft">Draft</option>
+                  <option value="submitted">Submitted</option>
+                  <option value="hod_cleared">HOD Cleared</option>
+                  <option value="registered_knec">Registered KNEC</option>
+                  <option value="sat">Sat</option>
+                  <option value="results_recorded">Results Recorded</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <select
+                  aria-label="Filter bookings by type"
+                  value={bookingTypeFilter}
+                  onChange={(e) => setBookingTypeFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
+                >
+                  <option value="all">All Types</option>
+                  <option value="normal">Normal</option>
+                  <option value="resit">Resit</option>
+                  <option value="mixed">Mixed</option>
+                  <option value="historical">Historical</option>
+                </select>
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter candidate or index no..."
-                  className="h-9 rounded-lg border border-border bg-white px-3 text-xs min-w-[220px]"
+                  placeholder="Candidate or index no..."
+                  className="h-9 rounded-lg border border-border bg-white px-3 text-xs min-w-[190px]"
                 />
+                {hasBookingFilters ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 gap-1 text-xs text-slate-600"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedSeriesId('all');
+                      setBookingTrackFilter('all');
+                      setBookingModuleFilter('all');
+                      setBookingStatusFilter('all');
+                      setBookingTypeFilter('all');
+                    }}
+                  >
+                    <X className="size-3.5" />
+                    Clear
+                  </Button>
+                ) : null}
+                <Badge variant="neutral">
+                  {filteredBookings.length} / {allBookings.length}
+                </Badge>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

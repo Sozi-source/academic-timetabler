@@ -1,3 +1,16 @@
+### 2026-12-25: Add Module, Series, Track, Status & Type Filters to KNEC Console
+
+**Summary:**
+- Expanded filters on `/assessment/knec` (`src/features/knec/hod-knec-console.tsx`):
+  - **Student KNEC Progress** tab: added **Series** and **Module** (`1905/1`, `1905/2`, `2916/1`, `2916/2`, `2916/3`) filters plus **Clear filters**.
+  - **Series & Bookings** tab: added **Track**, **Module**, **Booking Status**, and **Booking Type** filters, **Clear** button, and live `filtered / total` badge alongside Series and Search.
+
+**Modified:**
+- `src/features/knec/hod-knec-console.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: KNEC Completion Rules for Graduation Eligibility
 
 **Summary:**

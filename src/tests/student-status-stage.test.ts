@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   formatStudentStage,
+  getStudentStageLabel,
   getStudentStatusLabel,
 } from '@/features/students/student-status-stage';
+import type { StudentRow } from '@/features/students/types';
 
 describe('student status and stage display', () => {
   it.each([
@@ -49,5 +51,19 @@ describe('student status and stage display', () => {
     expect(
       getStudentStatusLabel('graduated', 'graduated'),
     ).toBe('Graduated');
+  });
+
+  it('hides stale period 1 placeholder as — on completed cohorts with no stage', () => {
+    const student = {
+      current_stage_sequence_number: null,
+      current_cohort: {
+        code: 'DHN-JAN-MAR-2024',
+        name: 'DHN Jan-Mar 2024',
+        status: 'completed',
+        current_academic_period_number: 1,
+      },
+    } as unknown as StudentRow;
+
+    expect(getStudentStageLabel(student)).toBe('—');
   });
 });

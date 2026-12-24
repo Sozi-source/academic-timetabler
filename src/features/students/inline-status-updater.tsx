@@ -1,31 +1,50 @@
 'use client';
 
-import { Check, ChevronDown, FileDown, LoaderCircle, CheckCircle2, Search, UserRound } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  FileDown,
+  LoaderCircle,
+  Search,
+  UserRound,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
-import { startTransition, useOptimistic, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { startTransition, useMemo, useOptimistic, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils/cn';
-import { quickUpdateStudentStatusAction } from './actions';
+import {
+  bulkUpdateStudentStatusAction,
+  quickUpdateStudentStatusAction,
+  type VirtualStudentStatus,
+} from './actions';
 import { getStudentStageLabel } from './student-status-stage';
 import type { StudentRow } from './types';
 
 // ─── Virtual status helpers ───────────────────────────────────────────────────
 
-type VirtualStatus =
-  | 'in_class'
-  | 'on_attachment'
-  | 'deferred'
-  | 'dropped_out'
-  | 'suspended'
-  | 'completed'
-  | 'graduated';
+type VirtualStatus = VirtualStudentStatus;
 
 interface StatusConfig {
   label: string;
@@ -92,10 +111,31 @@ const STATUS_OPTIONS: VirtualStatus[] = [
   'graduated',
 ];
 
+const BULK_SECONDARY_STATUSES: VirtualStatus[] = [
+  'deferred',
+  'suspended',
+  'dropped_out',
+];
+
 const STATUS_FILTER_TABS: { value: string; label: string }[] = [
   { value: '', label: 'All' },
   ...STATUS_OPTIONS.map((v) => ({ value: v, label: STATUS_CONFIG[v].label })),
 ];
+
+interface CohortOption {
+  id: string;
+  name: string;
+  code: string;
+  isCompleted: boolean;
+  count: number;
+}
+
+function getStudentCohort(student: StudentRow) {
+  const cohort = Array.isArray(student.current_cohort)
+    ? student.current_cohort[0]
+    : student.current_cohort;
+  return cohort ?? null;
+}
 
 function toVirtualStatus(
   lifecycle: string,
@@ -113,14 +153,22 @@ function matchesFilter(student: StudentRow, filter: string): boolean {
   return v === filter;
 }
 
+function matchesCohort(student: StudentRow, cohortFilter: string): boolean {
+  if (!cohortFilter) return true;
+  const cohort = getStudentCohort(student);
+  return cohort?.id === cohortFilter;
+}
+
 function matchesSearch(student: StudentRow, q: string): boolean {
   if (!q) return true;
   const lq = q.toLowerCase();
+  const cohort = getStudentCohort(student);
   return (
     (student.full_name ?? '').toLowerCase().includes(lq) ||
     (student.admission_number ?? '').toLowerCase().includes(lq) ||
     (student.programme?.code ?? '').toLowerCase().includes(lq) ||
-    (student.current_cohort?.name ?? '').toLowerCase().includes(lq)
+    (cohort?.name ?? '').toLowerCase().includes(lq) ||
+    (cohort?.code ?? '').toLowerCase().includes(lq)
   );
 }
 
@@ -198,7 +246,15 @@ interface RowState {
   saved: boolean;
 }
 
-function InlineStatusRow({ student }: { student: StudentRow }) {
+function InlineStatusRow({
+  student,
+  selected,
+  onToggleSelect,
+}: {
+  student: StudentRow;
+  selected: boolean;
+  onToggleSelect: (id: string) => void;
+}) {
   const initialVirtual = toVirtualStatus(student.lifecycle_status, student.academic_phase);
 
   const [state, setOptimistic] = useOptimistic<RowState, Partial<RowState>>(
@@ -224,9 +280,26 @@ function InlineStatusRow({ student }: { student: StudentRow }) {
   }
 
   const stage = getStudentStageLabel(student);
+  const cohort = getStudentCohort(student);
+  const cohortCompleted = cohort?.status === 'completed';
 
   return (
-    <div className="grid grid-cols-[1fr_auto] items-center gap-2 border-b border-border/60 px-4 py-2 last:border-0 transition hover:bg-surface-subtle/60 sm:grid-cols-[repeat(4,minmax(0,1fr))_36px] sm:gap-4 sm:py-0 sm:h-11">
+    <div
+      className={cn(
+        'grid grid-cols-[28px_1fr_auto] items-center gap-2 border-b border-border/60 px-3 py-2 last:border-0 transition sm:grid-cols-[28px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_32px] sm:gap-3 sm:px-4 sm:py-0 sm:h-12',
+        selected ? 'bg-primary/[0.04]' : 'hover:bg-surface-subtle/60',
+      )}
+    >
+      {/* Row selection checkbox */}
+      <div className="flex items-center justify-center">
+        <Checkbox
+          checked={selected}
+          onCheckedChange={() => onToggleSelect(student.id)}
+          aria-label={`Select ${student.full_name}`}
+          className="size-4"
+        />
+      </div>
+
       {/* Student identity */}
       <div className="min-w-0">
         <Link
@@ -236,11 +309,17 @@ function InlineStatusRow({ student }: { student: StudentRow }) {
         >
           {student.full_name}
         </Link>
-        {/* Mobile secondary line */}
-        <p className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-text-muted sm:hidden">
-          <span className="font-mono text-text-secondary">{student.admission_number}</span>
-          <span>·</span>
-          <span className="font-semibold">{stage}</span>
+        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-text-muted">
+          <span className="truncate">{cohort?.name ?? cohort?.code ?? 'No cohort'}</span>
+          {cohortCompleted ? (
+            <span className="inline-flex rounded bg-amber-500/15 px-1 py-0 text-[9.5px] font-semibold text-amber-800">
+              Cohort ended
+            </span>
+          ) : null}
+          <span className="sm:hidden">·</span>
+          <span className="font-mono text-text-secondary sm:hidden">{student.admission_number}</span>
+          <span className="sm:hidden">·</span>
+          <span className="font-semibold sm:hidden">{stage}</span>
         </p>
         {/* Mobile status pill */}
         <div className="mt-2 pb-1 sm:hidden">
@@ -272,7 +351,7 @@ function InlineStatusRow({ student }: { student: StudentRow }) {
       </div>
 
       {/* Save indicator */}
-      <div className="flex h-8 w-9 shrink-0 items-center justify-center">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center">
         {state.saved ? (
           <CheckCircle2 className="size-3.5 text-success" />
         ) : null}
@@ -288,32 +367,138 @@ interface InlineStatusUpdaterProps {
 }
 
 export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
+  const router = useRouter();
   const [search, setSearch] = useState('');
+  const [cohortFilter, setCohortFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [pendingBulkStatus, setPendingBulkStatus] = useState<VirtualStatus | null>(null);
+  const [bulkNote, setBulkNote] = useState('');
+  const [isBulkSaving, startBulkTransition] = useTransition();
 
-  const filtered = students.filter(
-    (s) => matchesFilter(s, statusFilter) && matchesSearch(s, search),
+  const cohortOptions = useMemo<CohortOption[]>(() => {
+    const map = new Map<string, CohortOption>();
+    for (const s of students) {
+      const cohort = getStudentCohort(s);
+      if (!cohort?.id) continue;
+      const existing = map.get(cohort.id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(cohort.id, {
+          id: cohort.id,
+          name: cohort.name ?? cohort.code,
+          code: cohort.code,
+          isCompleted: cohort.status === 'completed',
+          count: 1,
+        });
+      }
+    }
+    return [...map.values()].sort(
+      (a, b) =>
+        Number(b.isCompleted) - Number(a.isCompleted) ||
+        a.name.localeCompare(b.name),
+    );
+  }, [students]);
+
+  const cohortScoped = useMemo(
+    () => students.filter((s) => matchesCohort(s, cohortFilter)),
+    [students, cohortFilter],
   );
 
-  const counts: Record<string, number> = { '': students.length };
-  for (const s of students) {
-    const v = toVirtualStatus(s.lifecycle_status, s.academic_phase);
-    counts[v] = (counts[v] ?? 0) + 1;
+  const filtered = useMemo(
+    () =>
+      cohortScoped.filter(
+        (s) => matchesFilter(s, statusFilter) && matchesSearch(s, search),
+      ),
+    [cohortScoped, statusFilter, search],
+  );
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = { '': cohortScoped.length };
+    for (const s of cohortScoped) {
+      const v = toVirtualStatus(s.lifecycle_status, s.academic_phase);
+      map[v] = (map[v] ?? 0) + 1;
+    }
+    return map;
+  }, [cohortScoped]);
+
+  const allVisibleSelected =
+    filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
+  const someVisibleSelected =
+    !allVisibleSelected && filtered.some((s) => selectedIds.has(s.id));
+
+  function toggleRow(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
-  // ─── Export URL ────────────────────────────────────────────────────────────
+  function toggleAllVisible() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const s of filtered) next.delete(s.id);
+      } else {
+        for (const s of filtered) next.add(s.id);
+      }
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+  }
+
+  function openBulkConfirm(status: VirtualStatus) {
+    if (selectedIds.size === 0) return;
+    setBulkNote('');
+    setPendingBulkStatus(status);
+  }
+
+  function confirmBulkUpdate() {
+    if (!pendingBulkStatus || selectedIds.size === 0) return;
+    const ids = [...selectedIds];
+    const target = pendingBulkStatus;
+    const note = bulkNote.trim() || undefined;
+
+    startBulkTransition(async () => {
+      const result = await bulkUpdateStudentStatusAction({
+        studentIds: ids,
+        virtualStatus: target,
+        note,
+      });
+
+      if (result.success) {
+        toast.success(result.message);
+        setPendingBulkStatus(null);
+        setBulkNote('');
+        setSelectedIds(new Set());
+        router.refresh();
+      } else {
+        toast.error(result.message);
+      }
+    });
+  }
+
   function buildExportUrl() {
     const params = new URLSearchParams();
     if (statusFilter) params.set('status', statusFilter);
+    if (cohortFilter) params.set('cohortId', cohortFilter);
     if (search) params.set('search', search);
     const qs = params.toString();
     return `/api/students/export${qs ? `?${qs}` : ''}`;
   }
 
+  const pendingConfig = pendingBulkStatus ? STATUS_CONFIG[pendingBulkStatus] : null;
+
   return (
     <div className="space-y-3">
-      {/* Search + Export row */}
-      <div className="flex items-center gap-2">
+      {/* Search + Cohort filter + Export row */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-text-muted" />
           <input
@@ -324,15 +509,40 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
             className="h-9 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-xs text-text-primary placeholder:text-text-muted outline-none ring-0 transition focus:border-primary focus:ring-1 focus:ring-primary/30"
           />
         </div>
-        <a
-          href={buildExportUrl()}
-          download
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 text-xs font-semibold text-text-secondary transition hover:bg-surface-subtle"
-          title={statusFilter ? `Export ${STATUS_CONFIG[statusFilter as VirtualStatus]?.label} students to Excel` : 'Export all students to Excel'}
-        >
-          <FileDown className="size-3.5" />
-          <span className="hidden sm:inline">Export</span>
-        </a>
+
+        <div className="flex items-center gap-2">
+          <select
+            value={cohortFilter}
+            onChange={(e) => {
+              setCohortFilter(e.target.value);
+              setSelectedIds(new Set());
+            }}
+            aria-label="Filter by cohort"
+            className="h-9 min-w-[190px] flex-1 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-text-primary outline-none transition focus:border-primary focus:ring-1 focus:ring-primary/30 sm:flex-none"
+          >
+            <option value="">All cohorts ({students.length})</option>
+            {cohortOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.isCompleted ? ' (Ended)' : ''} — {c.count}
+              </option>
+            ))}
+          </select>
+
+          <a
+            href={buildExportUrl()}
+            download
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 text-xs font-semibold text-text-secondary transition hover:bg-surface-subtle"
+            title={
+              statusFilter
+                ? `Export ${STATUS_CONFIG[statusFilter as VirtualStatus]?.label} students to Excel`
+                : 'Export filtered students to Excel'
+            }
+          >
+            <FileDown className="size-3.5" />
+            <span className="hidden sm:inline">Export</span>
+          </a>
+        </div>
       </div>
 
       {/* Filter tabs */}
@@ -375,13 +585,128 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
         })}
       </div>
 
-      {/* Column headers (desktop) */}
-      <div className="hidden rounded-lg border border-border bg-surface sm:grid sm:grid-cols-[repeat(4,minmax(0,1fr))_36px] sm:items-center sm:gap-4 sm:px-4 sm:h-8">
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted">Student</span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted">Admission No.</span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted">Stage</span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted">Status</span>
-        <span className="w-9" />
+      {/* Bulk action bar */}
+      {selectedIds.size > 0 ? (
+        <div className="sticky top-[calc(var(--header-height)+0.5rem)] z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-surface px-3.5 py-2.5 shadow-md">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-6 items-center rounded-full bg-primary/10 px-2.5 text-xs font-bold text-primary">
+              {selectedIds.size} selected
+            </span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text-primary cursor-pointer"
+            >
+              <X className="size-3.5" />
+              Clear
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openBulkConfirm('completed')}
+              disabled={isBulkSaving}
+              className="h-8 text-xs border-purple-600/30 text-purple-800 hover:bg-purple-50"
+            >
+              Mark Completed
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openBulkConfirm('in_class')}
+              disabled={isBulkSaving}
+              className="h-8 text-xs border-teal-600/30 text-teal-800 hover:bg-teal-50"
+            >
+              Return to In Class
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openBulkConfirm('on_attachment')}
+              disabled={isBulkSaving}
+              className="h-8 text-xs border-blue-600/30 text-blue-800 hover:bg-blue-50"
+            >
+              Place on Attachment
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openBulkConfirm('graduated')}
+              disabled={isBulkSaving}
+              className="h-8 text-xs"
+            >
+              Mark Graduated
+            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isBulkSaving}
+                  className="h-8 gap-1 text-xs"
+                >
+                  More
+                  <ChevronDown className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-[170px] p-1">
+                {BULK_SECONDARY_STATUSES.map((status) => {
+                  const cfg = STATUS_CONFIG[status];
+                  return (
+                    <DropdownMenuItem
+                      key={status}
+                      onSelect={() => openBulkConfirm(status)}
+                      className={cn(
+                        'flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-xs font-medium',
+                        cfg.itemHover,
+                      )}
+                    >
+                      <span className={cn('size-[7px] rounded-full', cfg.dot)} aria-hidden="true" />
+                      <span>Mark {cfg.label}</span>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Column headers */}
+      <div className="grid grid-cols-[28px_1fr_auto] items-center gap-2 rounded-lg border border-border bg-surface px-3 h-9 sm:grid-cols-[28px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_32px] sm:gap-3 sm:px-4">
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={allVisibleSelected ? true : someVisibleSelected ? 'indeterminate' : false}
+            onCheckedChange={toggleAllVisible}
+            aria-label="Select all visible students"
+            className="size-4"
+            disabled={filtered.length === 0}
+          />
+        </div>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted">
+          Student
+        </span>
+        <span className="hidden text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted sm:block">
+          Admission No.
+        </span>
+        <span className="hidden text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted sm:block">
+          Stage
+        </span>
+        <span className="hidden text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted sm:block">
+          Status
+        </span>
+        <span className="text-[10px] font-semibold text-text-muted sm:hidden">
+          {filtered.length}
+        </span>
+        <span className="hidden sm:block w-8" />
       </div>
 
       {/* Student rows */}
@@ -391,19 +716,93 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
             <UserRound className="size-8 text-text-muted/40" />
             <p className="text-xs font-semibold text-text-primary">No students match</p>
             <p className="text-[0.6875rem] text-text-muted">
-              Try adjusting your search or filter.
+              Try adjusting your cohort, search, or status filter.
             </p>
           </div>
         ) : (
           filtered.map((student) => (
-            <InlineStatusRow key={student.id} student={student} />
+            <InlineStatusRow
+              key={student.id}
+              student={student}
+              selected={selectedIds.has(student.id)}
+              onToggleSelect={toggleRow}
+            />
           ))
         )}
       </div>
 
       <p className="text-[0.6875rem] text-text-muted">
-        Showing {filtered.length} of {students.length} students · Changes are saved automatically.
+        Showing {filtered.length} of {students.length} students · Single changes save automatically; select rows for bulk updates.
       </p>
+
+      {/* Bulk confirmation dialog */}
+      <Dialog
+        open={Boolean(pendingBulkStatus)}
+        onOpenChange={(open) => {
+          if (!open && !isBulkSaving) setPendingBulkStatus(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Update {selectedIds.size} student{selectedIds.size === 1 ? '' : 's'} to{' '}
+              {pendingConfig?.label}?
+            </DialogTitle>
+            <DialogDescription>
+              {pendingBulkStatus === 'completed'
+                ? 'Selected students will be marked Completed (Awaiting graduation) and removed from active-semester attendance and marksheets. Historical records are preserved.'
+                : pendingBulkStatus === 'graduated'
+                  ? 'Selected students will be marked Graduated with today’s date recorded. Historical records are preserved.'
+                  : pendingBulkStatus === 'in_class'
+                    ? 'Selected students will be set Active and placed In Class.'
+                    : pendingBulkStatus === 'on_attachment'
+                      ? 'Selected students will be set Active and placed On Attachment.'
+                      : 'Selected students will be updated with today’s effective date and excluded from active-semester rosters.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-2">
+            <label
+              htmlFor="bulk-status-note"
+              className="block text-xs font-semibold text-text-primary"
+            >
+              Audit note <span className="font-normal text-text-muted">(optional)</span>
+            </label>
+            <Textarea
+              id="bulk-status-note"
+              value={bulkNote}
+              onChange={(e) => setBulkNote(e.target.value)}
+              placeholder="e.g. Completed final attachment in Sep–Dec 2026"
+              rows={3}
+              maxLength={2000}
+              disabled={isBulkSaving}
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPendingBulkStatus(null)}
+              disabled={isBulkSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={confirmBulkUpdate}
+              disabled={isBulkSaving}
+            >
+              {isBulkSaving ? (
+                <>
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                  Updating…
+                </>
+              ) : (
+                `Confirm ${pendingConfig?.label ?? 'Update'}`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

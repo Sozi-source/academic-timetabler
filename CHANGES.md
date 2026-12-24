@@ -1,3 +1,56 @@
+### 2026-12-25: Fix Stale Completed-Cohort Stage Display, Attachment-Stage Rollover Guards & Deborah Kerubo Stage
+
+**Summary:**
+- Updated `getStudentStageLabel` (`src/features/students/student-status-stage.tsx`) so completed/archived cohorts with `current_stage_id = NULL` no longer fall back to the stale default `current_academic_period_number = 1` (preventing legacy 2024 and Sep 2025 cohorts from displaying `Y1S1`); they now display `—`.
+- Added authoritative programme attachment-stage mapping (`CHN: Y2S1`, `CND: Y2S2`, `DHN: Y2S1/Y3S3`, `DND: Y2S2/Y3S3`, `DNDT: Y2S1`) to `classifyRolloverCandidates` (`src/features/students/rollover-classification.ts`). Off-schedule attachment students (e.g. students taking a missed attachment while on a higher/different stage) are flagged with an `Off-schedule stage` badge and left unchecked by default.
+- Added `confirmRolloverReturnKeepStageAction` (`src/features/students/rollover-actions.ts`) and a **Keep stage** button in `/students/rollover` so off-schedule attachment students can return to `In Class` without advancing their stage.
+- Added idempotent migration `supabase/migrations/20261225001900_correct_deborah_kerubo_stage.sql` to correct `DEBORAH, KERUBO` (`DHN/M-5776/IC/25`) from `Y2S2` to `Y2S1` with a `student_stage_progression_events` audit entry.
+- Updated unit tests in `src/tests/student-status-stage.test.ts` and `src/tests/students/rollover-classification.test.ts`.
+- **Manual follow-up:** Push `supabase/migrations/20261225001900_correct_deborah_kerubo_stage.sql` (alongside `20261224235800_student_bulk_status_and_rollover.sql`) to Supabase.
+
+**Added / Modified:**
+- `supabase/migrations/20261225001900_correct_deborah_kerubo_stage.sql`
+- `src/features/students/student-status-stage.tsx`
+- `src/features/students/rollover-classification.ts`
+- `src/features/students/rollover-actions.ts`
+- `src/features/students/rollover-workspace.tsx`
+- `src/tests/student-status-stage.test.ts`
+- `src/tests/students/rollover-classification.test.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-24: Bulk Student Status Updates & Assisted Semester Rollover Review
+
+**Summary:**
+- Added transactional database RPCs `public.batch_set_student_status` and `public.rollover_return_from_attachment` in `supabase/migrations/20261224235800_student_bulk_status_and_rollover.sql` to support bulk status transitions (including `completed`, `graduated`, `suspended`, `in_class`, `on_attachment`, `deferred`, `dropped_out`) with tenant isolation and audit events, plus atomic return-from-attachment stage advancement.
+- Fixed `quickUpdateStudentStatusAction` (`src/features/students/actions.ts`) so non-active lifecycle updates (`completed`, `graduated`, `deferred`, `suspended`, `dropped_out`) no longer overwrite `academic_phase` back to `'in_class'`.
+- Upgraded `/students/status` (`src/features/students/inline-status-updater.tsx`) with a cohort filter (highlighting ended/completed cohorts and passing `cohortId` to Excel export), row checkboxes, select-all for visible rows, and a sticky bulk action bar with confirmation dialog and optional audit note.
+- Added the assisted Semester Rollover Review workflow at `/students/rollover` (`src/features/students/rollover-classification.ts`, `src/features/students/rollover.ts`, `src/features/students/rollover-actions.ts`, `src/features/students/rollover-workspace.tsx`, `src/app/(dashboard)/students/rollover/page.tsx`) grouping final-attachment completions, intermediate attachment returns, ended-cohort in-class students, and deferred students due to resume (leaving referred students and manual-review groups unchecked by default).
+- Added `RolloverAlertBanner` on `/students` and `/students/status` plus navigation links in `StudentShell`.
+- Added unit tests in `src/tests/students/rollover-classification.test.ts`.
+- **Manual follow-up:** Push the new migration `supabase/migrations/20261224235800_student_bulk_status_and_rollover.sql` to Supabase before using bulk updates or rollover actions in production.
+
+**Added / Modified:**
+- `supabase/migrations/20261224235800_student_bulk_status_and_rollover.sql`
+- `src/features/students/types.ts`
+- `src/features/students/queries.ts`
+- `src/features/students/actions.ts`
+- `src/features/students/inline-status-updater.tsx`
+- `src/features/students/rollover-classification.ts`
+- `src/features/students/rollover.ts`
+- `src/features/students/rollover-actions.ts`
+- `src/features/students/rollover-workspace.tsx`
+- `src/features/students/rollover-banner.tsx`
+- `src/app/(dashboard)/students/rollover/page.tsx`
+- `src/app/(dashboard)/students/status/page.tsx`
+- `src/app/(dashboard)/students/page.tsx`
+- `src/components/layout/student-shell.tsx`
+- `src/tests/students/rollover-classification.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-23: Fix Scheme of Work Header Clipping, Topic Codes & Sub-Topic Labels
 
 **Summary:**

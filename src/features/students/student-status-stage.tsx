@@ -6,6 +6,7 @@ type StageAwareStudent = StudentRow & {
 
 type CohortWithPeriod = {
   current_academic_period_number?: number | null;
+  status?: string | null;
 };
 
 function relation<T>(
@@ -144,10 +145,21 @@ export function getStudentStageLabel(
       | null,
   );
 
+  if (
+    stageAware.current_stage_sequence_number !== null &&
+    stageAware.current_stage_sequence_number !== undefined
+  ) {
+    return formatStudentStage(stageAware.current_stage_sequence_number);
+  }
+
+  // Completed/archived cohorts without a stage record often retain the default
+  // placeholder current_academic_period_number = 1; avoid showing a misleading Y1S1.
+  if (cohort?.status === 'completed' || cohort?.status === 'archived') {
+    return '—';
+  }
+
   return formatStudentStage(
-    stageAware.current_stage_sequence_number ??
-      cohort?.current_academic_period_number ??
-      null,
+    cohort?.current_academic_period_number ?? null,
   );
 }
 

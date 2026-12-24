@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpenCheck,
   Briefcase,
+  CalendarCheck2,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -47,6 +48,7 @@ const navigation: readonly StudentNavigationItem[] = [
   { label: 'Student registry', href: '/students/registry', icon: UsersRound },
   { label: 'Student onboarding', href: '/students/registry/import', icon: FileUp },
   { label: 'Update statuses', href: '/students/status', icon: RefreshCw },
+  { label: 'Rollover review', href: '/students/rollover', icon: CalendarCheck2 },
   { label: 'Unit registration', href: '/students/unit-registration', icon: BookOpenCheck },
   { label: 'Attachment list', href: '/students/attachment', icon: Briefcase },
   { label: 'Portal controls', href: '/students/portal-controls', icon: SlidersHorizontal },
@@ -58,8 +60,8 @@ const navigation: readonly StudentNavigationItem[] = [
 const bottomTabs: readonly StudentNavigationItem[] = [
   navigation[0],
   navigation[1],
-  navigation[4],
-  navigation[6],
+  navigation[5],
+  navigation[7],
 ];
 
 function getInitials(fullName: string) {

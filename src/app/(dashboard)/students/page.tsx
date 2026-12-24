@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, BarChart3, BookOpenCheck, CheckCircle2, FileUp, GraduationCap, History, Paperclip, RefreshCw, SlidersHorizontal, UsersRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, BookOpenCheck, CalendarCheck2, CheckCircle2, FileUp, GraduationCap, History, Paperclip, RefreshCw, SlidersHorizontal, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 
 import { Badge } from '@/components/ui/badge';
@@ -8,10 +8,15 @@ import { MetricCard } from '@/components/ui/metric-card';
 import { PageHeader } from '@/components/ui/page-header';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { getStudentSummary } from '@/features/students/queries';
+import { getRolloverAlertSummary } from '@/features/students/rollover';
+import { RolloverAlertBanner } from '@/features/students/rollover-banner';
 
 export default async function StudentsModulePage() {
   await requireHodAccess();
-  const summary = await getStudentSummary();
+  const [summary, rolloverAlert] = await Promise.all([
+    getStudentSummary(),
+    getRolloverAlertSummary(),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -36,6 +41,8 @@ export default async function StudentsModulePage() {
         }
       />
 
+      <RolloverAlertBanner summary={rolloverAlert} />
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 sm:gap-3">
         <MetricCard label="In Class" value={String(summary.inClass)} description="Current" icon={CheckCircle2} />
         <MetricCard label="On Attachment" value={String(summary.onAttachment)} description="Active phase" icon={Paperclip} />
@@ -57,9 +64,17 @@ export default async function StudentsModulePage() {
         <Card className="flex items-center justify-between gap-3 p-3 sm:p-4">
           <div className="flex items-center gap-3">
             <span className="flex size-8 sm:size-9 items-center justify-center rounded-lg bg-institutional-yellow text-institutional-yellow-ink"><RefreshCw className="size-4" /></span>
-            <div><p className="text-xs sm:text-sm font-bold text-text-primary">Update statuses</p><p className="text-[11px] sm:text-xs text-text-muted">Inline bulk update</p></div>
+            <div><p className="text-xs sm:text-sm font-bold text-text-primary">Update statuses</p><p className="text-[11px] sm:text-xs text-text-muted">Cohort filter &amp; bulk update</p></div>
           </div>
           <Link href="/students/status" className="text-xs font-semibold text-primary hover:underline">Open</Link>
+        </Card>
+
+        <Card className="flex items-center justify-between gap-3 p-3 sm:p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex size-8 sm:size-9 items-center justify-center rounded-lg bg-institutional-yellow text-institutional-yellow-ink"><CalendarCheck2 className="size-4" /></span>
+            <div><p className="text-xs sm:text-sm font-bold text-text-primary">Rollover review</p><p className="text-[11px] sm:text-xs text-text-muted">Confirm end-of-term status</p></div>
+          </div>
+          <Link href="/students/rollover" className="text-xs font-semibold text-primary hover:underline">Open</Link>
         </Card>
 
         <Card className="flex items-center justify-between gap-3 p-3 sm:p-4">

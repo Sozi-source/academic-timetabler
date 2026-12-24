@@ -63,7 +63,14 @@ export interface StudentRow {
   details_verified_at: string | null;
   programme: { id?: string; code: string; name: string } | null;
   admission_cohort: { id?: string; code: string; name: string } | null;
-  current_cohort: { id?: string; code: string; name: string } | null;
+  current_cohort: {
+    id?: string;
+    code: string;
+    name: string;
+    status?: string | null;
+    expected_completion_date?: string | null;
+    current_academic_period_number?: number | null;
+  } | null;
 }
 
 export interface StudentDetail extends StudentRow {

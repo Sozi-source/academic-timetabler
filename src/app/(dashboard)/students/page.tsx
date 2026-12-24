@@ -6,17 +6,24 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MetricCard } from '@/components/ui/metric-card';
 import { PageHeader } from '@/components/ui/page-header';
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
-import { getStudentSummary } from '@/features/students/queries';
+import { InitializePeriodCard } from '@/features/students/initialize-period-card';
+import { getPeriodStudentData } from '@/features/students/period-status-queries';
 import { getRolloverAlertSummary } from '@/features/students/rollover';
 import { RolloverAlertBanner } from '@/features/students/rollover-banner';
 
 export default async function StudentsModulePage() {
   await requireHodAccess();
-  const [summary, rolloverAlert] = await Promise.all([
-    getStudentSummary(),
+  const workingContext = await getWorkingAcademicPeriodContext();
+  const workingPeriod = workingContext.workingPeriod;
+  const livePeriod = workingContext.livePeriod;
+
+  const [periodData, rolloverAlert] = await Promise.all([
+    getPeriodStudentData(workingPeriod?.id ?? null, workingPeriod?.status ?? null),
     getRolloverAlertSummary(),
   ]);
+  const summary = periodData.summary;
 
   return (
     <div className="space-y-4">
@@ -24,7 +31,15 @@ export default async function StudentsModulePage() {
         eyebrow="Module 02"
         title="Student Lifecycle"
         icon={GraduationCap}
-        context={<Badge variant="success">Active</Badge>}
+        context={
+          workingPeriod ? (
+            <Badge variant={workingPeriod.status === 'active' ? 'success' : 'warning'}>
+              {workingPeriod.code} · {workingPeriod.status}
+            </Badge>
+          ) : (
+            <Badge variant="success">Active</Badge>
+          )
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -42,6 +57,16 @@ export default async function StudentsModulePage() {
       />
 
       <RolloverAlertBanner summary={rolloverAlert} />
+
+      {!periodData.isInitialized && workingPeriod && workingPeriod.status !== 'archived' ? (
+        <InitializePeriodCard
+          targetPeriodId={workingPeriod.id}
+          targetPeriodCode={workingPeriod.code}
+          targetPeriodName={workingPeriod.name}
+          sourcePeriodId={livePeriod?.id ?? null}
+          sourcePeriodCode={livePeriod?.code ?? null}
+        />
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 sm:gap-3">
         <MetricCard label="In Class" value={String(summary.inClass)} description="Current" icon={CheckCircle2} />

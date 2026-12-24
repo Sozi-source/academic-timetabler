@@ -462,21 +462,47 @@ const bulkSetStudentStatusSchema = z.object({
   studentIds: z.array(z.uuid()).min(1, 'Select at least one student.').max(1000),
   virtualStatus: z.enum(VIRTUAL_STATUS_VALUES as [VirtualStudentStatus, ...VirtualStudentStatus[]]),
   note: z.string().trim().max(2000).optional(),
+  academicPeriodId: z.uuid().nullable().optional(),
 });
 
 /**
  * Quick single-student status update for the inline status updater page.
- * Accepts a virtualStatus ('in_class' | 'on_attachment' | lifecycle status)
- * and maps it to the correct lifecycle + optional operational placement RPC calls.
- * Non-active lifecycle statuses keep the academic_phase assigned by the database RPC.
+ * When `academicPeriodId` is provided, writes via `batch_set_student_period_status`
+ * so planned semesters stay isolated from the live active semester.
  */
 export async function quickUpdateStudentStatusAction(
   studentId: string,
   virtualStatus: string,
+  academicPeriodId?: string | null,
 ): Promise<{ success: boolean; message: string }> {
   await requireHodAccess();
 
   if (!studentId) return { success: false, message: 'No student selected.' };
+
+  const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (academicPeriodId) {
+    if (!VIRTUAL_STATUS_VALUES.includes(virtualStatus as VirtualStudentStatus)) {
+      return { success: false, message: 'Invalid status selected.' };
+    }
+    const { error } = await supabase.rpc('batch_set_student_period_status', {
+      target_student_ids: [studentId],
+      target_academic_period_id: academicPeriodId,
+      target_status: virtualStatus,
+      effective_date: today,
+      progression_note: null,
+      status_source: 'manual',
+    });
+    if (error) return { success: false, message: progressionError(error.message) };
+
+    revalidatePath('/students');
+    revalidatePath('/students/registry');
+    revalidatePath('/students/status');
+    revalidatePath('/students/rollover');
+    revalidatePath(`/students/registry/${studentId}`);
+    return { success: true, message: 'Status updated.' };
+  }
 
   let targetStatus: string;
   let academicPlacement: 'in_class' | 'attachment' | null = null;
@@ -494,9 +520,6 @@ export async function quickUpdateStudentStatusAction(
     }
     targetStatus = virtualStatus;
   }
-
-  const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
 
   const { error: statusErr } = await supabase.rpc('set_student_status', {
     target_student_id: studentId,
@@ -526,13 +549,14 @@ export async function quickUpdateStudentStatusAction(
 
 /**
  * Bulk status update for selected students on /students/status.
- * Uses the transactional batch_set_student_status RPC so lifecycle events,
- * completion/graduation dates, and reporting sync stay consistent.
+ * Uses the transactional period-scoped RPC when `academicPeriodId` is supplied,
+ * otherwise delegates to `batch_set_student_status`.
  */
 export async function bulkUpdateStudentStatusAction(input: {
   studentIds: string[];
   virtualStatus: VirtualStudentStatus;
   note?: string;
+  academicPeriodId?: string | null;
 }): Promise<{
   success: boolean;
   message: string;
@@ -551,12 +575,21 @@ export async function bulkUpdateStudentStatusAction(input: {
 
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc('batch_set_student_status', {
-    target_student_ids: parsed.data.studentIds,
-    target_status: parsed.data.virtualStatus,
-    effective_date: today,
-    progression_note: parsed.data.note || null,
-  });
+  const { data, error } = parsed.data.academicPeriodId
+    ? await supabase.rpc('batch_set_student_period_status', {
+        target_student_ids: parsed.data.studentIds,
+        target_academic_period_id: parsed.data.academicPeriodId,
+        target_status: parsed.data.virtualStatus,
+        effective_date: today,
+        progression_note: parsed.data.note || null,
+        status_source: 'manual',
+      })
+    : await supabase.rpc('batch_set_student_status', {
+        target_student_ids: parsed.data.studentIds,
+        target_status: parsed.data.virtualStatus,
+        effective_date: today,
+        progression_note: parsed.data.note || null,
+      });
 
   if (error) {
     return { success: false, message: progressionError(error.message) };

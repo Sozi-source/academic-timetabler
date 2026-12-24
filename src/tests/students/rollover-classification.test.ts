@@ -107,6 +107,24 @@ describe('classifyRolloverCandidates', () => {
     expect(result.returningAttachmentCandidates[0]?.defaultSelected).toBe(true);
   });
 
+  it('does not flag ended-cohort students with null stage as off-schedule', () => {
+    const legacy = makeStudent({
+      id: 's-legacy',
+      programmeId: 'prog-dhn',
+      programmeCode: 'DHN',
+      currentStageId: null,
+      cohortStatus: 'completed',
+      cohortExpectedCompletionDate: '2025-01-01',
+    });
+
+    const result = classifyRolloverCandidates([legacy], STAGES, PERIOD);
+
+    expect(result.finalAttachmentCandidates).toHaveLength(1);
+    expect(result.finalAttachmentCandidates[0]?.offScheduleAttachment).toBe(false);
+    expect(result.finalAttachmentCandidates[0]?.defaultSelected).toBe(true);
+    expect(result.finalAttachmentCandidates[0]?.reasonLabel).toBe('Cohort ended');
+  });
+
   it('flags off-schedule attachment students (e.g. missed attachment taken later) and leaves them unchecked', () => {
     const dndStages: RolloverStageRef[] = [
       { id: 'dnd-4', programmeId: 'prog-dnd', code: 'Y2S1', name: 'Year 2 Sem 1', sequenceNumber: 4 },

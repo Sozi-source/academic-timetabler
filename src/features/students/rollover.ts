@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cache } from 'react';
 
+import { getWorkingAcademicPeriodContext } from '@/features/academic-periods/working-period-queries';
 import { requireHodAccess } from '@/features/auth/authorization';
 import { createClient } from '@/lib/supabase/server';
 
@@ -17,6 +18,7 @@ export interface ActivePeriodSummary {
   id: string;
   code: string;
   name: string;
+  status: string;
   startsOn: string | null;
   endsOn: string | null;
 }
@@ -24,6 +26,7 @@ export interface ActivePeriodSummary {
 export interface SemesterRolloverData extends RolloverClassification {
   departmentName: string;
   activePeriod: ActivePeriodSummary | null;
+  isPeriodSnapshotBacked: boolean;
 }
 
 export interface RolloverAlertSummary {
@@ -39,6 +42,16 @@ function firstOf<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
+function isMissingSnapshotTable(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const msg = (error.message ?? '').toLowerCase();
+  return (
+    error.code === '42P01' ||
+    error.code === 'PGRST205' ||
+    msg.includes('student_period_statuses')
+  );
+}
+
 export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverData> => {
   const profile = await requireHodAccess();
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -47,6 +60,7 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
     return {
       departmentName: profile.departmentName,
       activePeriod: null,
+      isPeriodSnapshotBacked: false,
       finalAttachmentCandidates: [],
       returningAttachmentCandidates: [],
       expiredCohortInClassCandidates: [],
@@ -56,17 +70,25 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
     };
   }
 
-  const supabase = await createClient();
+  const [workingContext, supabase] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
+    createClient(),
+  ]);
   const departmentId = profile.activeDepartmentId;
+  const wp = workingContext.workingPeriod;
 
-  const [activePeriodRes, programmesRes, stagesRes, studentsRes] = await Promise.all([
-    supabase
-      .from('academic_periods')
-      .select('id, code, name, starts_on, ends_on')
-      .eq('status', 'active')
-      .order('starts_on', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+  const activePeriod: ActivePeriodSummary | null = wp
+    ? {
+        id: wp.id,
+        code: wp.code,
+        name: wp.name,
+        status: wp.status,
+        startsOn: wp.startsOn ?? null,
+        endsOn: wp.endsOn ?? null,
+      }
+    : null;
+
+  const [programmesRes, stagesRes, studentsRes, snapshotsRes] = await Promise.all([
     supabase
       .from('programmes')
       .select('id, code, name')
@@ -90,13 +112,16 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
         academic_phase,
         current_cohort:cohorts!students_current_cohort_id_fkey(id, code, name, status, expected_completion_date, current_stage_id)
       `)
-      .eq('department_id', departmentId)
-      .in('lifecycle_status', ['admitted', 'active', 'deferred']),
+      .eq('department_id', departmentId),
+    activePeriod
+      ? supabase
+          .from('student_period_statuses')
+          .select('student_id, lifecycle_status, academic_phase, current_stage_id')
+          .eq('academic_period_id', activePeriod.id)
+          .eq('department_id', departmentId)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (activePeriodRes.error) {
-    throw new Error(`Unable to load active academic period: ${activePeriodRes.error.message}`);
-  }
   if (programmesRes.error) {
     throw new Error(`Unable to load programmes: ${programmesRes.error.message}`);
   }
@@ -107,20 +132,16 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
     throw new Error(`Unable to load students for rollover review: ${studentsRes.error.message}`);
   }
 
-  const activePeriod: ActivePeriodSummary | null = activePeriodRes.data
-    ? {
-        id: activePeriodRes.data.id,
-        code: activePeriodRes.data.code,
-        name: activePeriodRes.data.name,
-        startsOn: activePeriodRes.data.starts_on ?? null,
-        endsOn: activePeriodRes.data.ends_on ?? null,
-      }
-    : null;
+  const snapshotMissing = snapshotsRes.error ? isMissingSnapshotTable(snapshotsRes.error) : false;
+  if (snapshotsRes.error && !snapshotMissing) {
+    throw new Error(`Unable to load period status snapshots: ${snapshotsRes.error.message}`);
+  }
 
-  const programmeById = new Map(
-    (programmesRes.data ?? []).map((p) => [p.id, p]),
-  );
+  const snapshotRows = snapshotMissing ? [] : snapshotsRes.data ?? [];
+  const snapshotByStudent = new Map(snapshotRows.map((row) => [row.student_id, row]));
+  const useSnapshots = snapshotRows.length > 0;
 
+  const programmeById = new Map((programmesRes.data ?? []).map((p) => [p.id, p]));
   const stages: RolloverStageRef[] = (stagesRes.data ?? []).map((s) => ({
     id: s.id,
     programmeId: s.programme_id,
@@ -129,15 +150,31 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
     sequenceNumber: s.sequence_number,
   }));
 
-  const rawStudents = studentsRes.data ?? [];
-  const activeAttachmentIds = rawStudents
+  const mergedStudents = (studentsRes.data ?? [])
+    .filter((s) => (useSnapshots ? snapshotByStudent.has(s.id) : true))
+    .map((s) => {
+      const snap = snapshotByStudent.get(s.id);
+      return {
+        ...s,
+        lifecycle_status: snap?.lifecycle_status ?? s.lifecycle_status,
+        academic_phase: snap?.academic_phase ?? s.academic_phase,
+        current_stage_id: snap ? snap.current_stage_id : s.current_stage_id,
+      };
+    })
+    .filter((s) =>
+      s.lifecycle_status === 'admitted' ||
+      s.lifecycle_status === 'active' ||
+      s.lifecycle_status === 'deferred',
+    );
+
+  const activeAttachmentIds = mergedStudents
     .filter(
       (s) =>
         (s.lifecycle_status === 'active' || s.lifecycle_status === 'admitted') &&
         s.academic_phase === 'attachment',
     )
     .map((s) => s.id);
-  const deferredIds = rawStudents
+  const deferredIds = mergedStudents
     .filter((s) => s.lifecycle_status === 'deferred')
     .map((s) => s.id);
 
@@ -183,7 +220,7 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
     }
   }
 
-  const inputs: RolloverStudentInput[] = rawStudents.map((s) => {
+  const inputs: RolloverStudentInput[] = mergedStudents.map((s) => {
     const programme = s.programme_id ? programmeById.get(s.programme_id) : null;
     const cohort = firstOf(s.current_cohort);
     return {
@@ -215,12 +252,14 @@ export const getSemesterRolloverData = cache(async (): Promise<SemesterRolloverD
   return {
     departmentName: profile.departmentName,
     activePeriod,
+    isPeriodSnapshotBacked: !snapshotMissing,
     ...classified,
   };
 });
 
 /**
  * Lightweight count query used for the rollover review banner on /students and /students/status.
+ * Evaluates against the globally selected working period when available.
  */
 export const getRolloverAlertSummary = cache(async (): Promise<RolloverAlertSummary> => {
   const profile = await requireHodAccess();
@@ -236,17 +275,15 @@ export const getRolloverAlertSummary = cache(async (): Promise<RolloverAlertSumm
     };
   }
 
-  const supabase = await createClient();
+  const [workingContext, supabase] = await Promise.all([
+    getWorkingAcademicPeriodContext(),
+    createClient(),
+  ]);
   const departmentId = profile.activeDepartmentId;
+  const wp = workingContext.workingPeriod;
+  const cutoff = wp?.startsOn ?? todayIso;
 
-  const [activePeriodRes, stagesRes, studentsRes] = await Promise.all([
-    supabase
-      .from('academic_periods')
-      .select('code, name, starts_on')
-      .eq('status', 'active')
-      .order('starts_on', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+  const [stagesRes, studentsRes, snapshotsRes] = await Promise.all([
     supabase
       .from('programme_stages')
       .select('id, programme_id, sequence_number')
@@ -262,12 +299,22 @@ export const getRolloverAlertSummary = cache(async (): Promise<RolloverAlertSumm
         academic_phase,
         current_cohort:cohorts!students_current_cohort_id_fkey(status, expected_completion_date, current_stage_id)
       `)
-      .eq('department_id', departmentId)
-      .in('lifecycle_status', ['admitted', 'active']),
+      .eq('department_id', departmentId),
+    wp
+      ? supabase
+          .from('student_period_statuses')
+          .select('student_id, lifecycle_status, academic_phase, current_stage_id')
+          .eq('academic_period_id', wp.id)
+          .eq('department_id', departmentId)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
-  const activePeriod = activePeriodRes.data ?? null;
-  const cutoff = activePeriod?.starts_on ?? todayIso;
+  const snapshotRows =
+    snapshotsRes.error && isMissingSnapshotTable(snapshotsRes.error)
+      ? []
+      : snapshotsRes.data ?? [];
+  const snapByStudent = new Map(snapshotRows.map((row) => [row.student_id, row]));
+  const useSnapshots = snapshotRows.length > 0;
 
   const stageById = new Map<string, { programme_id: string; sequence_number: number }>();
   const maxSeqByProgramme = new Map<string, number>();
@@ -282,6 +329,13 @@ export const getRolloverAlertSummary = cache(async (): Promise<RolloverAlertSumm
   let attachmentCount = 0;
 
   for (const s of studentsRes.data ?? []) {
+    const snap = snapByStudent.get(s.id);
+    if (useSnapshots && !snap) continue;
+
+    const lifecycle = snap?.lifecycle_status ?? s.lifecycle_status;
+    if (lifecycle !== 'admitted' && lifecycle !== 'active') continue;
+
+    const phase = snap?.academic_phase ?? s.academic_phase;
     const cohort = firstOf(s.current_cohort);
     const cohortExpired = isCohortCompletedOrExpired(
       cohort?.status,
@@ -290,9 +344,9 @@ export const getRolloverAlertSummary = cache(async (): Promise<RolloverAlertSumm
     );
     if (cohortExpired) staleCohortActiveCount += 1;
 
-    if (s.academic_phase === 'attachment') {
+    if (phase === 'attachment') {
       attachmentCount += 1;
-      const stageId = s.current_stage_id ?? cohort?.current_stage_id ?? null;
+      const stageId = (snap ? snap.current_stage_id : s.current_stage_id) ?? cohort?.current_stage_id ?? null;
       const stage = stageId ? stageById.get(stageId) : null;
       const maxSeq = maxSeqByProgramme.get(s.programme_id);
       const isTerminal = Boolean(stage && maxSeq !== undefined && stage.sequence_number >= maxSeq);
@@ -303,8 +357,8 @@ export const getRolloverAlertSummary = cache(async (): Promise<RolloverAlertSumm
   }
 
   return {
-    activePeriodName: activePeriod?.name ?? null,
-    activePeriodCode: activePeriod?.code ?? null,
+    activePeriodName: wp?.name ?? null,
+    activePeriodCode: wp?.code ?? null,
     finalAttachmentCount,
     staleCohortActiveCount,
     totalPendingAttention: Math.max(staleCohortActiveCount, attachmentCount),

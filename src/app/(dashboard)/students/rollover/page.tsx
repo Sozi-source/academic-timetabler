@@ -21,7 +21,10 @@ export default async function StudentRolloverPage() {
         icon={CalendarCheck2}
         context={
           <Badge variant={data.totalPendingAttention > 0 ? 'warning' : 'success'}>
-            {data.activePeriod?.code ?? 'No active period'} · {data.totalPendingAttention} to review
+            {data.activePeriod
+              ? `${data.activePeriod.code} · ${data.activePeriod.status}`
+              : 'No active period'}{' '}
+            · {data.totalPendingAttention} to review
           </Badge>
         }
         actions={
@@ -45,8 +48,10 @@ export default async function StudentRolloverPage() {
       />
 
       <RolloverWorkspace
+        targetPeriodId={data.isPeriodSnapshotBacked ? data.activePeriod?.id ?? null : null}
         activePeriodName={data.activePeriod?.name ?? null}
         activePeriodCode={data.activePeriod?.code ?? null}
+        periodStatus={data.activePeriod?.status ?? null}
         finalAttachmentCandidates={data.finalAttachmentCandidates}
         returningAttachmentCandidates={data.returningAttachmentCandidates}
         expiredCohortInClassCandidates={data.expiredCohortInClassCandidates}

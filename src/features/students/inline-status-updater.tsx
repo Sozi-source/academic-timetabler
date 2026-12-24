@@ -177,10 +177,12 @@ function matchesSearch(student: StudentRow, q: string): boolean {
 function StatusPill({
   status,
   saving,
+  disabled,
   onSelect,
 }: {
   status: VirtualStatus;
   saving: boolean;
+  disabled?: boolean;
   onSelect: (v: VirtualStatus) => void;
 }) {
   const cfg = STATUS_CONFIG[status];
@@ -190,7 +192,7 @@ function StatusPill({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          disabled={saving}
+          disabled={saving || disabled}
           aria-label={`Change status: currently ${cfg.label}`}
           className={cn(
             'inline-flex h-7 w-full max-w-[190px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold transition cursor-pointer',
@@ -250,10 +252,14 @@ function InlineStatusRow({
   student,
   selected,
   onToggleSelect,
+  academicPeriodId,
+  readOnly,
 }: {
   student: StudentRow;
   selected: boolean;
   onToggleSelect: (id: string) => void;
+  academicPeriodId?: string | null;
+  readOnly?: boolean;
 }) {
   const initialVirtual = toVirtualStatus(student.lifecycle_status, student.academic_phase);
 
@@ -263,11 +269,15 @@ function InlineStatusRow({
   );
 
   function save(nextVirtual: VirtualStatus) {
-    if (nextVirtual === state.virtualStatus) return;
+    if (readOnly || nextVirtual === state.virtualStatus) return;
     const previousVirtual = state.virtualStatus;
     startTransition(async () => {
       setOptimistic({ virtualStatus: nextVirtual, saving: true, saved: false });
-      const result = await quickUpdateStudentStatusAction(student.id, nextVirtual);
+      const result = await quickUpdateStudentStatusAction(
+        student.id,
+        nextVirtual,
+        academicPeriodId ?? null,
+      );
       if (result.success) {
         setOptimistic({ saving: false, saved: true });
         toast.success(`${student.full_name} — ${result.message}`);
@@ -297,6 +307,7 @@ function InlineStatusRow({
           onCheckedChange={() => onToggleSelect(student.id)}
           aria-label={`Select ${student.full_name}`}
           className="size-4"
+          disabled={readOnly}
         />
       </div>
 
@@ -323,7 +334,7 @@ function InlineStatusRow({
         </p>
         {/* Mobile status pill */}
         <div className="mt-2 pb-1 sm:hidden">
-          <StatusPill status={state.virtualStatus} saving={state.saving} onSelect={save} />
+          <StatusPill status={state.virtualStatus} saving={state.saving} disabled={readOnly} onSelect={save} />
         </div>
       </div>
 
@@ -347,7 +358,7 @@ function InlineStatusRow({
 
       {/* Status pill (desktop) */}
       <div className="hidden sm:flex items-center">
-        <StatusPill status={state.virtualStatus} saving={state.saving} onSelect={save} />
+        <StatusPill status={state.virtualStatus} saving={state.saving} disabled={readOnly} onSelect={save} />
       </div>
 
       {/* Save indicator */}
@@ -364,9 +375,19 @@ function InlineStatusRow({
 
 interface InlineStatusUpdaterProps {
   students: StudentRow[];
+  academicPeriodId?: string | null;
+  periodCode?: string | null;
+  periodStatus?: string | null;
+  readOnly?: boolean;
 }
 
-export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
+export function InlineStatusUpdater({
+  students,
+  academicPeriodId = null,
+  periodCode = null,
+  periodStatus = null,
+  readOnly = false,
+}: InlineStatusUpdaterProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [cohortFilter, setCohortFilter] = useState('');
@@ -470,6 +491,7 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
         studentIds: ids,
         virtualStatus: target,
         note,
+        academicPeriodId,
       });
 
       if (result.success) {
@@ -497,6 +519,17 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
 
   return (
     <div className="space-y-3">
+      {periodCode && periodStatus === 'planned' ? (
+        <div className="rounded-xl border border-blue-500/25 bg-blue-50 px-3.5 py-2 text-xs text-blue-950">
+          Editing <span className="font-bold">{periodCode} (Planned)</span> — changes stay isolated in this semester and will not alter live attendance or the active semester until {periodCode} is activated.
+        </div>
+      ) : null}
+      {periodCode && readOnly ? (
+        <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-xs text-text-secondary">
+          Viewing historical snapshot for <span className="font-bold">{periodCode}</span> (read-only).
+        </div>
+      ) : null}
+
       {/* Search + Cohort filter + Export row */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -688,7 +721,7 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
             onCheckedChange={toggleAllVisible}
             aria-label="Select all visible students"
             className="size-4"
-            disabled={filtered.length === 0}
+            disabled={readOnly || filtered.length === 0}
           />
         </div>
         <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-text-muted">
@@ -726,6 +759,8 @@ export function InlineStatusUpdater({ students }: InlineStatusUpdaterProps) {
               student={student}
               selected={selectedIds.has(student.id)}
               onToggleSelect={toggleRow}
+              academicPeriodId={academicPeriodId}
+              readOnly={readOnly}
             />
           ))
         )}

@@ -1,8 +1,35 @@
+### 2026-12-25: Per-Semester Student Status Snapshots Wired to Global WorkingSemesterSwitcher
+
+**Summary:**
+- Added `public.student_period_statuses` table and period-scoped RPCs (`initialize_student_period_statuses`, `batch_set_student_period_status`, `rollover_return_from_attachment_for_period`, `resolve_virtual_student_status`) plus the `sync_students_on_period_activation` trigger in `supabase/migrations/20261225003600_student_period_statuses.sql`.
+- Backfills the currently `active` period (`SEP-DEC-26`) once as a `'snapshot'`. Leaves `planned` periods (such as `JAN-APR-27`) cleanly empty so previous-period counts never leak into a new semester.
+- Edits against a `planned` period write **only** to `student_period_statuses` (preserving live attendance/assessment and the active semester); activating that period later syncs its prepared snapshot onto `public.students`. Archived periods are read-only.
+- Added `getPeriodStudentData` (`src/features/students/period-status-queries.ts`), `initializeStudentPeriodStatusesAction` (`src/features/students/period-status-actions.ts`), and `InitializePeriodCard` (`src/features/students/initialize-period-card.tsx`) with a graceful fallback if the migration has not yet been pushed.
+- Wired `getWorkingAcademicPeriodContext()` into `/students`, `/students/status`, `/students/rollover`, `InlineStatusUpdater`, `quickUpdateStudentStatusAction`, `bulkUpdateStudentStatusAction`, and all rollover actions so the Student Lifecycle module honors the global top-right semester switcher.
+- **Manual follow-up:** Push all three pending migrations (`20261224235800_student_bulk_status_and_rollover.sql`, `20261225001900_correct_deborah_kerubo_stage.sql`, and `20261225003600_student_period_statuses.sql`) to Supabase, then redeploy to Vercel.
+
+**Added / Modified:**
+- `supabase/migrations/20261225003600_student_period_statuses.sql`
+- `src/features/students/period-status-queries.ts`
+- `src/features/students/period-status-actions.ts`
+- `src/features/students/initialize-period-card.tsx`
+- `src/features/students/actions.ts`
+- `src/features/students/inline-status-updater.tsx`
+- `src/features/students/rollover.ts`
+- `src/features/students/rollover-actions.ts`
+- `src/features/students/rollover-workspace.tsx`
+- `src/app/(dashboard)/students/page.tsx`
+- `src/app/(dashboard)/students/status/page.tsx`
+- `src/app/(dashboard)/students/rollover/page.tsx`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Fix Stale Completed-Cohort Stage Display, Attachment-Stage Rollover Guards & Deborah Kerubo Stage
 
 **Summary:**
 - Updated `getStudentStageLabel` (`src/features/students/student-status-stage.tsx`) so completed/archived cohorts with `current_stage_id = NULL` no longer fall back to the stale default `current_academic_period_number = 1` (preventing legacy 2024 and Sep 2025 cohorts from displaying `Y1S1`); they now display `—`.
-- Added authoritative programme attachment-stage mapping (`CHN: Y2S1`, `CND: Y2S2`, `DHN: Y2S1/Y3S3`, `DND: Y2S2/Y3S3`, `DNDT: Y2S1`) to `classifyRolloverCandidates` (`src/features/students/rollover-classification.ts`). Off-schedule attachment students (e.g. students taking a missed attachment while on a higher/different stage) are flagged with an `Off-schedule stage` badge and left unchecked by default.
+- Added `offScheduleAttachment` guard in `classifyRolloverCandidates` (`src/features/students/rollover-classification.ts`) — fixed so missing (`null`) stage on legacy completed cohorts (e.g. `DHN-JAN-MAR-2024`) is not falsely flagged as `Off-schedule stage`; only students with a recorded non-attachment stage are flagged.
 - Added `confirmRolloverReturnKeepStageAction` (`src/features/students/rollover-actions.ts`) and a **Keep stage** button in `/students/rollover` so off-schedule attachment students can return to `In Class` without advancing their stage.
 - Added idempotent migration `supabase/migrations/20261225001900_correct_deborah_kerubo_stage.sql` to correct `DEBORAH, KERUBO` (`DHN/M-5776/IC/25`) from `Y2S2` to `Y2S1` with a `student_stage_progression_events` audit entry.
 - Updated unit tests in `src/tests/student-status-stage.test.ts` and `src/tests/students/rollover-classification.test.ts`.

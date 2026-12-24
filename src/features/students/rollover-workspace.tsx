@@ -41,8 +41,10 @@ import {
 import type { RolloverCandidate } from './rollover-classification';
 
 interface RolloverWorkspaceProps {
+  targetPeriodId?: string | null;
   activePeriodName: string | null;
   activePeriodCode: string | null;
+  periodStatus?: string | null;
   finalAttachmentCandidates: RolloverCandidate[];
   returningAttachmentCandidates: RolloverCandidate[];
   expiredCohortInClassCandidates: RolloverCandidate[];
@@ -240,13 +242,16 @@ function CandidateGroupCard({
 }
 
 export function RolloverWorkspace({
+  targetPeriodId = null,
   activePeriodName,
   activePeriodCode,
+  periodStatus = null,
   finalAttachmentCandidates,
   returningAttachmentCandidates,
   expiredCohortInClassCandidates,
   deferredReviewCandidates,
 }: RolloverWorkspaceProps) {
+  const isReadOnly = periodStatus === 'archived';
   const router = useRouter();
   const [cohortFilter, setCohortFilter] = useState('');
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
@@ -348,30 +353,38 @@ export function RolloverWorkspace({
       switch (kind) {
         case 'complete_final':
         case 'complete_expired_in_class':
-          result = await confirmRolloverCompleteAction({ studentIds, note: cleanNote });
+          result = await confirmRolloverCompleteAction({
+            studentIds,
+            note: cleanNote,
+            academicPeriodId: targetPeriodId,
+          });
           break;
         case 'return_attachment':
           result = await confirmRolloverReturnFromAttachmentAction({
             studentIds,
             note: cleanNote,
+            academicPeriodId: targetPeriodId,
           });
           break;
         case 'return_attachment_keep_stage':
           result = await confirmRolloverReturnKeepStageAction({
             studentIds,
             note: cleanNote,
+            academicPeriodId: targetPeriodId,
           });
           break;
         case 'attach_expired_in_class':
           result = await confirmRolloverPlaceOnAttachmentAction({
             studentIds,
             note: cleanNote,
+            academicPeriodId: targetPeriodId,
           });
           break;
         case 'resume_deferred':
           result = await confirmRolloverResumeDeferredAction({
             studentIds,
             note: cleanNote,
+            academicPeriodId: targetPeriodId,
           });
           break;
       }
@@ -415,6 +428,17 @@ export function RolloverWorkspace({
 
   return (
     <div className="space-y-4">
+      {activePeriodCode && periodStatus === 'planned' ? (
+        <div className="rounded-xl border border-blue-500/25 bg-blue-50 px-3.5 py-2 text-xs text-blue-950">
+          Reviewing rollover for <span className="font-bold">{activePeriodCode} (Planned)</span> — confirmations write only to {activePeriodCode}’s semester snapshot and will not alter live attendance or the active semester until {activePeriodCode} is activated.
+        </div>
+      ) : null}
+      {activePeriodCode && isReadOnly ? (
+        <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-xs text-text-secondary">
+          Viewing historical period <span className="font-bold">{activePeriodCode}</span> (read-only).
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <MetricCard
           label="Final attachment"
@@ -480,7 +504,7 @@ export function RolloverWorkspace({
           <Button
             type="button"
             size="sm"
-            disabled={finalVisibleSelected.length === 0 || isSaving}
+            disabled={isReadOnly || finalVisibleSelected.length === 0 || isSaving}
             onClick={() =>
               openConfirm({
                 kind: 'complete_final',
@@ -517,7 +541,7 @@ export function RolloverWorkspace({
               type="button"
               size="sm"
               variant="outline"
-              disabled={returningVisibleSelected.length === 0 || isSaving}
+              disabled={isReadOnly || returningVisibleSelected.length === 0 || isSaving}
               onClick={() =>
                 openConfirm({
                   kind: 'return_attachment_keep_stage',
@@ -536,7 +560,7 @@ export function RolloverWorkspace({
               type="button"
               size="sm"
               variant="outline"
-              disabled={returningVisibleSelected.length === 0 || isSaving}
+              disabled={isReadOnly || returningVisibleSelected.length === 0 || isSaving}
               onClick={() =>
                 openConfirm({
                   kind: 'return_attachment',
@@ -574,7 +598,7 @@ export function RolloverWorkspace({
               type="button"
               size="sm"
               variant="outline"
-              disabled={expiredVisibleSelected.length === 0 || isSaving}
+              disabled={isReadOnly || expiredVisibleSelected.length === 0 || isSaving}
               onClick={() =>
                 openConfirm({
                   kind: 'attach_expired_in_class',
@@ -593,7 +617,7 @@ export function RolloverWorkspace({
               type="button"
               size="sm"
               variant="outline"
-              disabled={expiredVisibleSelected.length === 0 || isSaving}
+              disabled={isReadOnly || expiredVisibleSelected.length === 0 || isSaving}
               onClick={() =>
                 openConfirm({
                   kind: 'complete_expired_in_class',
@@ -630,7 +654,7 @@ export function RolloverWorkspace({
             type="button"
             size="sm"
             variant="outline"
-            disabled={deferredVisibleSelected.length === 0 || isSaving}
+            disabled={isReadOnly || deferredVisibleSelected.length === 0 || isSaving}
             onClick={() =>
               openConfirm({
                 kind: 'resume_deferred',

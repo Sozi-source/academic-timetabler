@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 const rolloverIdsSchema = z.object({
   studentIds: z.array(z.uuid()).min(1, 'Select at least one student.').max(1000),
   note: z.string().trim().max(2000).optional(),
+  academicPeriodId: z.uuid().nullable().optional(),
 });
 
 export interface RolloverActionResult {
@@ -34,9 +35,38 @@ function mapRpcError(message?: string): string {
   return message || 'The rollover update could not be completed.';
 }
 
+async function runPeriodStatusBatch(
+  studentIds: string[],
+  academicPeriodId: string | null | undefined,
+  targetStatus: string,
+  note: string,
+) {
+  const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (academicPeriodId) {
+    return supabase.rpc('batch_set_student_period_status', {
+      target_student_ids: studentIds,
+      target_academic_period_id: academicPeriodId,
+      target_status: targetStatus,
+      effective_date: today,
+      progression_note: note,
+      status_source: 'rollover',
+    });
+  }
+
+  return supabase.rpc('batch_set_student_status', {
+    target_student_ids: studentIds,
+    target_status: targetStatus,
+    effective_date: today,
+    progression_note: note,
+  });
+}
+
 export async function confirmRolloverCompleteAction(input: {
   studentIds: string[];
   note?: string;
+  academicPeriodId?: string | null;
 }): Promise<RolloverActionResult> {
   await requireHodAccess();
 
@@ -48,14 +78,12 @@ export async function confirmRolloverCompleteAction(input: {
     };
   }
 
-  const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc('batch_set_student_status', {
-    target_student_ids: parsed.data.studentIds,
-    target_status: 'completed',
-    effective_date: today,
-    progression_note: parsed.data.note || 'Completed final attachment (semester rollover review)',
-  });
+  const { data, error } = await runPeriodStatusBatch(
+    parsed.data.studentIds,
+    parsed.data.academicPeriodId,
+    'completed',
+    parsed.data.note || 'Completed final attachment (semester rollover review)',
+  );
 
   if (error) {
     return { success: false, message: mapRpcError(error.message) };
@@ -76,6 +104,7 @@ export async function confirmRolloverCompleteAction(input: {
 export async function confirmRolloverReturnFromAttachmentAction(input: {
   studentIds: string[];
   note?: string;
+  academicPeriodId?: string | null;
 }): Promise<RolloverActionResult> {
   await requireHodAccess();
 
@@ -89,11 +118,20 @@ export async function confirmRolloverReturnFromAttachmentAction(input: {
 
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc('rollover_return_from_attachment', {
-    target_student_ids: parsed.data.studentIds,
-    effective_date: today,
-    progression_note: parsed.data.note || 'Returned from attachment (semester rollover review)',
-  });
+  const note = parsed.data.note || 'Returned from attachment (semester rollover review)';
+
+  const { data, error } = parsed.data.academicPeriodId
+    ? await supabase.rpc('rollover_return_from_attachment_for_period', {
+        target_student_ids: parsed.data.studentIds,
+        target_academic_period_id: parsed.data.academicPeriodId,
+        effective_date: today,
+        progression_note: note,
+      })
+    : await supabase.rpc('rollover_return_from_attachment', {
+        target_student_ids: parsed.data.studentIds,
+        effective_date: today,
+        progression_note: note,
+      });
 
   if (error) {
     return { success: false, message: mapRpcError(error.message) };
@@ -115,6 +153,7 @@ export async function confirmRolloverReturnFromAttachmentAction(input: {
 export async function confirmRolloverReturnKeepStageAction(input: {
   studentIds: string[];
   note?: string;
+  academicPeriodId?: string | null;
 }): Promise<RolloverActionResult> {
   await requireHodAccess();
 
@@ -126,15 +165,12 @@ export async function confirmRolloverReturnKeepStageAction(input: {
     };
   }
 
-  const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc('batch_set_student_status', {
-    target_student_ids: parsed.data.studentIds,
-    target_status: 'in_class',
-    effective_date: today,
-    progression_note:
-      parsed.data.note || 'Returned from attachment keeping current stage (semester rollover review)',
-  });
+  const { data, error } = await runPeriodStatusBatch(
+    parsed.data.studentIds,
+    parsed.data.academicPeriodId,
+    'in_class',
+    parsed.data.note || 'Returned from attachment keeping current stage (semester rollover review)',
+  );
 
   if (error) {
     return { success: false, message: mapRpcError(error.message) };
@@ -154,6 +190,7 @@ export async function confirmRolloverReturnKeepStageAction(input: {
 export async function confirmRolloverResumeDeferredAction(input: {
   studentIds: string[];
   note?: string;
+  academicPeriodId?: string | null;
 }): Promise<RolloverActionResult> {
   await requireHodAccess();
 
@@ -165,14 +202,12 @@ export async function confirmRolloverResumeDeferredAction(input: {
     };
   }
 
-  const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc('batch_set_student_status', {
-    target_student_ids: parsed.data.studentIds,
-    target_status: 'in_class',
-    effective_date: today,
-    progression_note: parsed.data.note || 'Resumed from deferral (semester rollover review)',
-  });
+  const { data, error } = await runPeriodStatusBatch(
+    parsed.data.studentIds,
+    parsed.data.academicPeriodId,
+    'in_class',
+    parsed.data.note || 'Resumed from deferral (semester rollover review)',
+  );
 
   if (error) {
     return { success: false, message: mapRpcError(error.message) };
@@ -193,6 +228,7 @@ export async function confirmRolloverResumeDeferredAction(input: {
 export async function confirmRolloverPlaceOnAttachmentAction(input: {
   studentIds: string[];
   note?: string;
+  academicPeriodId?: string | null;
 }): Promise<RolloverActionResult> {
   await requireHodAccess();
 
@@ -204,14 +240,12 @@ export async function confirmRolloverPlaceOnAttachmentAction(input: {
     };
   }
 
-  const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc('batch_set_student_status', {
-    target_student_ids: parsed.data.studentIds,
-    target_status: 'on_attachment',
-    effective_date: today,
-    progression_note: parsed.data.note || 'Placed on attachment (semester rollover review)',
-  });
+  const { data, error } = await runPeriodStatusBatch(
+    parsed.data.studentIds,
+    parsed.data.academicPeriodId,
+    'on_attachment',
+    parsed.data.note || 'Placed on attachment (semester rollover review)',
+  );
 
   if (error) {
     return { success: false, message: mapRpcError(error.message) };

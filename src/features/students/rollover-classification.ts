@@ -149,7 +149,8 @@ export function classifyRolloverCandidates(
         PROGRAMME_ATTACHMENT_STAGE_CODES[s.programmeCode.toUpperCase()];
       const offScheduleAttachment = Boolean(
         expectedAttachmentStages &&
-          (!currentStage || !expectedAttachmentStages.includes(currentStage.code)),
+          currentStage &&
+          !expectedAttachmentStages.includes(currentStage.code),
       );
 
       if (isTerminalStage || cohortExpired) {

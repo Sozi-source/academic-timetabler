@@ -1,3 +1,23 @@
+### 2026-12-25: Replace Principles of Human Nutrition Syllabus with TVET CDACC Level 5/6 (2025)
+
+**Summary:**
+- Inspected the newly added TVET CDACC Level 5 and Level 6 Nutrition & Dietetics curricula under `Curriculum/`: confirmed `Principles of Human Nutrition` is identical across Level 5 (`0915 454 02 A` / `MED/CU/NUD/CC/01/5/MA`) and Level 6 (`0915 551 02 A`), 80 Hours, 4 Learning Outcomes (`LO1` 10h, `LO2` 20h, `LO3` 15h, `LO4` 15h) integrating orientation to the field of nutrition and dietetics and roles of the nutrition care team before macronutrients, micronutrients, and socio-cultural/behavioural perspectives.
+- Added idempotent migration `supabase/migrations/20261225211500_replace_phn_syllabus_with_cdacc_level_5_6.sql` and matching seeder `scripts/seed-cdacc-phn-syllabus.mjs` to create `syllabus_documents` (`tvet_cdacc_nutrition_dietetics_level_5_6`, `examining_body = 'TVET CDACC'`), insert unit `0915 551 02 A` with all 4 verbatim Learning Outcomes and OS performance criteria/critical aspects, retire the old KNEC `20.1.0` active link (preserving `20.1.0` in `syllabus_units` for audit history), and link the `principles of human nutrition` equivalence group (`CHN 1201`, `CND 1104`, `DHN 1207`, `DND 1104`) to the new CDACC unit.
+- Guarded `scripts/seed-diploma-syllabus.mjs` so future KNEC re-seeds will not revert the `principles of human nutrition` link back to incomplete KNEC `20.1.0`.
+- Updated `buildCourseOutlineFromSyllabus` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`) to label suggested evaluation methods with `${syllabus.examiningBody}` instead of hardcoded `KNEC`, and added a regression test in `src/tests/authoritative-syllabus-generators.test.ts`.
+- Seeded live Supabase via `node scripts/seed-cdacc-phn-syllabus.mjs` and verified active/retired links and sub-modules.
+- **Manual follow-up:** Push `supabase/migrations/20261225211500_replace_phn_syllabus_with_cdacc_level_5_6.sql` to keep migration history in sync (note: live Supabase rows are already seeded idempotently by `scripts/seed-cdacc-phn-syllabus.mjs`).
+
+**Added / Modified:**
+- `supabase/migrations/20261225211500_replace_phn_syllabus_with_cdacc_level_5_6.sql`
+- `scripts/seed-cdacc-phn-syllabus.mjs`
+- `scripts/seed-diploma-syllabus.mjs`
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Add Module, Series, Track, Status & Type Filters to KNEC Console
 
 **Summary:**

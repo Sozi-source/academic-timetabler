@@ -56,7 +56,8 @@ const GROUP_TO_SYLLABUS = {
   'maternal and child nutrition': { code: '17.1.0' },
   'nutrition in hiv and aids': { code: '18.1.0' },
   'legal aspects in nutrition and dietetics': { code: '19.1.0' },
-  'principles of human nutrition': { code: '20.1.0' },
+  // 'principles of human nutrition' intentionally managed by scripts/seed-cdacc-phn-syllabus.mjs
+  // (replaced KNEC 20.1.0 with TVET CDACC Level 5/6 0915 551 02 A / 0915 454 02 A).
   'industrial attachment i': { code: '21.1.0' },
   'industrial attachment clinical setting': { code: '21.1.0' },
 

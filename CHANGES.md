@@ -1,3 +1,42 @@
+### 2026-12-25: Trim Overlapping Introduction to Nutrition Topics from Principles of Human Nutrition
+
+**Summary:**
+- Streamlined the integrated `Principles of Human Nutrition` syllabus (`0915 551 02 A`) from 15 topics (`38T / 42P / 80h`) down to 14 focused topics (`27T / 34P / 61h`):
+  - **Purged from `11.1.0`:** *Nutrition in Disease Management* (`11.1.09`), *Principles of Diet Planning* (`11.1.08`), *Modern Nutritional Dietetic Practice* (`11.1.05`), and *Skills and Competences in Nutrition and Dietetics* (`11.1.03`).
+  - **Retained:** All initial `Principles of Human Nutrition` (KNEC `20.1.0`) topics (with explicit Macronutrients, Micronutrients, and Water), plus `11.1.01` (merged in `1.0`), `11.1.02` (`2.0` Orientation & Roles of the Nutrition Care Team), `11.1.04` (`3.0` Standards, Ethics, and Code of Conduct), `11.1.06` (`4.0` Principles of Dietetics & DRIs), and brief `11.1.07` (in `8.0`).
+  - Socio-cultural and behavioural perspectives remain completely excluded.
+  - Legacy KNEC `20.1.0` and `11.1.0` remain preserved verbatim in `syllabus_units`.
+- Added idempotent migration `supabase/migrations/20261225234500_trim_phn_integrated_syllabus_topics.sql`, updated `scripts/seed-cdacc-phn-syllabus.mjs` and `src/tests/authoritative-syllabus-generators.test.ts`, re-seeded live Supabase, and verified zero banned hits and exact hour sums (`27T / 34P / 61h`).
+- **Manual follow-up:** Push `supabase/migrations/20261225234500_trim_phn_integrated_syllabus_topics.sql` (alongside `20261225233500`) when syncing Supabase migration history.
+
+**Added / Modified:**
+- `supabase/migrations/20261225234500_trim_phn_integrated_syllabus_topics.sql`
+- `scripts/seed-cdacc-phn-syllabus.mjs`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
+### 2026-12-25: Merge Initial PHN & Introduction to Nutrition Topics (Add Ethics, Remove Socio-Cultural)
+
+**Summary:**
+- Updated the integrated `Principles of Human Nutrition` syllabus (`0915 551 02 A`, `38T / 42P / 80h`, 15 topics) in `scripts/seed-cdacc-phn-syllabus.mjs` and added matching idempotent migration `supabase/migrations/20261225233500_update_phn_integrated_syllabus_topics.sql`:
+  - Retained all initial `Principles of Human Nutrition` (KNEC `20.1.0`) topics with explicit `Macronutrients` (`5.0` Carbohydrates, `6.0` Proteins, `7.0` Lipids), `8.0` Digestion/Absorption/Metabolism/Excretion, `9.0` Energy Metabolism and Balance, `10.0` Water, `Micronutrients` (`11.0` Vitamins, `12.0` Minerals — fixing the missing-page gap cleanly), `13.0` Malnutrition and Deficiency Disorders, and `15.0` Emerging Issues and Trends.
+  - Added topics from `Introduction to Nutrition and Dietetics` (KNEC `11.1.0`): `1.0` Introduction to Nutrition and Dietetics, `2.0` Orientation, Roles, and Skills in Nutrition and Dietetics, `3.0` Standards, Ethics, and Code of Conduct in Nutrition and Dietetics, `4.0` Principles of Dietetics and Diet Planning, Nutrient Intake & Utilization (integrated into `8.0`), and `14.0` Modern Dietetic Practice and Nutrition in Disease Management.
+  - Removed the `Socio-Cultural and Behavioural Perspectives in Nutrition` topic (and removed `KDHS` from suggested resources) across unit description, general objectives, sub-modules, resources, and link notes.
+  - Preserved KNEC `20.1.0` and `11.1.0` verbatim in `syllabus_units` for audit history.
+- Updated `src/tests/authoritative-syllabus-generators.test.ts` to assert presence of ethics/code of conduct, macronutrients, and water, and absence of socio-cultural/behavioural topics.
+- Re-seeded live Supabase via `node scripts/seed-cdacc-phn-syllabus.mjs` and verified live rows, hour totals, required topics, banned terms, legacy preservation, and active link.
+- **Manual follow-up:** Push `supabase/migrations/20261225233500_update_phn_integrated_syllabus_topics.sql` to keep migration history in sync (live Supabase rows are already updated by the seeder).
+
+**Added / Modified:**
+- `supabase/migrations/20261225233500_update_phn_integrated_syllabus_topics.sql`
+- `scripts/seed-cdacc-phn-syllabus.mjs`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Clean CDACC Competency Jargon from Principles of Human Nutrition Syllabus
 
 **Summary:**

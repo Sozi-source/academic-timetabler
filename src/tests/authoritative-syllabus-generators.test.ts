@@ -215,7 +215,7 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     expect(allSubTopics).toContain('Identification of (i) DNA; ii) RNA)');
   });
 
-  it('supports integrated Level 5/6 units with neutral evaluation label and totalHours allocation when theoryHours is 0', () => {
+  it('supports integrated PHN units with ethics/code of conduct, core nutrient topics, and no socio-cultural topic', () => {
     const integratedSyllabus: ResolvedUnitSyllabus = {
       ...sampleSyllabus,
       syllabusDocumentId: 'doc-integrated',
@@ -228,7 +228,7 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
       nominalHours: 80,
       theoryHours: 0,
       practicalHours: 0,
-      suggestedEvaluationMethods: ['Written tests', 'Oral tests', 'Practical assessment', 'Assignments'],
+      suggestedEvaluationMethods: ['Written tests', 'Oral tests', 'Practical assessment and observation', 'Assignments'],
       subModules: [
         {
           id: 'topic-1',
@@ -238,37 +238,65 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
           title: 'Introduction to Nutrition and Dietetics',
           theoryHours: 0,
           practicalHours: 0,
-          totalHours: 10,
-          competence: 'Define foundational nutrition terms and outline roles of the nutrition care team.',
-          theoryObjectives: ['Define basic nutritional terms', 'Describe the history and importance of nutrition', 'Outline roles of the nutrition care team'],
+          totalHours: 6,
+          competence: 'Define foundational nutrition terms and explain nutrition as a science.',
+          theoryObjectives: ['Define basic nutritional terms', 'Describe classification of foods'],
           theoryContent: [
-            { code: '1.1', heading: 'Basic nutritional concepts', details: ['Nutrition', 'Nutrients'] },
-            { code: '1.2', heading: 'Orientation to the field of nutrition and dietetics', details: ['History'] },
-            { code: '1.3', heading: 'Roles of the nutrition care team', details: ['Nutritionist', 'Dietician'] },
+            { code: '1.1', heading: 'Basic nutritional concepts and definition of terms', details: ['Food', 'Diet', 'Nutrition'] },
           ],
           practicalObjectives: [],
           practicalContent: [],
-          summaryContentItems: [
-            'Basic nutritional concepts',
-            'Orientation to the field of nutrition and dietetics',
-            'Roles of the nutrition care team',
-          ],
+          summaryContentItems: ['Meaning of terms', 'Classification of foods', 'Nutrition as a science'],
         },
         {
-          id: 'topic-2',
+          id: 'topic-3',
           syllabusUnitId: 'syl-integrated-phn',
-          sequence: 2,
-          code: '2.0',
-          title: 'Macronutrients',
+          sequence: 3,
+          code: '3.0',
+          title: 'Standards, Ethics, and Code of Conduct in Nutrition and Dietetics',
           theoryHours: 0,
           practicalHours: 0,
-          totalHours: 20,
-          competence: 'Classify macronutrients and explain their functions and deficiencies.',
-          theoryObjectives: ['Classify macronutrients', 'Identify sources', 'Explain functions', 'Describe digestion'],
-          theoryContent: [],
-          practicalObjectives: ['Classify food samples by macronutrient group'],
+          totalHours: 4,
+          competence: 'Apply professional standards, ethical principles, and code of conduct.',
+          theoryObjectives: ['Explain ethics and code of conduct in nutrition and dietetics practice'],
+          theoryContent: [
+            { code: '3.2', heading: 'Ethics and code of conduct in nutrition and dietetics practice', details: ['Confidentiality'] },
+          ],
+          practicalObjectives: ['Uphold professional standards and code of conduct'],
           practicalContent: [],
-          summaryContentItems: ['Classes of macronutrients', 'Organic food sources', 'Functions', 'Digestion'],
+          summaryContentItems: ['Standards in nutrition and dietetics', 'Ethics and code of conduct'],
+        },
+        {
+          id: 'topic-5',
+          syllabusUnitId: 'syl-integrated-phn',
+          sequence: 5,
+          code: '5.0',
+          title: 'Macronutrients: Carbohydrates',
+          theoryHours: 0,
+          practicalHours: 0,
+          totalHours: 4,
+          competence: 'Classify carbohydrates and explain their functions.',
+          theoryObjectives: ['Classify carbohydrates', 'Explain functions of dietary fibre'],
+          theoryContent: [],
+          practicalObjectives: ['Classify carbohydrate-rich foods'],
+          practicalContent: [],
+          summaryContentItems: ['Classification of carbohydrates', 'Dietary fibre'],
+        },
+        {
+          id: 'topic-10',
+          syllabusUnitId: 'syl-integrated-phn',
+          sequence: 10,
+          code: '10.0',
+          title: 'Water',
+          theoryHours: 0,
+          practicalHours: 0,
+          totalHours: 3,
+          competence: 'Explain functions of water and assess water balance.',
+          theoryObjectives: ['Explain functions of water in the body'],
+          theoryContent: [],
+          practicalObjectives: ['Determine water balance'],
+          practicalContent: [],
+          summaryContentItems: ['Functions of water in the body', 'Water balance'],
         },
       ],
     };
@@ -287,8 +315,19 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     expect(outline.weeklySchedule.length).toBe(14);
     expect(outline.weeklySchedule[0].hours).toBe(sampleHeader.weeklyHours);
 
+    const allTitles = outline.weeklySchedule.map((w) => w.topicTitle).join(' | ');
+    expect(allTitles).toContain('Ethics, and Code of Conduct');
+    expect(allTitles).toContain('Macronutrients: Carbohydrates');
+    expect(allTitles).toContain('Water');
+    expect(allTitles.toLowerCase()).not.toContain('socio-cultural');
+    expect(allTitles.toLowerCase()).not.toContain('behavioural');
+    expect(allTitles.toLowerCase()).not.toContain('disease management');
+    expect(allTitles.toLowerCase()).not.toContain('diet planning');
+    expect(allTitles.toLowerCase()).not.toContain('modern dietetic practice');
+    expect(allTitles.toLowerCase()).not.toContain('skills and competences');
+
     const topic1Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('1.0'));
-    const topic2Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('2.0'));
-    expect(topic2Weeks.length).toBeGreaterThan(topic1Weeks.length);
+    const topic10Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('10.0'));
+    expect(topic1Weeks.length).toBeGreaterThan(topic10Weeks.length);
   });
 });

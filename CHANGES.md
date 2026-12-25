@@ -1,3 +1,19 @@
+### 2026-12-25: Clean CDACC Competency Jargon from Principles of Human Nutrition Syllabus
+
+**Summary:**
+- Rewrote `Principles of Human Nutrition` (`0915 551 02 A`) unit description, general objectives, topic codes/titles (`1.0 Introduction to Nutrition and Dietetics`, `2.0 Macronutrients`, `3.0 Micronutrients`, `4.0 Socio-Cultural and Behavioural Perspectives in Nutrition`), learning outcomes, activities, and evaluation methods into standard academic phrasing — removing CDACC competency wording (`Apply knowledge of...`, `as per work procedure`, `LO1`–`LO4`, `Portfolio of Evidence`, `Third party report`) while keeping all integrated content intact.
+- Updated `buildCourseOutlineFromSyllabus` (`src/features/teaching-documents/authoritative-syllabus/generators.ts`) to render `Suggested Evaluation Methods:` neutrally without an examining-body prefix.
+- Updated `src/tests/authoritative-syllabus-generators.test.ts`, re-seeded live Supabase via `scripts/seed-cdacc-phn-syllabus.mjs`, and verified zero CDACC jargon in the active syllabus unit/sub-modules.
+
+**Modified:**
+- `supabase/migrations/20261225211500_replace_phn_syllabus_with_cdacc_level_5_6.sql`
+- `scripts/seed-cdacc-phn-syllabus.mjs`
+- `src/features/teaching-documents/authoritative-syllabus/generators.ts`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Replace Principles of Human Nutrition Syllabus with TVET CDACC Level 5/6 (2025)
 
 **Summary:**

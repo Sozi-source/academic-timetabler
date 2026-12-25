@@ -320,7 +320,7 @@ export function buildCourseOutlineFromSyllabus(
     `Continuous Assessment Test (CAT) [Week ${effectiveMilestones.catWeek}${effectiveMilestones.catDate ? ` · ${effectiveMilestones.catDate}` : ''}] — 30%`,
     `Final Summative Examination [Week ${effectiveMilestones.examWeek}${effectiveMilestones.examDate ? ` · ${effectiveMilestones.examDate}` : ''}] — 70%`,
     ...(syllabus.suggestedEvaluationMethods.length > 0
-      ? [`${syllabus.examiningBody} Suggested Evaluation Methods: ${syllabus.suggestedEvaluationMethods.join(', ')}`]
+      ? [`Suggested Evaluation Methods: ${syllabus.suggestedEvaluationMethods.join(', ')}`]
       : []),
   ].join('\n');
 

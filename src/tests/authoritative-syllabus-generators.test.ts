@@ -215,32 +215,32 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     expect(allSubTopics).toContain('Identification of (i) DNA; ii) RNA)');
   });
 
-  it('supports TVET CDACC units using examiningBody label and totalHours allocation when theoryHours is 0', () => {
-    const cdaccSyllabus: ResolvedUnitSyllabus = {
+  it('supports integrated Level 5/6 units with neutral evaluation label and totalHours allocation when theoryHours is 0', () => {
+    const integratedSyllabus: ResolvedUnitSyllabus = {
       ...sampleSyllabus,
-      syllabusDocumentId: 'doc-cdacc',
-      syllabusDocumentName: 'Nutrition and Dietetics Level 5/6 (TVET CDACC 2025)',
+      syllabusDocumentId: 'doc-integrated',
+      syllabusDocumentName: 'Principles of Human Nutrition — Integrated Curriculum (Level 5/6, 2025)',
       examiningBody: 'TVET CDACC',
-      syllabusUnitId: 'syl-cdacc-phn',
+      syllabusUnitId: 'syl-integrated-phn',
       syllabusCode: '0915 551 02 A',
       moduleNumber: 1,
       title: 'Principles of Human Nutrition',
       nominalHours: 80,
       theoryHours: 0,
       practicalHours: 0,
-      suggestedEvaluationMethods: ['Practical', 'Portfolio of Evidence', 'Written assessment'],
+      suggestedEvaluationMethods: ['Written tests', 'Oral tests', 'Practical assessment', 'Assignments'],
       subModules: [
         {
-          id: 'lo-1',
-          syllabusUnitId: 'syl-cdacc-phn',
+          id: 'topic-1',
+          syllabusUnitId: 'syl-integrated-phn',
           sequence: 1,
-          code: 'LO1',
-          title: 'Apply knowledge of nutrition',
+          code: '1.0',
+          title: 'Introduction to Nutrition and Dietetics',
           theoryHours: 0,
           practicalHours: 0,
           totalHours: 10,
-          competence: 'Apply basic nutritional concepts and orientation to nutrition and dietetics.',
-          theoryObjectives: ['Basic nutritional concepts are applied', 'Orientation is carried out', 'Roles outlined'],
+          competence: 'Define foundational nutrition terms and outline roles of the nutrition care team.',
+          theoryObjectives: ['Define basic nutritional terms', 'Describe the history and importance of nutrition', 'Outline roles of the nutrition care team'],
           theoryContent: [
             { code: '1.1', heading: 'Basic nutritional concepts', details: ['Nutrition', 'Nutrients'] },
             { code: '1.2', heading: 'Orientation to the field of nutrition and dietetics', details: ['History'] },
@@ -249,31 +249,31 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
           practicalObjectives: [],
           practicalContent: [],
           summaryContentItems: [
-            '1.1 Basic nutritional concepts',
-            '1.2 Orientation to the field of nutrition and dietetics',
-            '1.3 Roles of the nutrition care team',
+            'Basic nutritional concepts',
+            'Orientation to the field of nutrition and dietetics',
+            'Roles of the nutrition care team',
           ],
         },
         {
-          id: 'lo-2',
-          syllabusUnitId: 'syl-cdacc-phn',
+          id: 'topic-2',
+          syllabusUnitId: 'syl-integrated-phn',
           sequence: 2,
-          code: 'LO2',
-          title: 'Apply knowledge of macronutrients',
+          code: '2.0',
+          title: 'Macronutrients',
           theoryHours: 0,
           practicalHours: 0,
           totalHours: 20,
-          competence: 'Classify macronutrients.',
-          theoryObjectives: ['2.1', '2.2', '2.3', '2.4'],
+          competence: 'Classify macronutrients and explain their functions and deficiencies.',
+          theoryObjectives: ['Classify macronutrients', 'Identify sources', 'Explain functions', 'Describe digestion'],
           theoryContent: [],
-          practicalObjectives: ['Classify macronutrients'],
+          practicalObjectives: ['Classify food samples by macronutrient group'],
           practicalContent: [],
-          summaryContentItems: ['2.1 Classes', '2.2 Sources', '2.3 Functions', '2.4 Digestion'],
+          summaryContentItems: ['Classes of macronutrients', 'Organic food sources', 'Functions', 'Digestion'],
         },
       ],
     };
 
-    const outline = buildCourseOutlineFromSyllabus(sampleHeader, cdaccSyllabus, {
+    const outline = buildCourseOutlineFromSyllabus(sampleHeader, integratedSyllabus, {
       catWeek: 8,
       examWeek: 14,
       catRemarks: 'CAT',
@@ -281,13 +281,14 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
     });
 
     expect(outline.header.totalNominalHours).toBe(80);
-    expect(outline.assessmentApproaches).toContain('TVET CDACC Suggested Evaluation Methods:');
-    expect(outline.assessmentApproaches).not.toContain('KNEC Suggested Evaluation Methods:');
+    expect(outline.assessmentApproaches).toContain('Suggested Evaluation Methods: Written tests');
+    expect(outline.assessmentApproaches).not.toContain('TVET CDACC');
+    expect(outline.assessmentApproaches).not.toContain('KNEC Suggested');
     expect(outline.weeklySchedule.length).toBe(14);
     expect(outline.weeklySchedule[0].hours).toBe(sampleHeader.weeklyHours);
 
-    const lo1Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('LO1'));
-    const lo2Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('LO2'));
-    expect(lo2Weeks.length).toBeGreaterThan(lo1Weeks.length);
+    const topic1Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('1.0'));
+    const topic2Weeks = outline.weeklySchedule.filter((w) => w.topicTitle.includes('2.0'));
+    expect(topic2Weeks.length).toBeGreaterThan(topic1Weeks.length);
   });
 });

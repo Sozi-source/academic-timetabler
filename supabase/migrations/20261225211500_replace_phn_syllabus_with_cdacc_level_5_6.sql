@@ -2,17 +2,18 @@ begin;
 
 -- ============================================================================
 -- Replace Principles of Human Nutrition active syllabus link with the
--- comprehensive TVET CDACC Level 5/6 curriculum (2025, 80 Hours).
+-- comprehensive Level 5/6 integrated curriculum (2025, 80 Hours) phrased in
+-- standard academic / institutional wording (no CDACC competency jargon).
 --
 -- Source documents (identical content across Level 5 & Level 6):
 --   - Level 6: MODULARIZED NUTRITION & DIETETICS LEVEL 6 CURRICULUM-REVISED- SILA.pdf
 --              (pp. 24-27) & FINAL OS (pp. 22-25) [ISCED: 0915 551 02 A]
 --   - Level 5: Curriculum.pdf (pp. 25-28) & Occupational Standard.pdf (pp. 37-40)
---              [ISCED: 0915 454 02 A | TVET CDACC: MED/CU/NUD/CC/01/5/MA]
+--              [ISCED: 0915 454 02 A | MED/CU/NUD/CC/01/5/MA]
 --
 -- Preserves KNEC 20.1.0 in syllabus_units for audit/history; retires only the
 -- active unit_syllabus_links row for equivalence group 'principles of human nutrition'
--- and points it to the new TVET CDACC 0915 551 02 A unit.
+-- and points it to unit 0915 551 02 A.
 -- ============================================================================
 
 do $$
@@ -30,11 +31,11 @@ begin
   limit 1;
 
   if v_dept_id is null then
-    raise notice 'HND department not found; skipping TVET CDACC PHN syllabus seed.';
+    raise notice 'HND department not found; skipping PHN integrated syllabus seed.';
     return;
   end if;
 
-  -- 1. Upsert TVET CDACC Level 5/6 syllabus document
+  -- 1. Upsert syllabus document (internal provenance retained in source_document & examining_body)
   insert into public.syllabus_documents (
     department_id,
     curriculum_key,
@@ -50,7 +51,7 @@ begin
   values (
     v_dept_id,
     'tvet_cdacc_nutrition_dietetics_level_5_6',
-    'Nutrition and Dietetics Level 5/6 (TVET CDACC 2025)',
+    'Principles of Human Nutrition — Integrated Curriculum (Level 5/6, 2025)',
     'diploma',
     'TVET CDACC',
     1,
@@ -88,7 +89,7 @@ begin
     updated_at = now()
   returning id into v_doc_id;
 
-  -- 2. Upsert Principles of Human Nutrition (0915 551 02 A / Level 5: 0915 454 02 A | MED/CU/NUD/CC/01/5/MA)
+  -- 2. Upsert Principles of Human Nutrition (0915 551 02 A / Level 5: 0915 454 02 A)
   insert into public.syllabus_units (
     syllabus_document_id,
     department_id,
@@ -116,12 +117,12 @@ begin
     '0915 551 02 A',
     1,
     'Principles of Human Nutrition',
-    'This unit describes competencies required to apply principles of human nutrition. It includes applying knowledge of nutrition, applying knowledge of macronutrients and micronutrients, and applying knowledge of socio-cultural and behavioural perspectives in nutrition. (Integrates orientation to the field of nutrition and dietetics; equivalent to TVET CDACC Level 5: 0915 454 02 A / MED/CU/NUD/CC/01/5/MA, 80 Hours.)',
+    'This unit introduces students to the field of nutrition and dietetics, foundational nutritional concepts, and the principles governing macronutrients, micronutrients, and socio-cultural and behavioural influences on human nutrition. Learners are oriented to the profession and the nutrition care team before studying nutrient classes, food sources, functions, digestion, energy metabolism, deficiency conditions, and determinants of food choices.',
     jsonb_build_array(
-      'Apply knowledge of nutrition',
-      'Apply knowledge of macronutrients',
-      'Apply knowledge of micronutrients',
-      'Apply knowledge of socio-cultural and behavioral perspectives in nutrition'
+      'Explain foundational nutritional concepts, the field of nutrition and dietetics, and the roles of the nutrition care team',
+      'Describe the classes, food sources, functions, digestion, energy metabolism, and deficiencies of macronutrients',
+      'Describe the classes, food sources, functions, and deficiencies of micronutrients',
+      'Discuss social, cultural, and behavioural factors that influence human nutrition'
     ),
     80,
     0,
@@ -138,24 +139,23 @@ begin
       'PPE: Dust coat (25; ratio 1:1)',
       'PPE: Closed shoes (25; ratio 1:1)',
       'PPE: Gloves (25; ratio 1:1)',
-      'Reference: Kenya National Clinical Nutrition and Dietetic Reference Manual',
-      'Reference: United Nations Children''s Fund (UNICEF) Food-based Dietary Guidelines',
-      'Reference: Integrated Management of Acute Malnutrition (IMAM) Guideline',
-      'Reference: Kenya Demographic and Health Survey (KDHS)'
+      'Kenya National Clinical Nutrition and Dietetic Reference Manual',
+      'UNICEF Food-Based Dietary Guidelines',
+      'Integrated Management of Acute Malnutrition (IMAM) Guideline',
+      'Kenya Demographic and Health Survey (KDHS)'
     ),
     jsonb_build_array(
-      'Demonstration',
-      'Practical',
-      'Discussions',
-      'Direct instruction',
+      'Lecture and direct instruction',
+      'Class discussions',
+      'Demonstrations',
+      'Practical sessions',
       'Role play'
     ),
     jsonb_build_array(
-      'Practical',
-      'Portfolio of Evidence',
-      'Written assessment',
-      'Oral assessment',
-      'Third party report'
+      'Written tests',
+      'Oral tests',
+      'Practical assessment',
+      'Assignments'
     ),
     24,
     27,
@@ -184,7 +184,7 @@ begin
     updated_at = now()
   returning id into v_unit_id;
 
-  -- 3. Replace the 4 verbatim TVET CDACC Learning Outcomes idempotently
+  -- 3. Replace the 4 topics idempotently using standard academic phrasing
   delete from public.syllabus_sub_modules
   where syllabus_unit_id = v_unit_id;
 
@@ -209,23 +209,23 @@ begin
       v_unit_id,
       v_dept_id,
       1,
-      'LO1',
-      'Apply knowledge of nutrition',
+      '1.0',
+      'Introduction to Nutrition and Dietetics',
       0,
       0,
       10,
-      'Apply basic nutritional concepts, carry out orientation to the field of nutrition and dietetics, and outline roles of the nutrition care team.',
+      'Define foundational nutrition terms, explain the scope and career pathways of nutrition and dietetics, and outline the roles of the nutrition care team.',
       jsonb_build_array(
-        'Basic nutritional concepts are applied as per Kenya National Clinical Nutrition and Dietetic Reference Manual',
-        'Orientation to the field of nutrition and dietetics is carried out as per work procedure',
-        'Roles of the nutrition care team are outlined as per work procedure'
+        'Define basic nutritional terms (nutrition, nutrients, macronutrients, micronutrients, balanced diet, malnutrition, food, dietetics, nutrition status, nutritionist, dietician)',
+        'Describe the history and importance of studying nutrition and outline career pathways in nutrition and dietetics',
+        'Outline the roles of members of the nutrition care team (nutritionist, dietician, pharmacist, nurse)'
       ),
       jsonb_build_array(
         jsonb_build_object(
           'code', '1.1',
           'heading', 'Basic nutritional concepts',
           'details', jsonb_build_array(
-            '1.1.1 Definition of terms: Nutrition',
+            'Definition of terms: Nutrition',
             'Nutrients',
             'Macronutrients',
             'Micronutrients',
@@ -242,53 +242,53 @@ begin
           'code', '1.2',
           'heading', 'Orientation to the field of nutrition and dietetics',
           'details', jsonb_build_array(
-            '1.2.1 History of nutrition and dietetics',
-            '1.2.2 Importance of studying nutrition',
-            '1.2.3 Career pathways in nutrition and dietetics'
+            'History of nutrition and dietetics',
+            'Importance of studying nutrition',
+            'Career pathways in nutrition and dietetics'
           )
         ),
         jsonb_build_object(
           'code', '1.3',
           'heading', 'Roles of the nutrition care team',
           'details', jsonb_build_array(
-            '1.3.1 Nutritionist',
-            '1.3.2 Dietician',
-            '1.3.3 Pharmacist',
-            '1.3.4 Nurse'
+            'Nutritionist',
+            'Dietician',
+            'Pharmacist',
+            'Nurse'
           )
         )
       ),
       '[]'::jsonb,
       '[]'::jsonb,
       jsonb_build_array(
-        '1.1 Basic nutritional concepts (Definition of terms: Nutrition, Nutrients, Macronutrients, Micronutrients, Balanced diet, Malnutrition, Food, Dietetics, Nutrition status, Nutritionist, Dietician)',
-        '1.2 Orientation to the field of nutrition and dietetics (History of nutrition and dietetics; Importance of studying nutrition; Career pathways in nutrition and dietetics)',
-        '1.3 Roles of the nutrition care team (Nutritionist, Dietician, Pharmacist, Nurse)'
+        'Basic nutritional concepts (Definition of terms: Nutrition, Nutrients, Macronutrients, Micronutrients, Balanced diet, Malnutrition, Food, Dietetics, Nutrition status, Nutritionist, Dietician)',
+        'Orientation to the field of nutrition and dietetics (History of nutrition and dietetics; Importance of studying nutrition; Career pathways in nutrition and dietetics)',
+        'Roles of the nutrition care team (Nutritionist, Dietician, Pharmacist, Nurse)'
       )
     ),
     (
       v_unit_id,
       v_dept_id,
       2,
-      'LO2',
-      'Apply knowledge of macronutrients',
+      '2.0',
+      'Macronutrients',
       0,
       0,
       20,
-      'Classify macronutrients, identify organic food sources, describe functions, digestion, energy metabolism, and macronutrient deficiencies.',
+      'Classify macronutrients, identify their organic food sources, and explain their functions, digestion, energy metabolism, and deficiency conditions.',
       jsonb_build_array(
-        'Classes of macronutrients are identified as per United Nations Children''s Fund (UNICEF) Food based dietary guideline',
-        'Organic food sources for specific categories of macronutrients are identified as per UNICEF Food-based dietary guideline',
-        'Functions of macronutrients are identified as per Kenya National Clinical Nutrition and Dietetic Reference Manual',
-        'Digestion of macronutrients is described as per Kenya National Clinical Nutrition and Dietetic Reference Manual',
-        'Energy metabolism of macronutrients is determined as per Kenya National Clinical Nutrition and Dietetic Reference Manual',
-        'Macronutrients deficiencies are described as per Integrated Management of Acute Malnutrition (IMAM) guideline'
+        'Classify macronutrients (carbohydrates, proteins, lipids)',
+        'Identify organic food sources for each class of macronutrients',
+        'Explain the functions of macronutrients in the human body',
+        'Describe the digestion of macronutrients',
+        'Explain energy metabolism of macronutrients',
+        'Describe macronutrient deficiency conditions (marasmus, kwashiorkor, marasmic kwashiorkor)'
       ),
       jsonb_build_array(
         jsonb_build_object(
           'code', '2.1',
           'heading', 'Classes of macronutrients',
-          'details', jsonb_build_array('2.1.1 Carbohydrates', '2.1.2 Proteins', '2.1.3 Lipids')
+          'details', jsonb_build_array('Carbohydrates', 'Proteins', 'Lipids')
         ),
         jsonb_build_object(
           'code', '2.2',
@@ -313,46 +313,46 @@ begin
         jsonb_build_object(
           'code', '2.6',
           'heading', 'Macronutrient deficiencies',
-          'details', jsonb_build_array('2.6.1 Marasmus', '2.6.2 Kwashiorkor', '2.6.3 Marasmic kwashiorkor')
+          'details', jsonb_build_array('Marasmus', 'Kwashiorkor', 'Marasmic kwashiorkor')
         )
       ),
       jsonb_build_array(
-        'Classify macronutrients as per UNICEF food based dietary guidelines',
-        'Identify macronutrients deficiencies as per IMAM guidelines'
+        'Classify food samples by macronutrient group using food-based dietary guidelines',
+        'Identify clinical features of macronutrient deficiency conditions'
       ),
       '[]'::jsonb,
       jsonb_build_array(
-        '2.1 Classes of macronutrients (Carbohydrates, Proteins, Lipids)',
-        '2.2 Organic food sources for macronutrients',
-        '2.3 Functions of macronutrients',
-        '2.4 Digestion of macronutrients',
-        '2.5 Energy metabolism',
-        '2.6 Macronutrient deficiencies (Marasmus, Kwashiorkor, Marasmic kwashiorkor)'
+        'Classes of macronutrients (Carbohydrates, Proteins, Lipids)',
+        'Organic food sources for macronutrients',
+        'Functions of macronutrients',
+        'Digestion of macronutrients',
+        'Energy metabolism',
+        'Macronutrient deficiencies (Marasmus, Kwashiorkor, Marasmic kwashiorkor)'
       )
     ),
     (
       v_unit_id,
       v_dept_id,
       3,
-      'LO3',
-      'Apply knowledge of micronutrients',
+      '3.0',
+      'Micronutrients',
       0,
       0,
       15,
-      'Identify classes, food sources, functions, and deficiencies of micronutrients.',
+      'Classify vitamins and minerals, identify their food sources, explain their functions, and describe common micronutrient deficiency disorders.',
       jsonb_build_array(
-        'Classes of micronutrients are identified as per UNICEF Food-based dietary guideline',
-        'Food sources for specific categories of micronutrients are identified as per UNICEF Food-based dietary guideline',
-        'Micronutrient functions are determined as per Kenya National Clinical Nutrition and Dietetics Reference Manual',
-        'Micronutrients deficiencies are described as per IMAM guideline'
+        'Classify micronutrients into vitamins (water-soluble and fat-soluble) and minerals (macro-minerals and micro-minerals)',
+        'Identify food sources for specific categories of micronutrients',
+        'Explain the functions of micronutrients in the human body',
+        'Describe common micronutrient deficiency disorders (anaemia, goitre, beriberi, pellagra, scurvy, vitamin A and vitamin D deficiencies)'
       ),
       jsonb_build_array(
         jsonb_build_object(
           'code', '3.1',
           'heading', 'Classes of micronutrients',
           'details', jsonb_build_array(
-            '3.1.1 Vitamins (Water soluble vitamins; Fat soluble vitamins)',
-            '3.1.2 Minerals (Macro minerals; Micro minerals)'
+            'Vitamins (Water-soluble vitamins; Fat-soluble vitamins)',
+            'Minerals (Macro-minerals; Micro-minerals)'
           )
         ),
         jsonb_build_object(
@@ -367,89 +367,89 @@ begin
         ),
         jsonb_build_object(
           'code', '3.4',
-          'heading', 'Micronutrients deficiencies',
+          'heading', 'Micronutrient deficiencies',
           'details', jsonb_build_array(
-            '3.4.1 Anaemia',
-            '3.4.2 Goitre',
-            '3.4.3 Beriberi',
-            '3.4.4 Pellagra',
-            '3.4.5 Scurvy',
-            '3.4.6 Vitamin A deficiencies',
-            '3.4.7 Vitamin D deficiencies'
+            'Anaemia',
+            'Goitre',
+            'Beriberi',
+            'Pellagra',
+            'Scurvy',
+            'Vitamin A deficiencies',
+            'Vitamin D deficiencies'
           )
         )
       ),
       jsonb_build_array(
-        'Identify classes of micronutrients as per UNICEF Food-based dietary guidelines',
-        'Identify micronutrient deficiencies as per IMAM guidelines'
+        'Classify food samples by vitamin and mineral groups',
+        'Identify key clinical signs and causes of common micronutrient deficiency disorders'
       ),
       '[]'::jsonb,
       jsonb_build_array(
-        '3.1 Classes of micronutrients — Vitamins (Water soluble, Fat soluble) & Minerals (Macro, Micro)',
-        '3.2 Food sources of micronutrients',
-        '3.3 Functions of micronutrients',
-        '3.4 Micronutrients deficiencies (Anaemia, Goitre, Beriberi, Pellagra, Scurvy, Vitamin A deficiencies, Vitamin D deficiencies)'
+        'Classes of micronutrients — Vitamins (Water-soluble, Fat-soluble) & Minerals (Macro, Micro)',
+        'Food sources of micronutrients',
+        'Functions of micronutrients',
+        'Micronutrient deficiencies (Anaemia, Goitre, Beriberi, Pellagra, Scurvy, Vitamin A deficiencies, Vitamin D deficiencies)'
       )
     ),
     (
       v_unit_id,
       v_dept_id,
       4,
-      'LO4',
-      'Apply knowledge of socio-cultural and behavioral perspectives in nutrition',
+      '4.0',
+      'Socio-Cultural and Behavioural Perspectives in Nutrition',
       0,
       0,
       15,
-      'Identify social factors, cultural aspects, and behavioural traits influencing nutrition.',
+      'Explain how social factors, cultural beliefs, and behavioural traits influence dietary practices and nutrition status.',
       jsonb_build_array(
-        'Social factors in nutrition are identified as per Kenya Demographic and Health Survey (KDHS)',
-        'Cultural aspects in nutrition are identified as per KDHS',
-        'Behavioural traits in nutrition are identified as per KDHS'
+        'Explain social factors influencing nutrition (social class, socio-economic aspects, knowledge and attitude, religion)',
+        'Describe cultural aspects influencing nutrition (cultural notions, food taboos, food myths and misconceptions)',
+        'Discuss behavioural traits affecting dietary choices (personality traits, lifestyle changes, emotional factors, personal preferences, environment)'
       ),
       jsonb_build_array(
         jsonb_build_object(
           'code', '4.1',
           'heading', 'Social factors in nutrition',
           'details', jsonb_build_array(
-            '4.1.1 Social class',
-            '4.1.2 Socio-economic aspects',
-            '4.1.3 Knowledge and attitude',
-            '4.1.4 Religion'
+            'Social class',
+            'Socio-economic aspects',
+            'Knowledge and attitude',
+            'Religion'
           )
         ),
         jsonb_build_object(
           'code', '4.2',
           'heading', 'Cultural aspects in nutrition',
           'details', jsonb_build_array(
-            '4.2.1 Cultural notions',
-            '4.2.2 Food taboos',
-            '4.2.3 Food myths and misconceptions'
+            'Cultural notions',
+            'Food taboos',
+            'Food myths and misconceptions'
           )
         ),
         jsonb_build_object(
           'code', '4.3',
-          'heading', 'Behavioral traits in nutrition',
+          'heading', 'Behavioural traits in nutrition',
           'details', jsonb_build_array(
-            '4.3.1 Personality traits',
-            '4.3.2 Lifestyle changes',
-            '4.3.3 Emotional',
-            '4.3.4 Personal preferences',
-            '4.3.5 Environment'
+            'Personality traits',
+            'Lifestyle changes',
+            'Emotional factors',
+            'Personal preferences',
+            'Environment'
           )
         )
       ),
       jsonb_build_array(
-        'Determine social, cultural and behavioural perspectives in nutrition as per work procedure'
+        'Analyse how social, cultural, and behavioural factors shape dietary habits in a community setting'
       ),
       '[]'::jsonb,
       jsonb_build_array(
-        '4.1 Social factors in nutrition (Social class, Socio-economic aspects, Knowledge and attitude, Religion)',
-        '4.2 Cultural aspects in nutrition (Cultural notions, Food taboos, Food myths and misconceptions)',
-        '4.3 Behavioral traits in nutrition (Personality traits, Lifestyle changes, Emotional, Personal preferences, Environment)'
+        'Social factors in nutrition (Social class, Socio-economic aspects, Knowledge and attitude, Religion)',
+        'Cultural aspects in nutrition (Cultural notions, Food taboos, Food myths and misconceptions)',
+        'Behavioural traits in nutrition (Personality traits, Lifestyle changes, Emotional factors, Personal preferences, Environment)'
       )
     );
 
-  -- 4. Re-link equivalence group 'principles of human nutrition' to the new CDACC unit
+  -- 4. Re-link equivalence group 'principles of human nutrition' to the new integrated unit
   select id into v_group_id
   from public.unit_equivalence_groups
   where canonical_key = 'principles of human nutrition'
@@ -467,7 +467,7 @@ begin
     if v_existing_link_id is not null and v_existing_syl_unit_id <> v_unit_id then
       update public.unit_syllabus_links
       set status = 'retired',
-          notes = coalesce(notes || ' ', '') || 'Superseded by TVET CDACC Level 5/6 (0915 551 02 A / 0915 454 02 A) Principles of Human Nutrition.',
+          notes = coalesce(notes || ' ', '') || 'Superseded by integrated Level 5/6 Principles of Human Nutrition syllabus (0915 551 02 A / 0915 454 02 A).',
           updated_at = now()
       where id = v_existing_link_id;
       v_existing_link_id := null;
@@ -492,7 +492,7 @@ begin
         null,
         null,
         'approved',
-        'Replaced KNEC 20.1.0 with TVET CDACC Level 5/6 (0915 551 02 A / Level 5: 0915 454 02 A, MED/CU/NUD/CC/01/5/MA) Principles of Human Nutrition integrating orientation to the field of nutrition and dietetics.',
+        'Replaced KNEC 20.1.0 with integrated Level 5/6 Principles of Human Nutrition syllabus (0915 551 02 A / 0915 454 02 A) phrased in standard academic wording.',
         now(),
         now()
       );
@@ -500,7 +500,7 @@ begin
       update public.unit_syllabus_links
       set status = 'approved',
           sub_module_codes = null,
-          notes = 'Replaced KNEC 20.1.0 with TVET CDACC Level 5/6 (0915 551 02 A / Level 5: 0915 454 02 A, MED/CU/NUD/CC/01/5/MA) Principles of Human Nutrition integrating orientation to the field of nutrition and dietetics.',
+          notes = 'Replaced KNEC 20.1.0 with integrated Level 5/6 Principles of Human Nutrition syllabus (0915 551 02 A / 0915 454 02 A) phrased in standard academic wording.',
           updated_at = now()
       where id = v_existing_link_id;
     end if;

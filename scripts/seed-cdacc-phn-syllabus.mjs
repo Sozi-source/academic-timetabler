@@ -318,7 +318,7 @@ const SUB_MODULES = [
   {
     sequence: 5,
     code: '5.0',
-    title: 'Macronutrients: Carbohydrates',
+    title: 'Carbohydrates',
     theory_hours: 2,
     practical_hours: 2,
     total_hours: 4,
@@ -353,7 +353,7 @@ const SUB_MODULES = [
   {
     sequence: 6,
     code: '6.0',
-    title: 'Macronutrients: Proteins',
+    title: 'Proteins',
     theory_hours: 2,
     practical_hours: 2,
     total_hours: 4,
@@ -407,7 +407,7 @@ const SUB_MODULES = [
   {
     sequence: 7,
     code: '7.0',
-    title: 'Macronutrients: Lipids',
+    title: 'Lipids',
     theory_hours: 2,
     practical_hours: 2,
     total_hours: 4,
@@ -575,7 +575,7 @@ const SUB_MODULES = [
   {
     sequence: 11,
     code: '11.0',
-    title: 'Micronutrients: Vitamins',
+    title: 'Vitamins',
     theory_hours: 2,
     practical_hours: 4,
     total_hours: 6,
@@ -630,7 +630,7 @@ const SUB_MODULES = [
   {
     sequence: 12,
     code: '12.0',
-    title: 'Micronutrients: Minerals',
+    title: 'Minerals',
     theory_hours: 2,
     practical_hours: 4,
     total_hours: 6,

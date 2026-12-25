@@ -271,7 +271,7 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
           syllabusUnitId: 'syl-integrated-phn',
           sequence: 5,
           code: '5.0',
-          title: 'Macronutrients: Carbohydrates',
+          title: 'Carbohydrates',
           theoryHours: 0,
           practicalHours: 0,
           totalHours: 4,
@@ -317,7 +317,9 @@ describe('authoritative syllabus generators (zero synthesis)', () => {
 
     const allTitles = outline.weeklySchedule.map((w) => w.topicTitle).join(' | ');
     expect(allTitles).toContain('Ethics, and Code of Conduct');
-    expect(allTitles).toContain('Macronutrients: Carbohydrates');
+    expect(allTitles).toContain('Carbohydrates');
+    expect(allTitles).not.toContain('Macronutrients:');
+    expect(allTitles).not.toContain('Micronutrients:');
     expect(allTitles).toContain('Water');
     expect(allTitles.toLowerCase()).not.toContain('socio-cultural');
     expect(allTitles.toLowerCase()).not.toContain('behavioural');

@@ -1,3 +1,18 @@
+### 2026-12-25: Remove Repetitive Macronutrients/Micronutrients Prefixes in PHN Topic Titles
+
+**Summary:**
+- Shortened sub-module titles in `Principles of Human Nutrition` (`0915 551 02 A`) to eliminate repeated prefixes when paired in weekly Course Outlines and Schemes of Work: `Carbohydrates` (`5.0`), `Proteins` (`6.0`), `Lipids` (`7.0`), `Vitamins` (`11.0`), and `Minerals` (`12.0`).
+- Added surgical idempotent migration `supabase/migrations/20261225235800_clean_phn_macro_micro_topic_titles.sql`, updated `scripts/seed-cdacc-phn-syllabus.mjs` and `src/tests/authoritative-syllabus-generators.test.ts`, and re-seeded live Supabase.
+- **Manual follow-up:** Push `supabase/migrations/20261225235800_clean_phn_macro_micro_topic_titles.sql` when syncing migration history.
+
+**Added / Modified:**
+- `supabase/migrations/20261225235800_clean_phn_macro_micro_topic_titles.sql`
+- `scripts/seed-cdacc-phn-syllabus.mjs`
+- `src/tests/authoritative-syllabus-generators.test.ts`
+- `CHANGES.md`
+
+---
+
 ### 2026-12-25: Trim Overlapping Introduction to Nutrition Topics from Principles of Human Nutrition
 
 **Summary:**

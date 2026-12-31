@@ -136,6 +136,76 @@ describe('KNEC Progress Search & Series Booking Filters', () => {
     expect(filteredJulByIndex.map((s) => s.studentId)).toEqual(['stu-jul']);
   });
 
+  it('excludes superseded certificate records and draft bookings when filtering by a booked KNEC series', () => {
+    const marchBooking = makeBooking({
+      id: 'b-mar-2027',
+      studentId: 'stu-dndt',
+      seriesId: 'ser-mar-2027',
+      seriesName: 'March 2027',
+      seriesCode: 'MAR-2027',
+      seriesMonth: 'March',
+      seriesYear: 2027,
+      papers: [
+        {
+          id: 'bp-2916',
+          bookingId: 'b-mar-2027',
+          moduleId: 'mod-2916-2',
+          moduleCode: '2916/2',
+          paperId: 'p-2916-201',
+          paperCode: '2916/201',
+          paperName: 'Diet Therapy',
+          isResit: false,
+          paperStatus: 'booked',
+          grade: null,
+          remarks: null,
+        },
+      ],
+    });
+
+    const supersededCert = makeStudent({
+      studentId: 'stu-cert',
+      admissionNumber: 'CHN/MAR-3395/IC/24',
+      fullName: 'Claudia Jemosop',
+      programmeCode: 'CHN',
+      supersededByTransitionStudentId: 'stu-dndt',
+      completedCount: 2,
+      requiredCount: 2,
+      completionPercent: 100,
+      overallStatus: 'completed',
+      bookings: [marchBooking],
+    });
+
+    const activeDndt = makeStudent({
+      studentId: 'stu-dndt',
+      admissionNumber: 'DNDT/J-7198/IC/26',
+      fullName: 'Claudia Jemosop',
+      programmeCode: 'DNDT',
+      completedCount: 2,
+      requiredCount: 4,
+      completionPercent: 50,
+      overallStatus: 'booked',
+      bookings: [marchBooking],
+    });
+
+    const draftStudent = makeStudent({
+      studentId: 'stu-draft',
+      admissionNumber: 'CND/J-1009/IC/25',
+      bookings: [
+        makeBooking({
+          id: 'b-draft',
+          studentId: 'stu-draft',
+          seriesId: 'ser-mar-2027',
+          bookingStatus: 'draft',
+        }),
+      ],
+    });
+
+    const matched = filterKnecProgressStudents([supersededCert, activeDndt, draftStudent], {
+      seriesFilter: 'ser-mar-2027',
+    });
+    expect(matched.map((s) => s.studentId)).toEqual(['stu-dndt']);
+  });
+
   it('filters KNEC bookings by series, status, track, module, and multi-field search', () => {
     const alice = makeStudent();
     const brian = makeStudent({

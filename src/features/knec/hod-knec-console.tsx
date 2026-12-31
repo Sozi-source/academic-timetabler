@@ -79,7 +79,7 @@ function overallStatusLabel(status: StudentKnecSummary['overallStatus']) {
     case 'completed':
       return 'KNEC Completed';
     case 'booked':
-      return 'Booked in Series';
+      return 'Booked for Exam';
     case 'resit_pending':
       return 'Resit Pending';
     case 'in_progress':
@@ -626,7 +626,7 @@ export function HodKnecConsole({
           <p className="mt-1 text-xl font-extrabold text-emerald-800">{stats.completed}</p>
         </Card>
         <Card className="p-3.5 border-border shadow-2xs">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Booked in Series</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Booked for Exam</p>
           <p className="mt-1 text-xl font-extrabold text-sky-900">{stats.booked}</p>
         </Card>
         <Card className="p-3.5 border-border shadow-2xs">
@@ -853,7 +853,7 @@ export function HodKnecConsole({
             >
               <option value="all">All KNEC Statuses</option>
               <option value="completed">KNEC Completed</option>
-              <option value="booked">Booked in Series</option>
+              <option value="booked">Booked for Exam</option>
               <option value="resit_pending">Resit Pending</option>
               <option value="in_progress">In Progress</option>
               <option value="not_started">Not Started</option>
@@ -952,6 +952,35 @@ export function HodKnecConsole({
                       </TableCell>
                       <TableCell data-label="Current Module">
                         {(() => {
+                          if (progressSeriesFilter !== 'all') {
+                            const selectedSeriesBooking = stu.bookings.find(
+                              (b) =>
+                                b.seriesId === progressSeriesFilter &&
+                                b.bookingStatus !== 'cancelled' &&
+                                b.bookingStatus !== 'draft' &&
+                                (b.studentId === stu.studentId || !stu.supersededByTransitionStudentId),
+                            );
+                            if (selectedSeriesBooking) {
+                              const bookedModules = Array.from(
+                                new Set(
+                                  selectedSeriesBooking.papers
+                                    .filter((p) => p.paperStatus !== 'cancelled')
+                                    .map((p) => p.moduleCode),
+                                ),
+                              ).join(', ');
+                              const shortSeries = selectedSeriesBooking.seriesName.replace(
+                                /\s+\d{4}$/,
+                                (y) => ` '${y.trim().slice(2)}`,
+                              );
+                              return (
+                                <Badge variant="info">
+                                  <span className="font-mono">{bookedModules || 'Booked'}</span>
+                                  <span>· {shortSeries}</span>
+                                </Badge>
+                              );
+                            }
+                          }
+
                           const focusMod =
                             stu.modules.find((m) => m.status === 'resit') ??
                             stu.modules.find((m) => m.status === 'booked') ??

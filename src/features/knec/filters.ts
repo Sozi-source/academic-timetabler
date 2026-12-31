@@ -54,6 +54,29 @@ export function matchesKnecStudentSearch(
 }
 
 /**
+ * Returns true when a student record itself (or a non-superseded record's own
+ * module) has a submitted/active/recorded booking in the given KNEC series.
+ */
+export function studentHasSeriesBooking(
+  student: StudentKnecSummary,
+  seriesId: string,
+): boolean {
+  const ownModuleCodes = new Set(student.modules.map((m) => m.module.moduleCode));
+  return student.bookings.some((b) => {
+    if (b.seriesId !== seriesId) return false;
+    if (b.bookingStatus === 'cancelled' || b.bookingStatus === 'draft') return false;
+    if (b.studentId !== student.studentId) {
+      if (student.supersededByTransitionStudentId) return false;
+      const matchesOwnModule = b.papers.some(
+        (p) => p.paperStatus !== 'cancelled' && ownModuleCodes.has(p.moduleCode),
+      );
+      if (!matchesOwnModule) return false;
+    }
+    return true;
+  });
+}
+
+/**
  * Filters student KNEC progress summaries using the active search, series,
  * module, programme track, department status, and KNEC status filters.
  */
@@ -98,17 +121,16 @@ export function filterKnecProgressStudents(
       return false;
     }
 
-    if (seriesFilter !== 'all') {
-      const inSeries = s.bookings.some(
-        (b) => b.seriesId === seriesFilter && b.bookingStatus !== 'cancelled',
-      );
-      if (!inSeries) return false;
+    if (seriesFilter !== 'all' && !studentHasSeriesBooking(s, seriesFilter)) {
+      return false;
     }
 
     if (moduleFilter !== 'all') {
       const hasBookingForModule = s.bookings.some(
         (b) =>
           b.bookingStatus !== 'cancelled' &&
+          b.bookingStatus !== 'draft' &&
+          (b.studentId === s.studentId || !s.supersededByTransitionStudentId) &&
           (seriesFilter === 'all' || b.seriesId === seriesFilter) &&
           b.papers.some((p) => p.paperStatus !== 'cancelled' && p.moduleCode === moduleFilter),
       );

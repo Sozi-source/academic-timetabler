@@ -13,7 +13,7 @@ function formatOverallStatus(status: string): string {
     case 'completed':
       return 'KNEC Completed';
     case 'booked':
-      return 'Booked in Series';
+      return 'Booked for Exam';
     case 'resit_pending':
       return 'Resit Pending';
     case 'in_progress':

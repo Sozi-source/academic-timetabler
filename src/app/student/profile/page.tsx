@@ -312,6 +312,38 @@ export default async function StudentProfilePage({
               />
             </label>
 
+            <div className="space-y-2 rounded-lg border border-border-soft bg-surface-subtle/60 px-3 py-2.5 md:col-span-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                Data Privacy &amp; Academic Use Notice
+              </p>
+              <p className="text-[10.5px] leading-relaxed text-text-muted">
+                Your personal and identification details (Full Name, KCSE Index Number, National ID
+                Number, Birth Certificate Entry Number, Phone Number, and Email) are collected
+                strictly for official academic and institutional purposes—specifically{' '}
+                <span className="font-medium text-text-secondary">KNEC examination registration</span>,{' '}
+                <span className="font-medium text-text-secondary">KNDI student indexing</span>, and{' '}
+                <span className="font-medium text-text-secondary">
+                  academic or administrative follow-up
+                </span>
+                . Records are handled confidentially by authorised department staff and are not
+                shared outside statutory academic and regulatory bodies (KNEC and KNDI).
+              </p>
+              <label className="flex cursor-pointer items-start gap-2 pt-0.5 text-[10.5px] leading-snug text-text-secondary select-none">
+                <input
+                  type="checkbox"
+                  name="privacyConsent"
+                  value="on"
+                  required
+                  className="mt-0.5 size-3.5 shrink-0 rounded border-border accent-primary"
+                />
+                <span>
+                  I confirm that the details provided are accurate and consent to their use solely
+                  for academic administration, KNEC registration, KNDI indexing, and official
+                  follow-up. <span className="text-rose-600" aria-hidden="true">*</span>
+                </span>
+              </label>
+            </div>
+
             <div className="flex justify-end border-t border-border pt-3 md:col-span-2">
               <Button
                 type="submit"

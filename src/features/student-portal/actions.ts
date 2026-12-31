@@ -154,6 +154,12 @@ export async function verifyStudentProfile(formData: FormData) {
 
   const fromRequired = formData.get('fromRequired') === '1';
 
+  if (formData.get('privacyConsent') !== 'on') {
+    redirect(
+      `/student/profile?${fromRequired ? 'required=1&' : ''}error=${encodeURIComponent('Confirm the Data Privacy & Academic Use Notice before saving.')}`,
+    );
+  }
+
   const parsed = studentProfileSchema.safeParse({
     fullName: formData.get('fullName') ?? '',
     kcseIndexNumber: formData.get('kcseIndexNumber') ?? '',

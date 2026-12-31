@@ -1,4 +1,5 @@
 import {
+  Award,
   BookOpen,
   BookOpenCheck,
   CheckCircle2,
@@ -16,6 +17,8 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PrintActionButton } from '@/components/ui/print-action-button';
 import { requireHodAccess } from '@/features/auth/authorization';
+import { getStudentKnecPortalData } from '@/features/knec/queries';
+import { StudentKnecProgressCard } from '@/features/knec/student-knec-progress-card';
 import {
   activeStudentUnits,
   studentRegistrationLabel,
@@ -39,9 +42,10 @@ export default async function AdminStudentPortalViewPage({
   const { studentId } = await params;
   const { tab = 'registration' } = await searchParams;
 
-  const [context, profileDetails] = await Promise.all([
+  const [context, profileDetails, knecData] = await Promise.all([
     getStudentPortalRegistrationContext(studentId),
     getStudentPortalProfileDetails(studentId).catch(() => null),
+    getStudentKnecPortalData(studentId).catch(() => null),
   ]);
 
   if (!context || !context.student) {
@@ -101,7 +105,7 @@ export default async function AdminStudentPortalViewPage({
           </div>
 
           {/* Segmented Sub-Tab Control */}
-          <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-surface-subtle p-1 text-center">
+          <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-surface-subtle p-1 text-center sm:grid-cols-4">
             {[
               {
                 key: 'registration',
@@ -109,6 +113,7 @@ export default async function AdminStudentPortalViewPage({
                 icon: BookOpenCheck,
               },
               { key: 'units', label: `Units (${units.length})`, icon: BookOpen },
+              { key: 'knec', label: 'KNEC Progress', icon: Award },
               { key: 'profile', label: 'Student Profile', icon: UserRound },
             ].map((t) => {
               const Icon = t.icon;
@@ -312,101 +317,129 @@ export default async function AdminStudentPortalViewPage({
           </Card>
         )}
 
+        {tab === 'knec' && (
+          <div>
+            {knecData ? (
+              <StudentKnecProgressCard
+                summary={knecData.summary}
+                actionHref={`/students/knec?search=${encodeURIComponent(context.student.admissionNumber)}`}
+                actionLabel="Manage in KNEC Console"
+              />
+            ) : (
+              <EmptyState
+                icon={Award}
+                title="KNEC progress unavailable"
+                description="No KNEC progression record is available for this student."
+              />
+            )}
+          </div>
+        )}
+
         {tab === 'profile' && (
-          <Card className="p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <UserRound className="size-4 text-primary" />
-                Student Profile Record
-              </h2>
-              <Badge
-                variant={
-                  profileDetails?.detailsVerifiedAt || context.student.detailsVerifiedAt
-                    ? 'success'
-                    : 'warning'
-                }
-              >
-                {profileDetails?.detailsVerifiedAt || context.student.detailsVerifiedAt
-                  ? 'Verified Record'
-                  : 'Pending Verification'}
-              </Badge>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Full Name
-                </p>
-                <p className="font-bold text-text-primary">
-                  {context.student.fullName}
-                </p>
+          <div className="space-y-4">
+            <Card className="p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
+                  <UserRound className="size-4 text-primary" />
+                  Student Profile Record
+                </h2>
+                <Badge
+                  variant={
+                    profileDetails?.detailsVerifiedAt || context.student.detailsVerifiedAt
+                      ? 'success'
+                      : 'warning'
+                  }
+                >
+                  {profileDetails?.detailsVerifiedAt || context.student.detailsVerifiedAt
+                    ? 'Verified Record'
+                    : 'Pending Verification'}
+                </Badge>
               </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Admission No.
-                </p>
-                <p className="font-mono font-bold text-text-primary">
-                  {context.student.admissionNumber}
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Full Name
+                  </p>
+                  <p className="font-bold text-text-primary">
+                    {context.student.fullName}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Admission No.
+                  </p>
+                  <p className="font-mono font-bold text-text-primary">
+                    {context.student.admissionNumber}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Programme
+                  </p>
+                  <p className="font-bold text-text-primary">
+                    {context.student.programmeCode} -{' '}
+                    {context.student.programmeName}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Current Cohort
+                  </p>
+                  <p className="font-bold text-text-primary">
+                    {context.student.cohortName ?? 'Not Assigned'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Phone Number
+                  </p>
+                  <p className="font-mono font-bold text-text-primary">
+                    {profileDetails?.phoneNumber || '—'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Email Address
+                  </p>
+                  <p className="font-bold text-text-primary break-all">
+                    {profileDetails?.email || '—'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    National ID Number
+                  </p>
+                  <p className="font-mono font-bold text-text-primary">
+                    {profileDetails?.nationalIdNumber || '—'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    KCSE Index Number
+                  </p>
+                  <p className="font-mono font-bold text-text-primary">
+                    {profileDetails?.kcseIndexNumber || '—'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                  <p className="text-[11px] text-text-muted font-medium">
+                    Birth Certificate Entry No.
+                  </p>
+                  <p className="font-mono font-bold text-text-primary">
+                    {profileDetails?.birthCertificateEntryNumber || '—'}
+                  </p>
+                </div>
               </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Programme
-                </p>
-                <p className="font-bold text-text-primary">
-                  {context.student.programmeCode} -{' '}
-                  {context.student.programmeName}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Current Cohort
-                </p>
-                <p className="font-bold text-text-primary">
-                  {context.student.cohortName ?? 'Not Assigned'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Phone Number
-                </p>
-                <p className="font-mono font-bold text-text-primary">
-                  {profileDetails?.phoneNumber || '—'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Email Address
-                </p>
-                <p className="font-bold text-text-primary break-all">
-                  {profileDetails?.email || '—'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  National ID Number
-                </p>
-                <p className="font-mono font-bold text-text-primary">
-                  {profileDetails?.nationalIdNumber || '—'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  KCSE Index Number
-                </p>
-                <p className="font-mono font-bold text-text-primary">
-                  {profileDetails?.kcseIndexNumber || '—'}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
-                <p className="text-[11px] text-text-muted font-medium">
-                  Birth Certificate Entry No.
-                </p>
-                <p className="font-mono font-bold text-text-primary">
-                  {profileDetails?.birthCertificateEntryNumber || '—'}
-                </p>
-              </div>
-            </div>
-          </Card>
+            </Card>
+
+            {knecData ? (
+              <StudentKnecProgressCard
+                summary={knecData.summary}
+                actionHref={`/students/knec?search=${encodeURIComponent(context.student.admissionNumber)}`}
+                actionLabel="Open KNEC Console"
+              />
+            ) : null}
+          </div>
         )}
       </div>
     </StudentPortalShell>

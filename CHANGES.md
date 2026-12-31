@@ -1,3 +1,25 @@
+### 2026-12-31: Append KNEC Progress to Student & Admin Profiles, Add Series Filter & Excel Export
+
+**Summary:**
+- Appended read-only **KNEC Progress** across both Student Portal and Admin Student Portal:
+  - Created shared `StudentKnecProgressCard` (`src/features/knec/student-knec-progress-card.tsx`).
+  - Added KNEC Progress to Student Portal Profile (`src/app/student/profile/page.tsx` when verified & `knec_exams` is enabled), Admin Student Record (`src/app/(dashboard)/students/registry/[studentId]/page.tsx`), and Admin Student Portal Preview (`src/app/(dashboard)/students/registry/[studentId]/portal-view/page.tsx` with a dedicated `KNEC Progress` tab and summary under `Student Profile`).
+- Added `/students/knec` (`src/app/(dashboard)/students/knec/page.tsx`) and navigation links in `StudentShell` (`src/components/layout/student-shell.tsx`), `/students/page.tsx`, and `/students/registry/page.tsx`.
+- Enhanced search, period/series filtering, and Excel (`.xlsx`) exports across KNEC Progress & Bookings:
+  - Enriched `StudentKnecSummary` (`src/features/knec/{types,queries}.ts`) with `kcseIndexNumber`, `nationalIdNumber`, `phoneNumber`, and `birthCertificateEntryNumber`.
+  - Extracted shared `matchesKnecStudentSearch`, `filterKnecProgressStudents`, and `filterKnecBookings` in `src/features/knec/filters.ts`.
+  - Added `/api/assessment/knec/export-progress/route.ts` (`.xlsx` export respecting active series/period, track, module, status, and search filters) and extended `/api/assessment/knec/export-roll/route.ts` to honour active booking filters and search.
+  - Updated `HodKnecConsole` (`src/features/knec/hod-knec-console.tsx`) and `/assessment/knec` to display `KNEC Index No.`, support `?search=`/`?seriesId=`/`?tab=`, and export filtered `.xlsx` workbooks.
+  - Added unit tests in `src/tests/knec-progress-filters.test.ts`.
+
+**Added / Modified:**
+- Added `src/features/knec/filters.ts`, `src/features/knec/student-knec-progress-card.tsx`, `src/app/api/assessment/knec/export-progress/route.ts`, `src/app/(dashboard)/students/knec/page.tsx`, and `src/tests/knec-progress-filters.test.ts`
+- Modified `src/features/knec/{types,queries,hod-knec-console}.ts(x)`, `src/app/api/assessment/knec/export-roll/route.ts`
+- Modified `src/app/student/profile/page.tsx`, `src/app/(dashboard)/students/{page,knec/page,registry/page,registry/[studentId]/page,registry/[studentId]/portal-view/page}.tsx`, `src/app/(dashboard)/assessment/knec/page.tsx`, `src/components/layout/student-shell.tsx`
+- Updated `CHANGES.md`
+
+---
+
 ### 2026-12-31: Enforce Student Profile & Missing Biodata Completion on Login
 
 **Summary:**

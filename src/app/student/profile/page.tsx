@@ -28,6 +28,8 @@ import {
 import {
   verifyStudentProfile,
 } from '@/features/student-portal/actions';
+import { getStudentKnecPortalData } from '@/features/knec/queries';
+import { StudentKnecProgressCard } from '@/features/knec/student-knec-progress-card';
 import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import {
   getMissingKnecBiodataFields,
@@ -102,6 +104,11 @@ export default async function StudentProfilePage({
     profile,
     student.portalControls,
   );
+  const showKnecSummary =
+    !mustCompleteProfile && isStudentPortalFeatureEnabled(student.portalControls, 'knec_exams');
+  const knecData = showKnecSummary
+    ? await getStudentKnecPortalData(session.studentId).catch(() => null)
+    : null;
   const fromRequired = mustCompleteProfile || parameters.required === '1';
   const errorMessage =
     parameters.error === 'save'
@@ -353,6 +360,14 @@ export default async function StudentProfilePage({
             </div>
           </form>
         </Card>
+
+        {knecData ? (
+          <StudentKnecProgressCard
+            summary={knecData.summary}
+            actionHref="/student/knec"
+            actionLabel="Open KNEC Exams"
+          />
+        ) : null}
       </div>
     </StudentPortalShell>
   );

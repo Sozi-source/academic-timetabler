@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  Award,
   BarChart3,
   BookOpenCheck,
   Briefcase,
@@ -50,6 +51,7 @@ const navigation: readonly StudentNavigationItem[] = [
   { label: 'Update statuses', href: '/students/status', icon: RefreshCw },
   { label: 'Rollover review', href: '/students/rollover', icon: CalendarCheck2 },
   { label: 'Unit registration', href: '/students/unit-registration', icon: BookOpenCheck },
+  { label: 'KNEC progress', href: '/students/knec', icon: Award },
   { label: 'Attachment list', href: '/students/attachment', icon: Briefcase },
   { label: 'Portal controls', href: '/students/portal-controls', icon: SlidersHorizontal },
   { label: 'Reports', href: '/students/reports', icon: BarChart3 },
@@ -61,7 +63,7 @@ const bottomTabs: readonly StudentNavigationItem[] = [
   navigation[0],
   navigation[1],
   navigation[5],
-  navigation[7],
+  navigation[8],
 ];
 
 function getInitials(fullName: string) {

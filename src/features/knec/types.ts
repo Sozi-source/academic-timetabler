@@ -171,6 +171,10 @@ export interface StudentKnecSummary {
   lifecycleStatus: string;
   academicPhase: string;
   knecIndexNumber: string | null;
+  kcseIndexNumber?: string | null;
+  nationalIdNumber?: string | null;
+  phoneNumber?: string | null;
+  birthCertificateEntryNumber?: string | null;
   missingProfileFields?: string[];
   linkedTransitionRecord?: LinkedKnecTransitionRecord | null;
   supersededByTransitionStudentId?: string | null;

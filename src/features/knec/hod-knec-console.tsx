@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useId, useMemo, useState, useTransition } from 'react';
 import {
   ArrowUpRight,
@@ -42,6 +43,7 @@ import {
   type HodKnecActionState,
 } from './actions';
 import { computeKnecDueCandidates, getUpcomingKnecSeriesSlots } from './due-forecast';
+import { filterKnecBookings, filterKnecProgressStudents } from './filters';
 import { HodKnecApprovalsPanel } from './hod-knec-approvals-panel';
 import type { HodKnecDashboardData } from './queries';
 import { calculateKnecBookingFee, formatKes } from './fee-calculator';
@@ -54,8 +56,13 @@ import type {
   StudentKnecSummary,
 } from './types';
 
+export type HodKnecConsoleTab = 'progress' | 'due' | 'bookings' | 'approvals' | 'catalog';
+
 interface HodKnecConsoleProps {
   data: HodKnecDashboardData;
+  initialSearch?: string;
+  initialSeriesId?: string;
+  initialTab?: HodKnecConsoleTab;
 }
 
 const initialImportState: HodKnecActionState = { status: 'idle', message: null };
@@ -206,7 +213,12 @@ function TablePaginationBar({
   );
 }
 
-export function HodKnecConsole({ data }: HodKnecConsoleProps) {
+export function HodKnecConsole({
+  data,
+  initialSearch = '',
+  initialSeriesId,
+  initialTab = 'progress',
+}: HodKnecConsoleProps) {
   const searchId = useId();
   const seriesMonthId = useId();
   const seriesYearId = useId();
@@ -220,18 +232,20 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     [data.series],
   );
 
-  const [activeTab, setActiveTab] = useState<'progress' | 'due' | 'bookings' | 'approvals' | 'catalog'>('progress');
+  const [activeTab, setActiveTab] = useState<HodKnecConsoleTab>(initialTab);
   const pendingSubmissionsCount = useMemo(
     () => data.submissions.filter((s) => s.approvalStatus === 'pending').length,
     [data.submissions],
   );
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [trackFilter, setTrackFilter] = useState<string>('all');
   const [deptStatusFilter, setDeptStatusFilter] = useState<string>('all');
   const [knecStatusFilter, setKnecStatusFilter] = useState<string>('all');
-  const [progressSeriesFilter, setProgressSeriesFilter] = useState<string>('all');
+  const [progressSeriesFilter, setProgressSeriesFilter] = useState<string>(initialSeriesId ?? 'all');
   const [progressModuleFilter, setProgressModuleFilter] = useState<string>('all');
-  const [selectedSeriesId, setSelectedSeriesId] = useState<string>(data.series[0]?.id ?? 'all');
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string>(
+    initialSeriesId ?? data.series[0]?.id ?? 'all',
+  );
   const [bookingTrackFilter, setBookingTrackFilter] = useState<string>('all');
   const [bookingModuleFilter, setBookingModuleFilter] = useState<string>('all');
   const [bookingStatusFilter, setBookingStatusFilter] = useState<string>('all');
@@ -368,68 +382,59 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     bookingStatusFilter !== 'all' ||
     bookingTypeFilter !== 'all';
 
-  const filteredStudents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return data.students.filter((s) => {
-      if (q) {
-        const hit =
-          s.fullName.toLowerCase().includes(q) ||
-          s.admissionNumber.toLowerCase().includes(q) ||
-          (s.knecIndexNumber ?? '').toLowerCase().includes(q) ||
-          (s.cohortName ?? '').toLowerCase().includes(q);
-        if (!hit) return false;
-      }
+  const filteredStudents = useMemo(
+    () =>
+      filterKnecProgressStudents(data.students, {
+        searchQuery,
+        trackFilter,
+        deptStatusFilter,
+        knecStatusFilter,
+        seriesFilter: progressSeriesFilter,
+        moduleFilter: progressModuleFilter,
+      }),
+    [
+      data.students,
+      deptStatusFilter,
+      knecStatusFilter,
+      progressModuleFilter,
+      progressSeriesFilter,
+      searchQuery,
+      trackFilter,
+    ],
+  );
 
-      if (trackFilter !== 'all') {
-        if (trackFilter === 'CHN_CND' && !['CHN', 'CND'].includes(s.programmeCode)) return false;
-        if (trackFilter === 'DHN_DND' && !['DHN', 'DND'].includes(s.programmeCode)) return false;
-        if (trackFilter === 'DHNT_DNDT' && !['DHNT', 'DNDT'].includes(s.programmeCode)) return false;
-      }
+  const filteredBookings = useMemo(
+    () =>
+      filterKnecBookings(allBookings, {
+        seriesId: selectedSeriesId,
+        trackFilter: bookingTrackFilter,
+        moduleFilter: bookingModuleFilter,
+        bookingStatusFilter,
+        bookingTypeFilter,
+        searchQuery,
+      }),
+    [
+      allBookings,
+      bookingModuleFilter,
+      bookingStatusFilter,
+      bookingTrackFilter,
+      bookingTypeFilter,
+      searchQuery,
+      selectedSeriesId,
+    ],
+  );
 
-      if (deptStatusFilter !== 'all') {
-        if (deptStatusFilter === 'in_class' && !(s.lifecycleStatus === 'active' && s.academicPhase === 'in_class')) {
-          return false;
-        }
-        if (deptStatusFilter === 'attachment' && s.academicPhase !== 'attachment') return false;
-        if (deptStatusFilter === 'awaiting_graduation' && s.academicPhase !== 'awaiting_graduation') return false;
-        if (deptStatusFilter === 'graduated' && s.lifecycleStatus !== 'graduated') return false;
-      }
-
-      if (knecStatusFilter !== 'all' && s.overallStatus !== knecStatusFilter) return false;
-
-      if (progressSeriesFilter !== 'all') {
-        const inSeries = s.bookings.some(
-          (b) => b.seriesId === progressSeriesFilter && b.bookingStatus !== 'cancelled',
-        );
-        if (!inSeries) return false;
-      }
-
-      if (progressModuleFilter !== 'all') {
-        const hasBookingForModule = s.bookings.some(
-          (b) =>
-            b.bookingStatus !== 'cancelled' &&
-            (progressSeriesFilter === 'all' || b.seriesId === progressSeriesFilter) &&
-            b.papers.some((p) => p.paperStatus !== 'cancelled' && p.moduleCode === progressModuleFilter),
-        );
-        const modItem = s.modules.find((m) => m.module.moduleCode === progressModuleFilter);
-        if (!modItem) return false;
-        if (knecStatusFilter === 'booked') {
-          if (modItem.status !== 'booked' && !hasBookingForModule) return false;
-        } else if (progressSeriesFilter !== 'all') {
-          if (!hasBookingForModule) return false;
-        } else if (knecStatusFilter === 'completed') {
-          if (modItem.status !== 'completed' && modItem.status !== 'exempt') return false;
-        } else if (knecStatusFilter === 'resit_pending') {
-          if (modItem.status !== 'resit') return false;
-        } else if (modItem.status === 'pending' && !hasBookingForModule) {
-          return false;
-        }
-      }
-
-      return true;
-    });
+  const progressExcelHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (progressSeriesFilter !== 'all') params.set('seriesId', progressSeriesFilter);
+    if (trackFilter !== 'all') params.set('track', trackFilter);
+    if (progressModuleFilter !== 'all') params.set('module', progressModuleFilter);
+    if (deptStatusFilter !== 'all') params.set('deptStatus', deptStatusFilter);
+    if (knecStatusFilter !== 'all') params.set('knecStatus', knecStatusFilter);
+    if (searchQuery.trim()) params.set('search', searchQuery.trim());
+    const qs = params.toString();
+    return `/api/assessment/knec/export-progress${qs ? `?${qs}` : ''}`;
   }, [
-    data.students,
     deptStatusFilter,
     knecStatusFilter,
     progressModuleFilter,
@@ -438,34 +443,16 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
     trackFilter,
   ]);
 
-  const filteredBookings = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return allBookings.filter((b) => {
-      if (selectedSeriesId !== 'all' && b.seriesId !== selectedSeriesId) return false;
-      if (bookingTrackFilter !== 'all') {
-        if (bookingTrackFilter === 'CHN_CND' && !['CHN', 'CND'].includes(b.student.programmeCode)) return false;
-        if (bookingTrackFilter === 'DHN_DND' && !['DHN', 'DND'].includes(b.student.programmeCode)) return false;
-        if (bookingTrackFilter === 'DHNT_DNDT' && !['DHNT', 'DNDT'].includes(b.student.programmeCode)) return false;
-      }
-      if (bookingModuleFilter !== 'all') {
-        const hasMod = b.papers.some(
-          (p) => p.paperStatus !== 'cancelled' && p.moduleCode === bookingModuleFilter,
-        );
-        if (!hasMod) return false;
-      }
-      if (bookingStatusFilter !== 'all' && b.bookingStatus !== bookingStatusFilter) return false;
-      if (bookingTypeFilter !== 'all' && b.bookingType !== bookingTypeFilter) return false;
-      if (q) {
-        const hit =
-          b.student.fullName.toLowerCase().includes(q) ||
-          b.student.admissionNumber.toLowerCase().includes(q) ||
-          (b.knecIndexNumber ?? b.student.knecIndexNumber ?? '').toLowerCase().includes(q);
-        if (!hit) return false;
-      }
-      return true;
-    });
+  const bookingsRollExcelHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('seriesId', selectedSeriesId);
+    if (bookingTrackFilter !== 'all') params.set('track', bookingTrackFilter);
+    if (bookingModuleFilter !== 'all') params.set('module', bookingModuleFilter);
+    if (bookingStatusFilter !== 'all') params.set('status', bookingStatusFilter);
+    if (bookingTypeFilter !== 'all') params.set('type', bookingTypeFilter);
+    if (searchQuery.trim()) params.set('search', searchQuery.trim());
+    return `/api/assessment/knec/export-roll?${params.toString()}`;
   }, [
-    allBookings,
     bookingModuleFilter,
     bookingStatusFilter,
     bookingTrackFilter,
@@ -735,10 +722,19 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
           </button>
         </div>
 
-        <Button type="button" variant="outline" size="sm" onClick={handleExportProgressCsv}>
-          <Download className="size-3.5" aria-hidden="true" />
-          <span>Export Progress CSV</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={progressExcelHref}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-primary-hover"
+          >
+            <Download className="size-3.5" aria-hidden="true" />
+            <span>Export Excel (.xlsx)</span>
+          </a>
+          <Button type="button" variant="outline" size="sm" onClick={handleExportProgressCsv}>
+            <Download className="size-3.5" aria-hidden="true" />
+            <span>CSV</span>
+          </Button>
+        </div>
       </div>
 
       {/* Feedback Banner */}
@@ -777,15 +773,21 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                 id={searchId}
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, admission, index..."
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setProgressPage(1);
+                }}
+                placeholder="Search name, admission, KNEC/KCSE index, ID..."
                 className="h-9 w-full rounded-lg border border-border bg-white pl-8 pr-3 text-xs"
               />
             </div>
             <select
               aria-label="Filter by programme track"
               value={trackFilter}
-              onChange={(e) => setTrackFilter(e.target.value)}
+              onChange={(e) => {
+                setTrackFilter(e.target.value);
+                setProgressPage(1);
+              }}
               className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
             >
               <option value="all">All Tracks</option>
@@ -796,10 +798,13 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             <select
               aria-label="Filter by KNEC series"
               value={progressSeriesFilter}
-              onChange={(e) => setProgressSeriesFilter(e.target.value)}
+              onChange={(e) => {
+                setProgressSeriesFilter(e.target.value);
+                setProgressPage(1);
+              }}
               className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
             >
-              <option value="all">All Series</option>
+              <option value="all">All Series (Booked Period)</option>
               {data.series.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.seriesName}
@@ -809,7 +814,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             <select
               aria-label="Filter by KNEC module level"
               value={progressModuleFilter}
-              onChange={(e) => setProgressModuleFilter(e.target.value)}
+              onChange={(e) => {
+                setProgressModuleFilter(e.target.value);
+                setProgressPage(1);
+              }}
               className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
             >
               <option value="all">All Modules</option>
@@ -822,7 +830,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             <select
               aria-label="Filter by department status"
               value={deptStatusFilter}
-              onChange={(e) => setDeptStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setDeptStatusFilter(e.target.value);
+                setProgressPage(1);
+              }}
               className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium"
             >
               <option value="all">All Dept Statuses</option>
@@ -834,7 +845,10 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
             <select
               aria-label="Filter by KNEC completion status"
               value={knecStatusFilter}
-              onChange={(e) => setKnecStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setKnecStatusFilter(e.target.value);
+                setProgressPage(1);
+              }}
               className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-medium lg:col-span-2"
             >
               <option value="all">All KNEC Statuses</option>
@@ -879,6 +893,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   <TableHead className="w-10 text-center">No.</TableHead>
                   <TableHead className="min-w-[200px]">Student Name</TableHead>
                   <TableHead className="min-w-max whitespace-nowrap">Admission No.</TableHead>
+                  <TableHead className="min-w-max whitespace-nowrap">KNEC Index No.</TableHead>
                   <TableHead>Progress</TableHead>
                   <TableHead>Current Module</TableHead>
                   <TableHead>KNEC Status</TableHead>
@@ -905,12 +920,12 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                         className="knec-sticky-candidate px-3 py-2.5 align-middle"
                       >
                         <div className="min-w-0">
-                          <span
-                            tabIndex={0}
-                            className="knec-single-line-label text-[13px] font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-xs"
+                          <Link
+                            href={`/students/registry/${stu.studentId}`}
+                            className="knec-single-line-label text-[13px] font-semibold text-slate-900 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-xs"
                           >
                             <span>{stu.fullName}</span>
-                          </span>
+                          </Link>
                         </div>
                       </th>
                       <TableCell
@@ -918,6 +933,12 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                         className="min-w-max whitespace-nowrap font-mono text-xs font-bold text-slate-800"
                       >
                         {stu.admissionNumber}
+                      </TableCell>
+                      <TableCell
+                        data-label="KNEC Index No."
+                        className="min-w-max whitespace-nowrap font-mono text-xs text-slate-700"
+                      >
+                        {stu.knecIndexNumber || '—'}
                       </TableCell>
                       <TableCell data-label="Progress">
                         <div className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
@@ -1385,7 +1406,7 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   <span>Index Template (.xlsx)</span>
                 </a>
                 <a
-                  href={`/api/assessment/knec/export-roll?seriesId=${encodeURIComponent(selectedSeriesId)}`}
+                  href={bookingsRollExcelHref}
                   className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50"
                 >
                   <Download className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -1533,8 +1554,8 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Candidate or index no..."
-                  className="h-9 rounded-lg border border-border bg-white px-3 text-xs min-w-[190px]"
+                  placeholder="Name, admission, KNEC/KCSE index..."
+                  className="h-9 rounded-lg border border-border bg-white px-3 text-xs min-w-[210px]"
                 />
                 {hasBookingFilters ? (
                   <Button
@@ -1561,6 +1582,13 @@ export function HodKnecConsole({ data }: HodKnecConsoleProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={bookingsRollExcelHref}
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-primary-hover"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>Export Booked Excel (.xlsx)</span>
+                </a>
                 {bulkIndexEditMode ? (
                   <>
                     <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 mr-1">

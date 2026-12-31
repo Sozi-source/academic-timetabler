@@ -1,4 +1,4 @@
-import { FileUp } from 'lucide-react';
+import { Award, FileUp } from 'lucide-react';
 import Link from 'next/link';
 
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +49,13 @@ export default async function StudentRegistryPage({ searchParams }: { searchPara
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/students/knec"
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 text-xs font-semibold text-text-secondary shadow-2xs transition hover:bg-surface-subtle"
+            >
+              <Award className="size-3.5 text-primary" aria-hidden="true" />
+              <span>KNEC Progress</span>
+            </Link>
             <ReportingSyncDialog />
             <Link
               href="/students/registry/import"

@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { FastTab } from '@/components/ui/fast-tab';
 import { requireHodAccess } from '@/features/auth/authorization';
+import { getStudentKnecPortalData } from '@/features/knec/queries';
+import { StudentKnecProgressCard } from '@/features/knec/student-knec-progress-card';
 import { ProgressionForm } from '@/features/students/progression-form';
 import {
   getRegistryCohortOptions,
@@ -45,10 +47,11 @@ export default async function StudentDetailPage({
   const student = await getStudentById(studentId);
   if (!student) notFound();
 
-  const [events, reportingStatus, cohorts] = await Promise.all([
+  const [events, reportingStatus, cohorts, knecData] = await Promise.all([
     getStudentLifecycleEvents(student.id),
     getStudentActiveReportingStatus(student.id),
     getRegistryCohortOptions(),
+    getStudentKnecPortalData(student.id).catch(() => null),
   ]);
 
   return (
@@ -58,6 +61,28 @@ export default async function StudentDetailPage({
         summary={`${student.phone_number ?? 'No phone'} · ${student.email ?? 'No email'} · ID ${student.national_id_number ?? '—'}`}
       >
         <StudentProfileDetails student={student} notes={student.notes} />
+      </FastTab>
+
+      <FastTab
+        title="KNEC progress"
+        summary={
+          knecData
+            ? `${knecData.summary.completedCount}/${knecData.summary.requiredCount} modules (${knecData.summary.completionPercent}%) · Index ${knecData.summary.knecIndexNumber ?? 'Pending'}`
+            : 'KNEC tracking unavailable'
+        }
+      >
+        {knecData ? (
+          <StudentKnecProgressCard
+            summary={knecData.summary}
+            embedded
+            actionHref={`/students/knec?search=${encodeURIComponent(student.admission_number)}`}
+            actionLabel="Open KNEC Console"
+          />
+        ) : (
+          <p className="text-xs text-text-muted">
+            No KNEC progression record is available for this student yet.
+          </p>
+        )}
       </FastTab>
 
       <FastTab

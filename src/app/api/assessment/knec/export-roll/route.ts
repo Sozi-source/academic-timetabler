@@ -22,6 +22,11 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const seriesId = searchParams.get('seriesId')?.trim() || '';
   const format = searchParams.get('format')?.trim().toLowerCase() || 'roll';
+  const trackFilter = (searchParams.get('track') ?? 'all').trim() || 'all';
+  const moduleFilter = (searchParams.get('module') ?? 'all').trim() || 'all';
+  const bookingStatusFilter = (searchParams.get('status') ?? 'all').trim() || 'all';
+  const bookingTypeFilter = (searchParams.get('type') ?? 'all').trim() || 'all';
+  const searchQuery = (searchParams.get('search') ?? '').trim().toLowerCase();
   const admin = createAdminClient() as unknown as SupabaseClient;
   const departmentId = profile.activeDepartmentId;
 
@@ -77,6 +82,60 @@ export async function GET(request: Request) {
     papersByBooking.set(String(p.booking_id), list);
   }
 
+  const filteredBookings = (bookings ?? []).filter((b) => {
+    const stu = one(
+      b.student as Relation<{
+        admission_number: string;
+        full_name: string;
+        kcse_index_number: string | null;
+        national_id_number: string | null;
+        phone_number: string | null;
+        birth_certificate_entry_number: string | null;
+        knec_index_number: string | null;
+        programme: Relation<{ code: string; name: string }>;
+        current_cohort: Relation<{ name: string }>;
+      }>,
+    );
+    const prog = stu ? one(stu.programme) : null;
+    const cohort = stu ? one(stu.current_cohort) : null;
+    const progCode = (prog?.code ?? '').trim().toUpperCase();
+
+    if (trackFilter !== 'all') {
+      if (trackFilter === 'CHN_CND' && !['CHN', 'CND'].includes(progCode)) return false;
+      if (trackFilter === 'DHN_DND' && !['DHN', 'DND'].includes(progCode)) return false;
+      if (trackFilter === 'DHNT_DNDT' && !['DHNT', 'DNDT'].includes(progCode)) return false;
+    }
+
+    if (bookingStatusFilter !== 'all' && String(b.booking_status) !== bookingStatusFilter) {
+      return false;
+    }
+
+    if (bookingTypeFilter !== 'all' && String(b.booking_type) !== bookingTypeFilter) {
+      return false;
+    }
+
+    const bookedPapers = papersByBooking.get(String(b.id)) ?? [];
+    if (moduleFilter !== 'all' && !bookedPapers.some((p) => p.moduleCode === moduleFilter)) {
+      return false;
+    }
+
+    if (searchQuery) {
+      const hit =
+        (stu?.full_name ?? '').toLowerCase().includes(searchQuery) ||
+        (stu?.admission_number ?? '').toLowerCase().includes(searchQuery) ||
+        ((b.knec_index_number as string | null) ?? stu?.knec_index_number ?? '')
+          .toLowerCase()
+          .includes(searchQuery) ||
+        (stu?.kcse_index_number ?? '').toLowerCase().includes(searchQuery) ||
+        (stu?.national_id_number ?? '').toLowerCase().includes(searchQuery) ||
+        (stu?.phone_number ?? '').toLowerCase().includes(searchQuery) ||
+        (cohort?.name ?? '').toLowerCase().includes(searchQuery);
+      if (!hit) return false;
+    }
+
+    return true;
+  });
+
   const wb = new ExcelJS.Workbook();
 
   if (format === 'simple') {
@@ -96,7 +155,7 @@ export async function GET(request: Request) {
     };
     ws.getColumn(5).numFmt = '@';
 
-    for (const b of bookings ?? []) {
+    for (const b of filteredBookings) {
       const stu = one(
         b.student as Relation<{
           admission_number: string;
@@ -159,7 +218,7 @@ export async function GET(request: Request) {
     fgColor: { argb: 'FFE2E8F0' },
   };
 
-  (bookings ?? []).forEach((b, idx) => {
+  filteredBookings.forEach((b, idx) => {
     const stu = one(
       b.student as Relation<{
         admission_number: string;

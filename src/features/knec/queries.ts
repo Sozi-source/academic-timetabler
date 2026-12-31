@@ -540,6 +540,10 @@ export async function getStudentKnecPortalData(studentId: string): Promise<{
     lifecycleStatus: String(stuRow.lifecycle_status ?? ''),
     academicPhase: String(stuRow.academic_phase ?? ''),
     knecIndexNumber: effectiveIndex,
+    kcseIndexNumber: unifiedBiodata.kcseIndexNumber ?? null,
+    nationalIdNumber: unifiedBiodata.nationalIdNumber ?? null,
+    phoneNumber: unifiedBiodata.phoneNumber ?? null,
+    birthCertificateEntryNumber: unifiedBiodata.birthCertificateEntryNumber ?? null,
     missingProfileFields,
     linkedTransitionRecord,
     supersededByTransitionStudentId:
@@ -848,6 +852,10 @@ export async function getHodKnecDashboardData(): Promise<HodKnecDashboardData | 
       lifecycleStatus: row.lifecycle_status,
       academicPhase: row.academic_phase,
       knecIndexNumber: effectiveIndex,
+      kcseIndexNumber: unifiedBiodata.kcseIndexNumber ?? null,
+      nationalIdNumber: unifiedBiodata.nationalIdNumber ?? null,
+      phoneNumber: unifiedBiodata.phoneNumber ?? null,
+      birthCertificateEntryNumber: unifiedBiodata.birthCertificateEntryNumber ?? null,
       missingProfileFields,
       linkedTransitionRecord,
       supersededByTransitionStudentId:

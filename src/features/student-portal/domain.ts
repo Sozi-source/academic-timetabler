@@ -1,6 +1,5 @@
 import type {
   StudentPortalRegistrationState,
-  StudentPortalResult,
   StudentPortalUnit,
 } from './types';
 
@@ -156,42 +155,4 @@ export function formatPortalClock(
       ? 'PM'
       : 'AM'
   }`;
-}
-
-export function studentResultDisplay(
-  result: Pick<
-    StudentPortalResult,
-    | 'mark'
-    | 'maximumMark'
-    | 'resultStatus'
-  >,
-): string {
-  if (
-    result.resultStatus ===
-    'absent'
-  ) {
-    return 'AB';
-  }
-
-  if (
-    result.mark ===
-      null ||
-    result.maximumMark ===
-      null
-  ) {
-    return '—';
-  }
-
-  return `${result.mark}/${result.maximumMark}`;
-}
-
-
-export function studentResultComponentDisplay(
-  value: number | null,
-  maximum: number,
-): string {
-  return value ===
-    null
-    ? '—'
-    : `${value}/${maximum}`;
 }

@@ -1,3 +1,27 @@
+### 2026-12-31: Purge Student Results Section & Expose Full Student Profiles on Search/Record
+
+**Summary:**
+- Completely purged the Student Registry **Results** section:
+  - Deleted `src/app/(dashboard)/students/registry/[studentId]/results/page.tsx` and removed the `Results` tab from `src/app/(dashboard)/students/registry/[studentId]/layout.tsx`.
+  - Updated student links in `src/features/assessment/missing-marks-workspace.tsx` to point to `/students/registry/[studentId]` instead of `/results`.
+  - Removed orphaned student-results helpers/types (`getStudentPortalResults`, `StudentPortalResult`, `StudentPortalResultComponents`, `studentResultDisplay`, `studentResultComponentDisplay`) from `src/features/student-portal/{queries,types,domain}.ts` and their obsolete unit tests.
+- Enabled viewing full student profiles (contact phone, email, National ID, KCSE index, KNEC index, birth certificate entry number, verification status, programme, stage, cohorts, dates, and notes) across search & student records:
+  - Extended `StudentRow` and `getStudents` / `getStudentById` in `src/features/students/{types,queries}.ts` to include `birth_certificate_entry_number`, `knec_index_number`, and `current_stage_sequence_number`.
+  - Created shared `StudentProfileDetails` and `StudentProfileQuickDialog` in `src/features/students/student-profile-details.tsx`.
+  - Added the **Student profile & contact** section to the Student Record Overview (`src/app/(dashboard)/students/registry/[studentId]/page.tsx`) and enriched `Student Profile` in `src/app/(dashboard)/students/registry/[studentId]/portal-view/page.tsx`.
+  - Made National ID, KCSE Index, KNEC Index, Birth Cert. No., Phone, and Email searchable (and toggleable in Columns) in `src/features/students/student-registry-table.tsx` with a row-level **Profile** quick-view modal, and expanded search matching in `src/features/students/inline-status-updater.tsx`.
+
+**Added / Modified / Deleted:**
+- Added `src/features/students/student-profile-details.tsx`
+- Modified `src/app/(dashboard)/students/registry/[studentId]/layout.tsx`, `src/app/(dashboard)/students/registry/[studentId]/page.tsx`, `src/app/(dashboard)/students/registry/[studentId]/portal-view/page.tsx`
+- Modified `src/features/students/{types,queries,student-registry-table,inline-status-updater}.ts(x)`
+- Modified `src/features/assessment/missing-marks-workspace.tsx`
+- Modified `src/features/student-portal/{queries,types,domain}.ts` and `src/tests/student-portal-{domain,edge-cases}.test.ts`
+- Deleted `src/app/(dashboard)/students/registry/[studentId]/results/page.tsx` and `src/tests/student-result-components.test.ts`
+- Updated `CHANGES.md`
+
+---
+
 ### 2026-12-25: Remove Repetitive Macronutrients/Micronutrients Prefixes in PHN Topic Titles
 
 **Summary:**

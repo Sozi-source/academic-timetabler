@@ -60,9 +60,13 @@ export interface StudentRow {
   projected_completion_date: string | null;
   kcse_index_number: string | null;
   national_id_number: string | null;
+  birth_certificate_entry_number?: string | null;
+  knec_index_number?: string | null;
   phone_number: string | null;
   email: string | null;
   details_verified_at: string | null;
+  current_stage_id?: string | null;
+  current_stage_sequence_number?: number | null;
   graduation_eligibility?: 'due_for_graduation' | 'completed_course' | null;
   knec_completed_count?: number;
   knec_required_count?: number;

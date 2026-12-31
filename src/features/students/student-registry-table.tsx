@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   RotateCcw,
+  UserRound,
   UserX,
   UsersRound,
   X,
@@ -26,6 +27,7 @@ import {
   type BatchActionType,
 } from './batch-action-dialogs';
 import type { RegistryCohortOption } from './queries';
+import { StudentProfileQuickDialog } from './student-profile-details';
 import {
   getStatusBadgeVariant,
   getStudentStageLabel,
@@ -61,6 +63,7 @@ export function StudentRegistryTable({
     rows: StudentRow[];
   } | null>(null);
   const [batchFeedback, setBatchFeedback] = useState<string | null>(null);
+  const [profileStudent, setProfileStudent] = useState<StudentRow | null>(null);
 
   const statusCounts = useMemo(() => {
     const counts = {
@@ -344,13 +347,66 @@ export function StudentRegistryTable({
         ),
       },
       {
+        id: 'national_id',
+        header: 'National ID',
+        accessorFn: (student) => student.national_id_number ?? '',
+        size: 120,
+        cell: ({ getValue }) => (
+          <span className="font-mono text-[11px] text-text-secondary">
+            {getValue<string>() || '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'kcse_index',
+        header: 'KCSE Index',
+        accessorFn: (student) => student.kcse_index_number ?? '',
+        size: 130,
+        cell: ({ getValue }) => (
+          <span className="font-mono text-[11px] text-text-secondary">
+            {getValue<string>() || '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'knec_index',
+        header: 'KNEC Index',
+        accessorFn: (student) => student.knec_index_number ?? '',
+        size: 130,
+        cell: ({ getValue }) => (
+          <span className="font-mono text-[11px] text-text-secondary">
+            {getValue<string>() || '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'birth_cert',
+        header: 'Birth Cert. No.',
+        accessorFn: (student) => student.birth_certificate_entry_number ?? '',
+        size: 130,
+        cell: ({ getValue }) => (
+          <span className="font-mono text-[11px] text-text-secondary">
+            {getValue<string>() || '—'}
+          </span>
+        ),
+      },
+      {
         id: 'actions',
         header: '',
         enableSorting: false,
         enableHiding: false,
-        size: 90,
+        size: 165,
         cell: ({ row }) => (
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setProfileStudent(row.original)}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] font-medium text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
+              aria-label={`View profile for ${row.original.full_name}`}
+            >
+              <UserRound className="size-3.5 text-primary" aria-hidden="true" />
+              <span>Profile</span>
+            </button>
             <Link
               href={`/students/registry/${row.original.id}`}
               className="inline-flex h-8 items-center gap-1 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] font-medium text-text-secondary transition hover:bg-surface-subtle hover:text-text-primary"
@@ -444,7 +500,7 @@ export function StudentRegistryTable({
         columns={columns}
         data={filteredStudents}
         getRowId={(student) => student.id}
-        searchPlaceholder="Search student name, admission no., cohort or stage..."
+        searchPlaceholder="Search name, admission no., ID, KCSE/KNEC, phone, email..."
         emptyIcon={UsersRound}
         emptyTitle={
           filtersActive
@@ -457,7 +513,15 @@ export function StudentRegistryTable({
             : 'Import or register students to populate the departmental registry.'
         }
         initialPageSize={25}
-        initialHiddenColumns={['programme', 'phone', 'email']}
+        initialHiddenColumns={[
+          'programme',
+          'phone',
+          'email',
+          'national_id',
+          'kcse_index',
+          'knec_index',
+          'birth_cert',
+        ]}
         enableColumnToggle
         enableDensityToggle
         enableRowSelection
@@ -585,6 +649,12 @@ export function StudentRegistryTable({
         selectedStudents={batchAction?.rows ?? []}
         cohorts={cohorts}
         onSuccess={(message) => setBatchFeedback(message)}
+      />
+
+      <StudentProfileQuickDialog
+        student={profileStudent}
+        open={Boolean(profileStudent)}
+        onClose={() => setProfileStudent(null)}
       />
     </div>
   );

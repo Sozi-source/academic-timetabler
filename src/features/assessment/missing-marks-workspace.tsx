@@ -496,7 +496,7 @@ export function MissingMarksWorkspace({
                       </TableCell>
                       <TableCell className="font-semibold text-text-primary">
                         <Link
-                          href={`/students/registry/${student.studentId}/results`}
+                          href={`/students/registry/${student.studentId}`}
                           className="hover:text-primary hover:underline"
                         >
                           {student.fullName}
@@ -582,7 +582,7 @@ export function MissingMarksWorkspace({
                       </TableCell>
                       <TableCell className="font-semibold text-text-primary">
                         <Link
-                          href={`/students/registry/${r.studentId}/results`}
+                          href={`/students/registry/${r.studentId}`}
                           className="hover:text-primary hover:underline"
                         >
                           {r.fullName}

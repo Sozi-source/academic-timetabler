@@ -180,6 +180,11 @@ function matchesSearch(student: StudentRow, q: string): boolean {
     (student.full_name ?? '').toLowerCase().includes(lq) ||
     (student.admission_number ?? '').toLowerCase().includes(lq) ||
     (student.programme?.code ?? '').toLowerCase().includes(lq) ||
+    (student.national_id_number ?? '').toLowerCase().includes(lq) ||
+    (student.kcse_index_number ?? '').toLowerCase().includes(lq) ||
+    (student.knec_index_number ?? '').toLowerCase().includes(lq) ||
+    (student.phone_number ?? '').toLowerCase().includes(lq) ||
+    (student.email ?? '').toLowerCase().includes(lq) ||
     (cohort?.name ?? '').toLowerCase().includes(lq) ||
     (cohort?.code ?? '').toLowerCase().includes(lq)
   );

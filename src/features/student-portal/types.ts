@@ -80,31 +80,6 @@ export interface StudentPortalTimetableSession {
   deliveryMode: string;
 }
 
-export interface StudentPortalResultComponents {
-  assignment: number | null;
-  presentation: number | null;
-  rat: number | null;
-  cat: number | null;
-  ratCatAverage: number | null;
-  coursework: number | null;
-  exam: number | null;
-}
-
-export interface StudentPortalResult {
-  id: string;
-  assessmentId: string;
-  assessmentType: 'cat' | 'exam';
-  unitId: string;
-  unitName: string;
-  periodName: string;
-  mark: number | null;
-  maximumMark: number | null;
-  passMark: number | null;
-  resultStatus: string;
-  componentMarks: StudentPortalResultComponents | null;
-  publishedAt: string;
-}
-
 export interface StudentPortalDocument {
   id: string;
   documentType: string;

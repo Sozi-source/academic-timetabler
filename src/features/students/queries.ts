@@ -23,6 +23,8 @@ const studentSelection = `
   projected_completion_date,
   kcse_index_number,
   national_id_number,
+  birth_certificate_entry_number,
+  knec_index_number,
   phone_number,
   email,
   details_verified_at,
@@ -180,19 +182,36 @@ export const getStudentById = cache(async (studentId: string): Promise<StudentDe
       projected_completion_date,
       kcse_index_number,
       national_id_number,
+      birth_certificate_entry_number,
+      knec_index_number,
       phone_number,
       email,
       details_verified_at,
+      current_stage_id,
       notes,
       programme:programmes!students_programme_id_fkey(id, code, name),
       admission_cohort:cohorts!students_admission_cohort_id_fkey(id, code, name),
-      current_cohort:cohorts!students_current_cohort_id_fkey(id, code, name)
+      current_cohort:cohorts!students_current_cohort_id_fkey(id, code, name, status, expected_completion_date, current_academic_period_number)
     `)
     .eq('id', studentId)
     .maybeSingle();
 
   if (error) throw new Error(`Unable to load student: ${error.message}`);
-  return data ? (data as unknown as StudentDetail) : null;
+  if (!data) return null;
+
+  const detail = data as unknown as StudentDetail;
+  if (detail.current_stage_id) {
+    const { data: stageRow } = await supabase
+      .from('programme_stages')
+      .select('sequence_number')
+      .eq('id', detail.current_stage_id)
+      .maybeSingle();
+    detail.current_stage_sequence_number = stageRow?.sequence_number ?? null;
+  } else {
+    detail.current_stage_sequence_number = null;
+  }
+
+  return detail;
 });
 
 export const getStudentActiveReportingStatus = cache(async (studentId: string): Promise<'pending' | 'reported' | 'deferred' | 'dropped_out'> => {

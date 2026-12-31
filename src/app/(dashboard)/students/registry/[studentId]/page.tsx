@@ -12,6 +12,7 @@ import {
   getStudentLifecycleEvents,
 } from '@/features/students/queries';
 import { ReassignCohortDialog } from '@/features/students/reassign-cohort-dialog';
+import { StudentProfileDetails } from '@/features/students/student-profile-details';
 import type { StudentLifecycleEventType } from '@/features/students/types';
 
 const eventLabels: Partial<Record<StudentLifecycleEventType, string>> = {
@@ -52,6 +53,13 @@ export default async function StudentDetailPage({
 
   return (
     <div className="space-y-3">
+      <FastTab
+        title="Student profile & contact"
+        summary={`${student.phone_number ?? 'No phone'} · ${student.email ?? 'No email'} · ID ${student.national_id_number ?? '—'}`}
+      >
+        <StudentProfileDetails student={student} notes={student.notes} />
+      </FastTab>
+
       <FastTab
         title="Cohort and dates"
         summary={`${student.current_cohort?.name ?? '—'} · completes ${formatDate(student.projected_completion_date)}`}

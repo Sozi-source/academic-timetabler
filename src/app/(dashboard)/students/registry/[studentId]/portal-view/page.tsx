@@ -20,7 +20,10 @@ import {
   activeStudentUnits,
   studentRegistrationLabel,
 } from '@/features/student-portal/domain';
-import { getStudentPortalRegistrationContext } from '@/features/student-portal/queries';
+import {
+  getStudentPortalProfileDetails,
+  getStudentPortalRegistrationContext,
+} from '@/features/student-portal/queries';
 import { UnitRegistrationFormPreview } from '@/features/student-unit-registration/unit-registration-form-preview';
 
 interface AdminStudentPortalViewPageProps {
@@ -36,7 +39,10 @@ export default async function AdminStudentPortalViewPage({
   const { studentId } = await params;
   const { tab = 'registration' } = await searchParams;
 
-  const context = await getStudentPortalRegistrationContext(studentId);
+  const [context, profileDetails] = await Promise.all([
+    getStudentPortalRegistrationContext(studentId),
+    getStudentPortalProfileDetails(studentId).catch(() => null),
+  ]);
 
   if (!context || !context.student) {
     notFound();
@@ -308,11 +314,24 @@ export default async function AdminStudentPortalViewPage({
 
         {tab === 'profile' && (
           <Card className="p-5 space-y-4">
-            <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
-              <UserRound className="size-4 text-primary" />
-              Student Profile Record
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
+                <UserRound className="size-4 text-primary" />
+                Student Profile Record
+              </h2>
+              <Badge
+                variant={
+                  profileDetails?.detailsVerifiedAt || context.student.detailsVerifiedAt
+                    ? 'success'
+                    : 'warning'
+                }
+              >
+                {profileDetails?.detailsVerifiedAt || context.student.detailsVerifiedAt
+                  ? 'Verified Record'
+                  : 'Pending Verification'}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
                 <p className="text-[11px] text-text-muted font-medium">
                   Full Name
@@ -344,6 +363,46 @@ export default async function AdminStudentPortalViewPage({
                 </p>
                 <p className="font-bold text-text-primary">
                   {context.student.cohortName ?? 'Not Assigned'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                <p className="text-[11px] text-text-muted font-medium">
+                  Phone Number
+                </p>
+                <p className="font-mono font-bold text-text-primary">
+                  {profileDetails?.phoneNumber || '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                <p className="text-[11px] text-text-muted font-medium">
+                  Email Address
+                </p>
+                <p className="font-bold text-text-primary break-all">
+                  {profileDetails?.email || '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                <p className="text-[11px] text-text-muted font-medium">
+                  National ID Number
+                </p>
+                <p className="font-mono font-bold text-text-primary">
+                  {profileDetails?.nationalIdNumber || '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                <p className="text-[11px] text-text-muted font-medium">
+                  KCSE Index Number
+                </p>
+                <p className="font-mono font-bold text-text-primary">
+                  {profileDetails?.kcseIndexNumber || '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-surface-subtle/50 space-y-1">
+                <p className="text-[11px] text-text-muted font-medium">
+                  Birth Certificate Entry No.
+                </p>
+                <p className="font-mono font-bold text-text-primary">
+                  {profileDetails?.birthCertificateEntryNumber || '—'}
                 </p>
               </div>
             </div>

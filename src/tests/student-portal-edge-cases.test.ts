@@ -3,7 +3,6 @@ import {
   deriveStudentRegistrationState,
   formatPortalClock,
   studentRegistrationLabel,
-  studentResultDisplay,
   studentStageLabel,
 } from '@/features/student-portal/domain';
 import type { StudentPortalUnit } from '@/features/student-portal/types';
@@ -61,31 +60,5 @@ describe('Student Portal Edge Cases & Isolation', () => {
     expect(studentStageLabel(5)).toBe('Y3S1');
     expect(studentStageLabel(6)).toBe('Y3S2');
     expect(studentStageLabel(null)).toBe('Stage unavailable');
-  });
-
-  it('keeps absence (AB) separate from null/missing marks in student result display', () => {
-    const satResult = studentResultDisplay({
-      mark: 85,
-      maximumMark: 100,
-      resultStatus: 'sat',
-    });
-
-    expect(satResult).toBe('85/100');
-
-    const absentResult = studentResultDisplay({
-      mark: null,
-      maximumMark: 100,
-      resultStatus: 'absent',
-    });
-
-    expect(absentResult).toBe('AB');
-
-    const pendingResult = studentResultDisplay({
-      mark: null,
-      maximumMark: 100,
-      resultStatus: 'pending',
-    });
-
-    expect(pendingResult).toBe('—');
   });
 });

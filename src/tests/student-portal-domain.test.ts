@@ -9,7 +9,6 @@ import {
   formatPortalClock,
   isStudentPortalEligibleLifecycleStatus,
   studentRegistrationLabel,
-  studentResultDisplay,
   studentStageLabel,
 } from '@/features/student-portal/domain';
 import type {
@@ -91,34 +90,6 @@ describe('student portal domain', () => {
       ),
     ).toBe(
       '2:00 PM',
-    );
-  });
-
-  it('keeps absence distinct from missing marks', () => {
-    expect(
-      studentResultDisplay({
-        mark:
-          null,
-        maximumMark:
-          50,
-        resultStatus:
-          'absent',
-      }),
-    ).toBe(
-      'AB',
-    );
-
-    expect(
-      studentResultDisplay({
-        mark:
-          null,
-        maximumMark:
-          50,
-        resultStatus:
-          'missing_mark',
-      }),
-    ).toBe(
-      '—',
     );
   });
 

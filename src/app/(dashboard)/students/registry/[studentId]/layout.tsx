@@ -64,7 +64,6 @@ export default async function StudentRecordLayout({
           label: 'Class assignments',
           href: `${base}/class-assignments`,
         },
-        { key: 'results', label: 'Results', href: `${base}/results` },
         { key: 'portal', label: 'Student view', href: `${base}/portal-view` },
       ]}
       actions={

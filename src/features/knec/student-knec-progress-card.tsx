@@ -82,7 +82,7 @@ export function StudentKnecProgressCard({
           </span>
           <div>
             <p className="text-xs font-bold text-text-primary">
-              KNEC Examination Progress · {summary.equivalentTrackLabel}
+              KNEC Examination Progress
             </p>
             <p className="text-[11px] text-text-muted">
               KNEC Index:{' '}

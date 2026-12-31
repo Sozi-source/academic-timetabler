@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  UserCheck,
   UserPlus,
   UserRound,
   Users,
@@ -56,6 +57,7 @@ const FEATURE_ICON_MAP: Record<StudentPortalFeatureKey, LucideIcon> = {
   class_attendance: CalendarCheck2,
   documents: FileText,
   profile: UserRound,
+  require_profile_completion: UserCheck,
   profile_alert: ShieldCheck,
   attendance_notice: Bell,
   quick_services: LayoutGrid,
@@ -120,7 +122,13 @@ function FeatureToggleRow({
             checked ? 'text-success' : 'text-text-subtle',
           )}
         >
-          {checked ? 'Visible' : 'Hidden'}
+          {item.category === 'policy'
+            ? checked
+              ? 'Enforced'
+              : 'Optional'
+            : checked
+              ? 'Visible'
+              : 'Hidden'}
         </span>
         <Switch
           id={controlId}
@@ -195,6 +203,10 @@ export function PortalControlCentre({ data }: { data: PortalControlCentreData })
     () => STUDENT_PORTAL_CONTROL_CATALOG.filter((item) => item.category === 'dashboard'),
     [],
   );
+  const policyItems = useMemo(
+    () => STUDENT_PORTAL_CONTROL_CATALOG.filter((item) => item.category === 'policy'),
+    [],
+  );
 
   const enabledCount = useMemo(
     () => STUDENT_PORTAL_CONTROL_CATALOG.filter((item) => controls[item.key]).length,
@@ -239,6 +251,7 @@ export function PortalControlCentre({ data }: { data: PortalControlCentreData })
 
   const navEnabled = navigationItems.filter((item) => controls[item.key]).length;
   const widgetEnabled = dashboardItems.filter((item) => controls[item.key]).length;
+  const policyEnabled = policyItems.filter((item) => controls[item.key]).length;
 
   return (
     <div className="space-y-4">
@@ -372,6 +385,28 @@ export function PortalControlCentre({ data }: { data: PortalControlCentreData })
             </div>
             <div className="divide-y divide-border-soft">
               {dashboardItems.map((item) => (
+                <FeatureToggleRow
+                  key={item.key}
+                  item={item}
+                  checked={controls[item.key]}
+                  idPrefix={idPrefix}
+                  onCheckedChange={handleToggle}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-2xs">
+            <div className="flex items-center justify-between border-b border-border bg-surface-subtle/60 px-4 py-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                Access &amp; Verification Rules
+              </h2>
+              <span className="text-[11px] font-semibold tabular-nums text-text-muted">
+                {policyEnabled}/{policyItems.length}
+              </span>
+            </div>
+            <div className="divide-y divide-border-soft">
+              {policyItems.map((item) => (
                 <FeatureToggleRow
                   key={item.key}
                   item={item}

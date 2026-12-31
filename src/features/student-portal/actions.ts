@@ -6,7 +6,12 @@ import { z } from 'zod';
 import { checkRateLimit, clearRateLimit } from '@/lib/security/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+import {
+  isStudentProfileGateActive,
+  STUDENT_PROFILE_REQUIRED_HREF,
+} from './guard';
 import { studentProfileSchema } from './profile';
+import { getStudentPortalIdentity } from './queries';
 import {
   createStudentPortalSession,
   getStudentPortalSession,
@@ -81,6 +86,11 @@ export async function studentPortalLogin(
 
   await createStudentPortalSession(data as string);
 
+  const student = await getStudentPortalIdentity(data as string).catch(() => null);
+  if (student && isStudentProfileGateActive(student)) {
+    redirect(STUDENT_PROFILE_REQUIRED_HREF);
+  }
+
   redirect('/student');
 }
 
@@ -121,6 +131,11 @@ export async function activateStudentAccount(
 
   await createStudentPortalSession(data as string);
 
+  const student = await getStudentPortalIdentity(data as string).catch(() => null);
+  if (student && isStudentProfileGateActive(student)) {
+    redirect(STUDENT_PROFILE_REQUIRED_HREF);
+  }
+
   redirect('/student');
 }
 
@@ -137,18 +152,20 @@ export async function verifyStudentProfile(formData: FormData) {
     redirect('/student/login');
   }
 
+  const fromRequired = formData.get('fromRequired') === '1';
+
   const parsed = studentProfileSchema.safeParse({
-    fullName: formData.get('fullName'),
-    kcseIndexNumber: formData.get('kcseIndexNumber'),
-    nationalIdNumber: formData.get('nationalIdNumber'),
-    phoneNumber: formData.get('phoneNumber'),
-    birthCertificateEntryNumber: formData.get('birthCertificateEntryNumber'),
-    email: formData.get('email'),
+    fullName: formData.get('fullName') ?? '',
+    kcseIndexNumber: formData.get('kcseIndexNumber') ?? '',
+    nationalIdNumber: formData.get('nationalIdNumber') ?? '',
+    phoneNumber: formData.get('phoneNumber') ?? '',
+    birthCertificateEntryNumber: formData.get('birthCertificateEntryNumber') ?? '',
+    email: formData.get('email') ?? '',
   });
 
   if (!parsed.success) {
     const msg = parsed.error.issues[0]?.message ?? 'invalid';
-    redirect(`/student/profile?error=${encodeURIComponent(msg)}`);
+    redirect(`/student/profile?${fromRequired ? 'required=1&' : ''}error=${encodeURIComponent(msg)}`);
   }
 
   const kcseRaw = parsed.data.kcseIndexNumber.replace(/\s+/g, '');
@@ -174,7 +191,7 @@ export async function verifyStudentProfile(formData: FormData) {
     .eq('id', session.studentId);
 
   if (error) {
-    redirect('/student/profile?error=save');
+    redirect(`/student/profile?${fromRequired ? 'required=1&' : ''}error=save`);
   }
 
   await admin.from('student_profile_verifications').insert({
@@ -186,6 +203,10 @@ export async function verifyStudentProfile(formData: FormData) {
     birth_certificate_entry_number: payload.birth_certificate_entry_number,
     email: payload.email,
   });
+
+  if (fromRequired) {
+    redirect('/student?profile_saved=1');
+  }
 
   redirect('/student/profile?saved=1');
 }

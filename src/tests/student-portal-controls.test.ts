@@ -19,6 +19,7 @@ describe('Student Portal Visibility & Permission Controls', () => {
     expect(DEFAULT_STUDENT_PORTAL_CONTROLS.unit_registration).toBe(true);
     expect(DEFAULT_STUDENT_PORTAL_CONTROLS.documents).toBe(true);
     expect(DEFAULT_STUDENT_PORTAL_CONTROLS.profile).toBe(true);
+    expect(DEFAULT_STUDENT_PORTAL_CONTROLS.require_profile_completion).toBe(true);
     expect(DEFAULT_STUDENT_PORTAL_CONTROLS.attendance_notice).toBe(true);
   });
 
@@ -51,6 +52,7 @@ describe('Student Portal Visibility & Permission Controls', () => {
 
     expect(knecFocus.knec_exams).toBe(true);
     expect(knecFocus.profile).toBe(true);
+    expect(knecFocus.require_profile_completion).toBe(true);
     expect(knecFocus.profile_alert).toBe(true);
     expect(knecFocus.quick_services).toBe(true);
 

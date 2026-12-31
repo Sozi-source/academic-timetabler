@@ -1,5 +1,4 @@
 import { Award } from 'lucide-react';
-import { redirect } from 'next/navigation';
 
 import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
@@ -7,8 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { StudentKnecBookingClient } from '@/features/knec/student-knec-booking-client';
 import { getKnecBookingFormContext, getStudentKnecPortalData } from '@/features/knec/queries';
 import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
-import { getStudentPortalIdentity } from '@/features/student-portal/queries';
-import { getStudentPortalSession } from '@/features/student-portal/session';
+import { requireCompletedStudentPortalAccess } from '@/features/student-portal/guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,21 +15,13 @@ export default async function StudentKnecPage({
 }: {
   searchParams: Promise<{ bookingId?: string }>;
 }) {
-  const session = await getStudentPortalSession();
-  if (!session) {
-    redirect('/student/login');
-  }
+  const { session, student: identity } = await requireCompletedStudentPortalAccess();
 
   const params = await searchParams;
-  const [identity, knecData, formContext] = await Promise.all([
-    getStudentPortalIdentity(session.studentId),
+  const [knecData, formContext] = await Promise.all([
     getStudentKnecPortalData(session.studentId),
     getKnecBookingFormContext({ studentId: session.studentId, bookingId: params.bookingId }),
   ]);
-
-  if (!identity) {
-    redirect('/student/login');
-  }
 
   if (!isStudentPortalFeatureEnabled(identity.portalControls, 'knec_exams')) {
     return (

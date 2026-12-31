@@ -27,6 +27,8 @@ export interface StudentPortalIdentity {
   stageName: string | null;
   lifecycleStatus: string;
   detailsVerifiedAt: string | null;
+  profileComplete?: boolean;
+  missingBiodataFields?: string[];
   portalControls?: StudentPortalControlsMap;
 }
 

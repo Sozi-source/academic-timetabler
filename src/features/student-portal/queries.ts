@@ -16,6 +16,10 @@ import { getStudentPortalControlsForDepartment } from './controls-queries';
 import {
   deriveStudentRegistrationState,
 } from './domain';
+import {
+  getMissingStudentProfileFields,
+  isStudentProfileComplete,
+} from './profile';
 import type {
   StudentPortalDocument,
   StudentPortalIdentity,
@@ -182,6 +186,10 @@ export async function getStudentPortalIdentity(
           lifecycle_status,
           current_cohort_id,
           details_verified_at,
+          kcse_index_number,
+          national_id_number,
+          phone_number,
+          birth_certificate_entry_number,
           programme:programmes!students_programme_id_fkey(code, name),
           department:departments!students_department_id_fkey(name),
           current_cohort:cohorts!students_current_cohort_id_fkey(
@@ -250,6 +258,15 @@ export async function getStudentPortalIdentity(
       departmentId,
     );
 
+  const profileSnapshot = {
+    fullName: asString(data.full_name),
+    kcseIndexNumber: asString(data.kcse_index_number),
+    nationalIdNumber: asString(data.national_id_number),
+    phoneNumber: asString(data.phone_number),
+    birthCertificateEntryNumber: asString(data.birth_certificate_entry_number),
+    detailsVerifiedAt: asString(data.details_verified_at),
+  };
+
   return {
     id:
       data.id as
@@ -295,6 +312,8 @@ export async function getStudentPortalIdentity(
       data.details_verified_at as
         string |
         null,
+    profileComplete: isStudentProfileComplete(profileSnapshot),
+    missingBiodataFields: getMissingStudentProfileFields(profileSnapshot),
     portalControls,
   };
 }

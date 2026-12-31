@@ -1,7 +1,10 @@
 import {
+  AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ShieldCheck,
 } from 'lucide-react';
+import Link from 'next/link';
 import {
   redirect,
 } from 'next/navigation';
@@ -26,7 +29,11 @@ import {
   verifyStudentProfile,
 } from '@/features/student-portal/actions';
 import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
-import { getMissingKnecBiodataFields } from '@/features/student-portal/profile';
+import {
+  getMissingKnecBiodataFields,
+  getMissingStudentProfileFields,
+  shouldEnforceStudentProfileCompletion,
+} from '@/features/student-portal/profile';
 import {
   getStudentPortalIdentity,
   getStudentPortalProfileDetails,
@@ -43,6 +50,8 @@ export default async function StudentProfilePage({
       saved?:
         string;
       error?:
+        string;
+      required?:
         string;
     }>;
 }) {
@@ -88,6 +97,12 @@ export default async function StudentProfilePage({
   }
 
   const missingKnecFields = getMissingKnecBiodataFields(profile);
+  const missingProfileFields = getMissingStudentProfileFields(profile);
+  const mustCompleteProfile = shouldEnforceStudentProfileCompletion(
+    profile,
+    student.portalControls,
+  );
+  const fromRequired = mustCompleteProfile || parameters.required === '1';
   const errorMessage =
     parameters.error === 'save'
       ? 'Profile could not be saved. Review the entered details.'
@@ -102,6 +117,7 @@ export default async function StudentProfilePage({
       student={
         student
       }
+      lockNavigation={mustCompleteProfile}
     >
       <div className="mx-auto max-w-3xl space-y-4">
         {/* Header Banner */}
@@ -123,19 +139,45 @@ export default async function StudentProfilePage({
             </p>
           </div>
 
-          <Badge variant={profile.detailsVerifiedAt ? 'success' : 'warning'} className="px-3 py-1 text-xs font-semibold">
-            {profile.detailsVerifiedAt ? 'Verified Record' : 'Pending Verification'}
+          <Badge variant={profile.detailsVerifiedAt && missingProfileFields.length === 0 ? 'success' : 'warning'} className="px-3 py-1 text-xs font-semibold">
+            {profile.detailsVerifiedAt && missingProfileFields.length === 0 ? 'Verified Record' : 'Action Required'}
           </Badge>
         </section>
 
+        {mustCompleteProfile ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs text-amber-950 shadow-2xs"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <p className="font-bold">Complete your profile to access the student portal</p>
+              <p className="text-[11px] text-amber-900">
+                {missingProfileFields.length > 0
+                  ? `Fill in the missing required biodata (${missingProfileFields.join(', ')}) and save your details to continue.`
+                  : 'Review and save your biodata details below to verify your record and unlock the portal.'}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
         {parameters.saved ===
         '1' ? (
-          <div className="flex items-center gap-2 rounded-lg border border-success-border bg-success-surface px-3 py-2.5 text-[11px] text-success">
-            <CheckCircle2
-              className="size-3.5"
-              aria-hidden="true"
-            />
-            Profile updated.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success-border bg-success-surface px-3 py-2.5 text-[11px] text-success">
+            <span className="flex items-center gap-2 font-medium">
+              <CheckCircle2
+                className="size-3.5"
+                aria-hidden="true"
+              />
+              Profile updated.
+            </span>
+            <Link
+              href="/student"
+              className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+            >
+              <span>Continue to Dashboard</span>
+              <ArrowRight className="size-3" aria-hidden="true" />
+            </Link>
           </div>
         ) : null}
 
@@ -145,7 +187,7 @@ export default async function StudentProfilePage({
           </div>
         ) : null}
 
-        {missingKnecFields.length > 0 ? (
+        {!mustCompleteProfile && missingKnecFields.length > 0 ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
             <strong>Required for KNEC Module I:</strong> {missingKnecFields.join(', ')}.
           </div>
@@ -168,7 +210,7 @@ export default async function StudentProfilePage({
             </div>
           </div>
 
-          {profile.detailsVerifiedAt ? (
+          {profile.detailsVerifiedAt && missingProfileFields.length === 0 ? (
             <div className="mb-4 flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-[11px] text-text-secondary">
               <CheckCircle2
                 className="size-4 text-success"
@@ -184,6 +226,7 @@ export default async function StudentProfilePage({
             }
             className="grid gap-3 md:grid-cols-2"
           >
+            <input type="hidden" name="fromRequired" value={fromRequired ? '1' : '0'} />
             <label className="text-xs font-semibold text-text-primary">
               Admission number
               <Input

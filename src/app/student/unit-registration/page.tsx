@@ -21,6 +21,10 @@ import {
   activeStudentUnits,
   studentRegistrationLabel,
 } from '@/features/student-portal/domain';
+import {
+  isStudentProfileGateActive,
+  STUDENT_PROFILE_REQUIRED_HREF,
+} from '@/features/student-portal/guard';
 import { getStudentPortalRegistrationContext } from '@/features/student-portal/queries';
 import { getStudentPortalSession } from '@/features/student-portal/session';
 import { UnitRegistrationFormPreview } from '@/features/student-unit-registration/unit-registration-form-preview';
@@ -38,6 +42,10 @@ export default async function StudentUnitRegistrationPage() {
 
   if (!context) {
     redirect('/student/login');
+  }
+
+  if (isStudentProfileGateActive(context.student)) {
+    redirect(STUDENT_PROFILE_REQUIRED_HREF);
   }
 
   if (!isStudentPortalFeatureEnabled(context.student.portalControls, 'unit_registration')) {

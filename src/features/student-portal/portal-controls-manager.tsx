@@ -97,12 +97,12 @@ function ControlCheckboxRow({
         {checked ? (
           <span className="inline-flex items-center gap-1">
             <Eye className="size-3" aria-hidden="true" />
-            Visible
+            {item.category === 'policy' ? 'Enforced' : 'Visible'}
           </span>
         ) : (
           <span className="inline-flex items-center gap-1">
             <EyeOff className="size-3" aria-hidden="true" />
-            Hidden
+            {item.category === 'policy' ? 'Optional' : 'Hidden'}
           </span>
         )}
       </Badge>
@@ -128,6 +128,10 @@ export function StudentPortalControlsManager({
   );
   const dashboardItems = useMemo(
     () => STUDENT_PORTAL_CONTROL_CATALOG.filter((item) => item.category === 'dashboard'),
+    [],
+  );
+  const policyItems = useMemo(
+    () => STUDENT_PORTAL_CONTROL_CATALOG.filter((item) => item.category === 'policy'),
     [],
   );
 
@@ -322,6 +326,33 @@ export function StudentPortalControlsManager({
 
         <div className="grid gap-2.5 md:grid-cols-2">
           {dashboardItems.map((item) => (
+            <ControlCheckboxRow
+              key={item.key}
+              item={item}
+              checked={controls[item.key]}
+              onToggle={handleToggle}
+            />
+          ))}
+        </div>
+      </Card>
+
+      {/* Section 3: Access & Verification Rules */}
+      <Card className="p-4 sm:p-5 border-border shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+              Access &amp; Verification Rules
+            </h2>
+          </div>
+          <span className="text-[11px] text-text-muted">
+            {policyItems.filter((item) => controls[item.key]).length} of {policyItems.length}{' '}
+            enabled
+          </span>
+        </div>
+
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {policyItems.map((item) => (
             <ControlCheckboxRow
               key={item.key}
               item={item}

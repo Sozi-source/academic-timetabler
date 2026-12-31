@@ -4,9 +4,6 @@ import {
   MapPin,
   UserRound,
 } from 'lucide-react';
-import {
-  redirect,
-} from 'next/navigation';
 
 import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import {
@@ -22,14 +19,11 @@ import { isStudentPortalFeatureEnabled } from '@/features/student-portal/control
 import {
   formatPortalClock,
 } from '@/features/student-portal/domain';
+import { requireCompletedStudentPortalAccess } from '@/features/student-portal/guard';
 import {
   getActiveStudentPortalPeriod,
-  getStudentPortalIdentity,
   getStudentPortalTimetable,
 } from '@/features/student-portal/queries';
-import {
-  getStudentPortalSession,
-} from '@/features/student-portal/session';
 import {
   formatTrainerNameAndNumber,
   formatUnitCodeAndName,
@@ -55,35 +49,18 @@ function dayLabel(
 }
 
 export default async function StudentTimetablePage() {
-  const session =
-    await getStudentPortalSession();
-
-  if (!session) {
-    redirect(
-      '/student/login',
-    );
-  }
+  const { session, student } = await requireCompletedStudentPortalAccess();
 
   const [
-    student,
     period,
     sessions,
   ] =
     await Promise.all([
-      getStudentPortalIdentity(
-        session.studentId,
-      ),
       getActiveStudentPortalPeriod(),
       getStudentPortalTimetable(
         session.studentId,
       ),
     ]);
-
-  if (!student) {
-    redirect(
-      '/student/login',
-    );
-  }
 
   if (!isStudentPortalFeatureEnabled(student.portalControls, 'timetable')) {
     return (

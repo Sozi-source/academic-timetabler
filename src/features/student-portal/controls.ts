@@ -6,6 +6,7 @@ export type StudentPortalFeatureKey =
   | 'class_attendance'
   | 'documents'
   | 'profile'
+  | 'require_profile_completion'
   | 'attendance_notice'
   | 'profile_alert'
   | 'quick_services'
@@ -17,7 +18,7 @@ export interface StudentPortalControlDefinition {
   key: StudentPortalFeatureKey;
   label: string;
   description: string;
-  category: 'navigation' | 'dashboard';
+  category: 'navigation' | 'dashboard' | 'policy';
   href?: string;
   defaultEnabled: boolean;
   recommendedDuringKnec: boolean;
@@ -88,6 +89,16 @@ export const STUDENT_PORTAL_CONTROL_CATALOG: readonly StudentPortalControlDefini
     recommendedDuringKnec: true,
   },
   {
+    key: 'require_profile_completion',
+    label: 'Enforce Profile & Biodata Completion',
+    description:
+      'Requires students with missing biodata or unverified profiles to complete Student Profile on login before accessing other portal sections.',
+    category: 'policy',
+    href: '/student/profile',
+    defaultEnabled: true,
+    recommendedDuringKnec: true,
+  },
+  {
     key: 'profile_alert',
     label: 'Profile Verification & Biodata Banner',
     description: 'Amber reminder banner on Student Home prompting missing KNEC biodata or profile verification.',
@@ -129,6 +140,7 @@ export const DEFAULT_STUDENT_PORTAL_CONTROLS: StudentPortalControlsMap = {
   class_attendance: false,
   documents: true,
   profile: true,
+  require_profile_completion: true,
   attendance_notice: true,
   profile_alert: true,
   quick_services: true,

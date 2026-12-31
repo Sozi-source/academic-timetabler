@@ -2,7 +2,6 @@ import {
   BookOpenCheck,
   CheckCircle2,
 } from 'lucide-react';
-import { redirect } from 'next/navigation';
 
 import { StudentPortalFeatureHidden } from '@/components/student/student-portal-feature-hidden';
 import { StudentPortalShell } from '@/components/student/student-portal-shell';
@@ -10,28 +9,15 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
 import { activeStudentUnits } from '@/features/student-portal/domain';
+import { requireCompletedStudentPortalAccess } from '@/features/student-portal/guard';
 import {
   getActiveStudentPortalPeriod,
-  getStudentPortalIdentity,
   getStudentPortalUnits,
 } from '@/features/student-portal/queries';
-import { getStudentPortalSession } from '@/features/student-portal/session';
 
 export default async function StudentUnitsPage() {
-  const session = await getStudentPortalSession();
-
-  if (!session) {
-    redirect('/student/login');
-  }
-
-  const [student, period] = await Promise.all([
-    getStudentPortalIdentity(session.studentId),
-    getActiveStudentPortalPeriod(),
-  ]);
-
-  if (!student) {
-    redirect('/student/login');
-  }
+  const { session, student } = await requireCompletedStudentPortalAccess();
+  const period = await getActiveStudentPortalPeriod();
 
   if (!isStudentPortalFeatureEnabled(student.portalControls, 'my_units')) {
     return (

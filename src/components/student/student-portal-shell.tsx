@@ -10,6 +10,7 @@ import {
   FileText,
   GraduationCap,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   UserRound,
@@ -88,12 +89,14 @@ export function StudentPortalShell({
   isAdminPreview = false,
   studentId,
   activeTab = 'registration',
+  lockNavigation = false,
 }: {
   student: StudentPortalIdentity;
   children: ReactNode;
   isAdminPreview?: boolean;
   studentId?: string;
   activeTab?: string;
+  lockNavigation?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -155,6 +158,24 @@ export function StudentPortalShell({
           const active = isRouteActive(item.href);
           const Icon = item.icon;
           const href = getHref(item);
+          const locked = lockNavigation && !isAdminPreview && item.href !== '/student/profile';
+
+          if (locked) {
+            return (
+              <div
+                key={item.href}
+                aria-disabled="true"
+                title="Complete your profile to unlock"
+                className="relative flex min-h-11 cursor-not-allowed items-center gap-3 rounded-xl border-l-[3px] border-l-transparent px-3.5 text-xs font-semibold text-white/40"
+              >
+                <span className="flex size-7 items-center justify-center rounded-lg text-white/35">
+                  <Icon className="size-4.5" />
+                </span>
+                <span className="truncate">{item.label}</span>
+                <Lock className="ml-auto size-3.5 shrink-0 text-white/40" aria-hidden="true" />
+              </div>
+            );
+          }
 
           return (
             <Link
@@ -271,7 +292,7 @@ export function StudentPortalShell({
             >
               <Menu className="size-[1.125rem]" />
             </button>
-            {pathname !== '/student' && (
+            {pathname !== '/student' && !lockNavigation && (
               <button
                 type="button"
                 onClick={() => router.back()}
@@ -312,6 +333,24 @@ export function StudentPortalShell({
               const active = isRouteActive(item.href, item.tabKey);
               const Icon = item.icon;
               const href = getHref(item);
+              const locked = lockNavigation && !isAdminPreview && item.href !== '/student/profile';
+
+              if (locked) {
+                return (
+                  <button
+                    key={item.href}
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="Complete your profile to unlock"
+                    className="relative flex min-h-12 min-w-0 w-full cursor-not-allowed flex-col items-center justify-center gap-1 overflow-hidden px-1 py-1.5 text-[10px] font-medium leading-tight text-text-muted/40"
+                  >
+                    <Icon aria-hidden="true" className="size-4.5 shrink-0" />
+                    <span className="block w-full max-w-full truncate text-center">{item.label}</span>
+                  </button>
+                );
+              }
+
               return (
                 <Link
                   key={item.href}

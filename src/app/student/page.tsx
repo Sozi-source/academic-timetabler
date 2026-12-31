@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   CalendarCheck2,
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   FileText,
@@ -18,6 +19,7 @@ import {
   getStudentPortalAttendance,
 } from '@/features/attendance-analytics/queries';
 import { isStudentPortalFeatureEnabled } from '@/features/student-portal/controls';
+import { requireCompletedStudentPortalAccess } from '@/features/student-portal/guard';
 import { getMissingKnecBiodataFields } from '@/features/student-portal/profile';
 import {
   activeStudentUnits,
@@ -28,23 +30,21 @@ import { MissedLessonsDialog } from '@/features/student-portal/missed-lessons-di
 import {
   getActiveStudentPortalPeriod,
   getStudentPortalDocuments,
-  getStudentPortalIdentity,
   getStudentPortalProfileDetails,
   getStudentPortalRegistrationContext,
   getStudentPortalTimetable,
 } from '@/features/student-portal/queries';
-import { getStudentPortalSession } from '@/features/student-portal/session';
 import { portalGreeting } from '@/lib/portal-greeting';
 
-export default async function StudentPortalPage() {
-  const session = await getStudentPortalSession();
+export default async function StudentPortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ profile_saved?: string }>;
+}) {
+  const { session, student } = await requireCompletedStudentPortalAccess();
 
-  if (!session) {
-    redirect('/student/login');
-  }
-
-  const [student, period, registration, timetable, documents, attendance, profileDetails] = await Promise.all([
-    getStudentPortalIdentity(session.studentId).catch(() => null),
+  const [parameters, period, registration, timetable, documents, attendance, profileDetails] = await Promise.all([
+    searchParams,
     getActiveStudentPortalPeriod().catch(() => null),
     getStudentPortalRegistrationContext(session.studentId).catch(() => null),
     getStudentPortalTimetable(session.studentId).catch(() => []),
@@ -53,7 +53,7 @@ export default async function StudentPortalPage() {
     getStudentPortalProfileDetails(session.studentId).catch(() => null),
   ]);
 
-  if (!student || !registration) {
+  if (!registration) {
     redirect('/student/login');
   }
 
@@ -213,6 +213,14 @@ export default async function StudentPortalPage() {
             </div>
           </div>
         </section>
+
+        {/* Profile Completed Confirmation Banner */}
+        {parameters.profile_saved === '1' && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-success-border bg-success-surface px-3.5 py-2.5 text-xs font-medium text-success shadow-2xs">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            <span>Your profile and biodata have been saved and verified.</span>
+          </div>
+        )}
 
         {/* Verification Alert Banner */}
         {showProfileAlert && (!student.detailsVerifiedAt || missingBiodata.length > 0) && (

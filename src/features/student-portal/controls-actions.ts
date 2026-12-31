@@ -24,6 +24,7 @@ const controlsSchema = z.object({
   class_attendance: z.boolean(),
   documents: z.boolean(),
   profile: z.boolean(),
+  require_profile_completion: z.boolean(),
   attendance_notice: z.boolean(),
   profile_alert: z.boolean(),
   quick_services: z.boolean(),

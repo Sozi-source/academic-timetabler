@@ -1,3 +1,23 @@
+### 2026-12-31: Enforce Student Profile & Missing Biodata Completion on Login
+
+**Summary:**
+- Enforced student profile & missing biodata completion on student portal login/activation and across all authenticated student portal pages:
+  - Added `getMissingStudentProfileFields`, `isStudentProfileComplete`, and `shouldEnforceStudentProfileCompletion` in `src/features/student-portal/profile.ts` (checking `fullName`, `kcseIndexNumber`, `nationalIdNumber`, `phoneNumber`, `birthCertificateEntryNumber`, and `detailsVerifiedAt`).
+  - Wired the rule to Portal Control Centre (`require_profile_completion`, **default enabled**) across `src/features/student-portal/{controls,controls-actions,portal-controls-manager}.ts(x)` and `src/features/portal-control-centre/portal-control-centre.tsx` under **Access & Verification Rules**, while safely bypassing enforcement if either `require_profile_completion` or `profile` is disabled by the department.
+  - Extended `StudentPortalIdentity` and `getStudentPortalIdentity` in `src/features/student-portal/{types,queries}.ts` with `profileComplete` and `missingBiodataFields`.
+  - Added `src/features/student-portal/guard.ts` (`isStudentProfileGateActive`, `requireCompletedStudentPortalAccess`) and wired it into `studentPortalLogin` / `activateStudentAccount` (`src/features/student-portal/actions.ts`) plus all 7 student portal pages (`/student`, `/student/units`, `/student/timetable`, `/student/unit-registration`, `/student/knec`, `/student/attendance`, `/student/documents`).
+  - Updated `src/app/student/profile/page.tsx`, `verifyStudentProfile` (`src/features/student-portal/actions.ts`), and `src/components/student/student-portal-shell.tsx` to lock navigation to other portal sections while profile completion is required, display missing fields, and redirect to `/student?profile_saved=1` once saved.
+  - Added unit tests in `src/tests/student-profile-completion-gate.test.ts`.
+
+**Added / Modified:**
+- Added `src/features/student-portal/guard.ts` and `src/tests/student-profile-completion-gate.test.ts`
+- Modified `src/features/student-portal/{profile,types,queries,actions}.ts`
+- Modified `src/components/student/student-portal-shell.tsx`
+- Modified `src/app/student/{page,profile/page,units/page,timetable/page,unit-registration/page,knec/page,attendance/page,documents/page}.tsx`
+- Updated `CHANGES.md`
+
+---
+
 ### 2026-12-31: Purge Student Results Section & Expose Full Student Profiles on Search/Record
 
 **Summary:**

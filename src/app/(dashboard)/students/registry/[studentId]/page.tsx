@@ -54,7 +54,7 @@ export default async function StudentDetailPage({
   return (
     <div className="space-y-3">
       <FastTab
-        title="Student profile & contact"
+        title="Student profile"
         summary={`${student.phone_number ?? 'No phone'} · ${student.email ?? 'No email'} · ID ${student.national_id_number ?? '—'}`}
       >
         <StudentProfileDetails student={student} notes={student.notes} />
